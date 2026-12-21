@@ -11,6 +11,9 @@ const ArenaView := preload("res://scripts/render/arena_view.gd")
 const Joystick := preload("res://scripts/ui/joystick.gd")
 const Style := preload("res://scripts/ui/style.gd")
 const VillageView := preload("res://scripts/village/village_view.gd")
+const PrefsScript := preload("res://scripts/ui/prefs.gd")
+const Minimap := preload("res://scripts/village/minimap.gd")
+const CREDITS := "Mô hình: Kenney, Quaternius (CC0), Polygon World Vietnam. Bề mặt và bầu trời: Poly Haven (CC0). Nhạc: Pixabay. Âm thanh: Kenney RPG Audio (CC0)."
 
 const GAMES := [
 	{"id": "caro", "name": "Caro", "ready": true},
@@ -35,9 +38,11 @@ var stick: Control
 var me := {}
 var _shown_result := false
 var _smoke := -1
+var prefs: Node
 
 
 func _ready() -> void:
+	prefs = PrefsScript.new(); add_child(prefs)
 	ui = CanvasLayer.new()
 	ui.layer = 1
 	add_child(ui)
@@ -91,6 +96,32 @@ func home() -> void:
 	for id in Modes.STYLES:
 		var st: Dictionary = Modes.STYLES[id]
 		box.add_child(Style.button("%s\n%s" % [st.name, st.hint], func(): pick.style = id; games(), true))
+	box.add_child(Style.button("Cài đặt", func(): settings(home)))
+
+
+## Settings: volumes, graphics, credits, privacy, bug report, wipe. Back returns where it was opened.
+func settings(back: Callable) -> void:
+	var box := _page("Cài đặt", back)
+	for k in [["music", "Nhạc nền"], ["sfx", "Âm thanh"]]:
+		var row := HBoxContainer.new(); var l := Label.new(); l.text = k[1]; l.custom_minimum_size.x = 120; row.add_child(l)
+		var sl := HSlider.new(); sl.min_value = 0; sl.max_value = 1; sl.step = 0.05; sl.value = prefs.data[k[0]]
+		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sl.value_changed.connect(func(v): prefs.data[k[0]] = v; prefs.apply(); prefs.save())
+		row.add_child(sl); box.add_child(row)
+	var q := OptionButton.new(); q.add_item("Đồ họa: Cao"); q.add_item("Đồ họa: Thấp (máy yếu)")
+	q.selected = 1 if prefs.data.quality == "thap" else 0
+	q.item_selected.connect(func(i): prefs.data.quality = "thap" if i == 1 else "cao"; prefs.apply(); prefs.save())
+	box.add_child(q)
+	var info := Label.new(); info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.text = "%s\nLàng Ta bản %s. Dữ liệu chơi chỉ lưu trên máy này, không gửi đi đâu." % [CREDITS, prefs.VERSION]
+	info.add_theme_font_size_override("font_size", 15); box.add_child(info)
+	var bug := TextEdit.new(); bug.placeholder_text = "Bạn gặp lỗi gì? Đang làm gì thì bị?"; bug.custom_minimum_size.y = 70
+	box.add_child(bug)
+	var row2 := HBoxContainer.new()
+	row2.add_child(Style.button("Chép thông tin lỗi", func(): DisplayServer.clipboard_set(prefs.report(bug.text)); _toast("Đã chép, dán vào tin nhắn gửi nhóm làm game")))
+	row2.add_child(Style.button("Gửi lên GitHub", func(): OS.shell_open("https://github.com/hoangvinh1601/lang-ta-godot/issues/new?title=%s&body=%s" % [("Báo lỗi: " + bug.text.left(60)).uri_encode(), prefs.report(bug.text).uri_encode()])))
+	box.add_child(row2)
+	box.add_child(Style.button("Xoá dữ liệu trên máy này", func(): prefs.wipe(); _toast("Đã xoá cài đặt và dữ liệu chơi")))
 
 
 var village_node: Node3D = null
@@ -103,15 +134,21 @@ func village() -> void:
 	_swap(root)
 	if village_node:
 		village_node.queue_free()
-	village_node = VillageView.new()
+	village_node = VillageView.new(); village_node.prefs = prefs
 	add_child(village_node)
 	var back := Style.button("‹ Về", func(): village_node.queue_free(); village_node = null; home())
 	back.position = Vector2(12, 12); root.add_child(back)
+	var bar := HBoxContainer.new(); bar.position = Vector2(110, 12); root.add_child(bar)
+	var mus := Style.button(prefs.track_label(), func(): pass)
+	mus.pressed.connect(func(): mus.text = prefs.next_track())
+	bar.add_child(mus)
+	bar.add_child(Style.button("Cài đặt", func(): village_node.queue_free(); village_node = null; settings(village)))
 	var hint := Label.new(); hint.text = "WASD hoặc phím mũi tên để đi, kéo chuột để xoay"
-	hint.position = Vector2(140, 22); root.add_child(hint)
+	hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); hint.position = Vector2(-220, -40); root.add_child(hint)
 	var st := Joystick.new(); root.add_child(st)
 	st.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); st.position = Vector2(24, -154)
 	village_node.stick = st
+	var mm := Minimap.new(); mm.view = village_node; root.add_child(mm)
 
 
 func games() -> void:

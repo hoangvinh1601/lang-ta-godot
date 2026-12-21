@@ -1,0 +1,58 @@
+extends Control
+## The map in the corner, drawn from the same data as the web build's minimap. Tap it for the big map.
+
+const COL := {"house": "#b5651d", "dinh": "#c0392b", "school": "#e0a030", "chua": "#d35400", "mieu": "#d35400",
+	"terrace": "#c9b800", "pond": "#3fb8e6", "stage": "#9b59b6", "kiln": "#8e5a3a"}
+const LABELS := [["Đình làng", 0, -33], ["Làng Ta", 0, 30], ["Chùa Một Cột", 22, -47], ["Ruộng bậc thang", -78, 4]]
+
+var view: Node3D # the village view: data, pos, face, npc bodies
+var big := false
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_place()
+
+
+func _place() -> void:
+	var n := 420.0 if big else 150.0
+	set_anchors_preset(Control.PRESET_TOP_RIGHT); size = Vector2(n, n); position = Vector2(-n - 12, 70)
+
+
+func _gui_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed or e is InputEventScreenTouch and e.pressed:
+		big = not big; _place(); accept_event()
+
+
+func _process(_dt: float) -> void:
+	queue_redraw()
+
+
+func _draw() -> void:
+	if view == null or view.data.is_empty():
+		return
+	var d: Dictionary = view.data; var R: float = d.RADIUS; var n := size.x; var k := n / (R * 2 + 8)
+	var X := func(v: float) -> float: return n / 2 + v * k
+	draw_circle(Vector2(n / 2, n / 2), n / 2, Color("#2fa8dc"))
+	draw_circle(Vector2(n / 2, n / 2), R * k, Color("#86d86a"))
+	var rv: Dictionary = d.RIVER
+	draw_rect(Rect2(X.call(rv.x0), X.call(-R), (rv.x1 - rv.x0) * k, R * 2 * k), Color("#3fb8e6"))
+	for r in d.ROADS:
+		draw_line(Vector2(X.call(r[0]), X.call(r[1])), Vector2(X.call(r[2]), X.call(r[3])), Color("#e8c98e"), maxf(2, r[4] * k))
+	for p in d.PROPS:
+		if p.kind == "field":
+			draw_rect(Rect2(X.call(p.x - p.w / 2), X.call(p.z - p.d / 2), p.w * k, p.d * k), Color("#5aa848")); continue
+		if COL.has(p.kind) and p.get("r", 0) > 0:
+			var rr: float = maxf(2, p.r * k); draw_rect(Rect2(X.call(p.x) - rr, X.call(p.z) - rr, rr * 2, rr * 2), Color(COL[p.kind]))
+	for e in view.npcs:
+		var q: Vector3 = e.body.position; var game: bool = e.n.has("game")
+		draw_circle(Vector2(X.call(q.x), X.call(q.z)), (5.0 if big else 3.5) if game else 2.0, Color("#ffd54a") if game else Color.WHITE)
+	if big:
+		var f := get_theme_default_font()
+		for l in LABELS:
+			var at := Vector2(X.call(l[1]), X.call(l[2])); var w := f.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+			draw_rect(Rect2(at.x - w / 2 - 4, at.y - 12, w + 8, 16), Color(1, 1, 1, 0.85))
+			draw_string(f, Vector2(at.x - w / 2, at.y), l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#3b2412"))
+	var a: float = view.face; var c := Vector2(X.call(view.pos.x), X.call(view.pos.z)); var s := 9.0 if big else 6.0
+	var tri := PackedVector2Array([c + Vector2(sin(a), cos(a)) * s, c + Vector2(sin(a + 2.5), cos(a + 2.5)) * s * 0.8, c + Vector2(sin(a - 2.5), cos(a - 2.5)) * s * 0.8])
+	draw_colored_polygon(tri, Color("#eb4b3d")); draw_polyline(tri + PackedVector2Array([tri[0]]), Color.WHITE, 2)

@@ -26,3 +26,4 @@
 	• Twitter:	 twitter.com/KenneyNL
 	• BlueSky:	 kenney.bsky.social
 	• Instagram: instagram.com/kenney_nl
+Godot copies: eye and mouth vertices painted in the skin colour and each vertex's region kept in the colour alpha (tools/faces.py), so the game can draw its own faces and dress villagers.

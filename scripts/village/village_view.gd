@@ -18,6 +18,8 @@ var yaw := PI
 var pos := Vector3.ZERO
 var face := PI
 var stick: Control = null
+var prefs: Node = null
+var _step := 0.0
 var npcs: Array = []
 var t := 0.0
 var _drag := false
@@ -60,7 +62,7 @@ func _world() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.light_color = Color("#ffe2b8"); sun.light_energy = 0.95 if full else 0.75
 	sun.rotation_degrees = Vector3(-48, 35, 0)
-	sun.shadow_enabled = true; sun.directional_shadow_max_distance = 90
+	sun.shadow_enabled = prefs == null or prefs.shadows(); sun.directional_shadow_max_distance = 90
 	add_child(sun)
 	cam = Camera3D.new(); cam.fov = 55; cam.far = 400; add_child(cam)
 
@@ -292,24 +294,36 @@ func _nature() -> void:
 # --- people ------------------------------------------------------------------------------------
 var _anim_lib: AnimationLibrary
 
-func _person(path: String, scale := 3.0) -> Node3D:
+const Look := preload("res://scripts/village/people_look.gd")
+const MALE := ["male-a", "male-c", "male-d", "male-e", "male-f"]
+const BEARD := ["male-b", "male-g"]
+const FEMALE := ["female-a", "female-b", "female-c", "female-d", "female-e", "female-f"]
+
+## The Kenney model for a look, picked the way the web build picks it.
+func _model_for(look: Dictionary) -> String:
+	var female: bool = look.get("body") == "nu" if look.has("body") else (str(look.get("outfit", "")) in ["ao-dai", "tu-than"] or str(look.get("hairStyle", "")) in ["bim", "dai", "bui"])
+	var list: Array = BEARD if look.get("beard") else FEMALE if female else MALE
+	var k: int = int(look.get("variant", absi(str(look).hash())))
+	return "res://assets/models/people/%s.glb" % list[k % list.size()]
+
+
+func _person(path: String, scale := 3.0, look := {}) -> Node3D:
 	var root: Node3D = load(path).instantiate()
 	if _anim_lib and root.find_children("*", "AnimationPlayer", true, false).is_empty():
 		root.get_child(0).name = "character-male-a" # the clips address bones through this node name
 		var ap := AnimationPlayer.new(); ap.add_animation_library("", _anim_lib); root.add_child(ap)
 	root.scale = Vector3.ONE * scale
 	_vertex_colours(root)
+	Look.recolour(root, look)
 	var g := Node3D.new(); g.add_child(root)
 	var skel := root.find_children("*", "Skeleton3D", true, false)
-	if skel.size() > 0: # nón lá on the head bone
-		var att := BoneAttachment3D.new(); att.bone_name = "head"; skel[0].add_child(att)
-		var hat := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.0; c.bottom_radius = 0.42; c.height = 0.24
-		hat.mesh = c; hat.material_override = _mat("#f3d27a"); hat.position = Vector3(0, 0.36, 0); att.add_child(hat)
+	if skel.size() > 0:
+		g.set_meta("hat", Look.dress(skel[0], look))
 	return g
 
 
 func _people() -> void:
-	player = _person("res://assets/models/people/anims.glb")
+	player = _person("res://assets/models/people/anims.glb", 3.0, {"skin": 0xffdcc0, "shirt": 0xeb4b3d, "hair": 0x3b2a1e, "hat": "la"})
 	add_child(player)
 	var aps := player.find_children("*", "AnimationPlayer", true, false)
 	if aps.size() > 0:
@@ -317,10 +331,9 @@ func _people() -> void:
 		_anim_lib = anim.get_animation_library("")
 		for k in ["idle", "walk"]:
 			if _anim_lib.has_animation(k): _anim_lib.get_animation(k).loop_mode = Animation.LOOP_LINEAR
-	var looks := ["res://assets/models/people/female-a.glb", "res://assets/models/people/male-f.glb", "res://assets/models/people/female-e.glb", "res://assets/models/people/male-b.glb"]
 	for i in data.NPCS.size():
 		var n: Dictionary = data.NPCS[i]
-		var body := _person(looks[i % looks.size()], 3.0 * n.look.get("scale", 1.0))
+		var body := _person(_model_for(n.look), 3.0 * n.look.get("scale", 1.0), n.look)
 		add_child(body)
 		var nap: Array = body.find_children("*", "AnimationPlayer", true, false)
 		var e := {"n": n, "body": body, "ap": nap[0] if nap.size() > 0 else null, "last": Vector3.ZERO}
@@ -367,6 +380,10 @@ func _process(dt: float) -> void:
 	if moving:
 		face = atan2(move.x, move.z)
 	pos += move
+	if moving and prefs:
+		_step -= dt
+		if _step <= 0.0:
+			prefs.sfx("step", 0.25); _step = 0.36
 	for c in colliders: # same push-out as the web build
 		var d := Vector2(pos.x - c.x, pos.z - c.z); var min_d: float = c.r + HAT
 		if d.length() < min_d:

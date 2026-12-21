@@ -270,22 +270,23 @@ func _nature() -> void:
 		var path: String = {"palm": "res://assets/models/pw/palm.glb", "bush": "res://assets/models/nature/Bush_Common.glb", "rock": "res://assets/models/nature/Rock_Medium_1.glb"}[n.kind]
 		var o := _model(path, 6.5 * n.scale) if n.kind == "palm" else _model(path, 0, 2.0 * n.scale)
 		o.position = Vector3(n.x, 0, n.z); o.rotation.y = n.rot; add_child(o)
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
-	var stem := CylinderMesh.new(); stem.top_radius = 0.06; stem.bottom_radius = 0.09; stem.height = 1; stem.radial_segments = 6
-	mm.mesh = stem; mm.instance_count = bamboo.size() * 6
+	# lũy tre: Kenney's bamboo (CC0), 6 stems a clump, every stem one instance of one MultiMesh, as in the web build
+	var src: Node = load("res://assets/models/kenney/crops_bambooStageB.glb").instantiate()
+	var parts := src.find_children("*", "MeshInstance3D", true, false)
+	if parts.is_empty():
+		return
+	var mesh: Mesh = (parts[0] as MeshInstance3D).mesh
+	var box := mesh.get_aabb(); var k0: float = 1.0 / max(box.size.y, 0.001)
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh
+	mm.instance_count = bamboo.size() * 6
 	var i := 0
 	for n in bamboo:
 		for k in 6:
-			var a: float = k * 1.05 + n.rot; var r := 0.25 + (k % 3) * 0.2; var h: float = (5 + (k * 3 % 5) * 0.6) * n.scale
-			var b := Basis().scaled(Vector3(1, h, 1)).rotated(Vector3(0, 0, 1), sin(a) * 0.08)
-			mm.set_instance_transform(i, Transform3D(b, Vector3(n.x + cos(a) * r, h / 2, n.z + sin(a) * r))); i += 1
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _mat("#8cc63f"); add_child(mi)
-	var leaves := MultiMesh.new(); leaves.transform_format = MultiMesh.TRANSFORM_3D
-	var blob := SphereMesh.new(); blob.radius = 1; blob.height = 1.4; leaves.mesh = blob; leaves.instance_count = bamboo.size()
-	for j in bamboo.size():
-		var n = bamboo[j]
-		leaves.set_instance_transform(j, Transform3D(Basis().scaled(Vector3.ONE * 1.3 * n.scale), Vector3(n.x, 5.2 * n.scale, n.z)))
-	var lm := MultiMeshInstance3D.new(); lm.multimesh = leaves; lm.material_override = _mat("#6fb83a"); add_child(lm)
+			var a: float = k * 1.05 + n.rot; var r := 0.3 + (k % 3) * 0.35; var h: float = (5.5 + (k * 3 % 5) * 0.7) * n.scale
+			var b := Basis().rotated(Vector3.UP, a * 2.3).rotated(Vector3(0, 0, 1), sin(a) * 0.1).scaled(Vector3.ONE * h * k0)
+			mm.set_instance_transform(i, Transform3D(b, Vector3(n.x + cos(a) * r, -box.position.y * h * k0, n.z + sin(a) * r))); i += 1
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; add_child(mi)
+	src.free()
 
 
 # --- people ------------------------------------------------------------------------------------

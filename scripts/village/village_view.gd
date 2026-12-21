@@ -342,5 +342,14 @@ func _process(dt: float) -> void:
 	# camera: behind and above, eased
 	var target := pos + Vector3(0, 1.6, 0)
 	var want_pos := pos - fwd * 8.5 + Vector3(0, 6.2, 0)
+	# pull the camera in front of houses and big trees between it and the player, as the web build does
+	var k := 1.0
+	while k > 0.25:
+		var q := target.lerp(want_pos, k); var hit := false
+		for c in colliders:
+			if c.r >= 1.5 and q.y < 7.0 and Vector2(q.x - c.x, q.z - c.z).length() < c.r: hit = true; break
+		if not hit: break
+		k -= 0.1
+	want_pos = target.lerp(want_pos, k)
 	cam.position = cam.position.lerp(want_pos, min(1.0, dt * 6))
 	cam.look_at(target, Vector3.UP)

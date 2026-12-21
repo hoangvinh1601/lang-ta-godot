@@ -10,7 +10,7 @@ const SPEED := 6.0
 
 var data := {}
 var colliders: Array = []
-var cam_blocks: Array = [] # things the camera must not sit in but the player walks under (gate roof)
+var cam_blocks: Array = [] # roofs the player walks under: hidden while the camera is right over them
 var player: Node3D
 var anim: AnimationPlayer
 var cam: Camera3D
@@ -158,8 +158,8 @@ func _prop(p: Dictionary) -> void:
 			for dx in [-2.6, 2.6]:
 				_box(Vector3(1.1, 4.2, 1.1), "#e9dcc0", Vector3(dx, 2.1, 0), g)
 				colliders.append({"x": p.x + dx, "z": p.z, "r": 0.55})
-			_box(Vector3(7, 0.9, 1.6), "#c4522f", Vector3(0, 4.6, 0), g)
-			cam_blocks.append({"x": p.x, "z": p.z, "r": 3.5})
+			var roof := _box(Vector3(7, 0.9, 1.6), "#c4522f", Vector3(0, 4.6, 0), g)
+			cam_blocks.append({"x": p.x, "z": p.z, "r": 4.0, "node": roof})
 		"chua":
 			g.add_child(_model("res://assets/models/pw/chua-mot-cot.glb", 9.3, 0, true))
 			var pond := _cyl(4.6, 0.06, "#4fb7e3", Vector3(0, 0.04, 0), g); pond.material_override.roughness = 0.15
@@ -348,10 +348,12 @@ func _process(dt: float) -> void:
 	var k := 1.0
 	while k > 0.25:
 		var q := target.lerp(want_pos, k); var hit := false
-		for c in colliders + cam_blocks:
+		for c in colliders:
 			if c.r >= 1.5 and q.y < 8.0 and Vector2(q.x - c.x, q.z - c.z).length() < c.r + 2.0: hit = true; break
 		if not hit: break
 		k -= 0.1
 	want_pos = target.lerp(want_pos, k)
+	for b in cam_blocks:
+		b.node.visible = Vector2(cam.position.x - b.x, cam.position.z - b.z).length() > b.r
 	cam.position = cam.position.lerp(want_pos, min(1.0, dt * 6))
 	cam.look_at(target, Vector3.UP)

@@ -11,6 +11,8 @@ const Oaq := preload("res://scripts/games/oaq.gd")
 const Ganh := preload("res://scripts/games/ganh.gd")
 const Life := preload("res://scripts/village/life.gd")
 const Action := preload("res://scripts/games/action.gd")
+const Tug := preload("res://scripts/games/tug.gd")
+const Minis := preload("res://scripts/games/minis.gd")
 
 var _fails := 0
 var _count := 0
@@ -24,6 +26,7 @@ func _init() -> void:
 		"test_bot_matches_finish", "test_classic_session_finishes",
 		"test_oaq_same_as_web", "test_oaq_bots_finish", "test_ganh_same_as_web", "test_ganh_bots_finish",
 		"test_life_same_goals_as_web", "test_life_garden_and_market", "test_action_games_finish",
+		"test_tug_beat_beats_mashing", "test_tug_minis_random_and_distinct", "test_tug_harder_bots_win_more", "test_minis_can_be_won",
 	]:
 		_count += 1
 		call(t)
@@ -232,3 +235,82 @@ func test_action_games_finish() -> void:
 		while not g.over and n < 4000:
 			Action.step(g, 0.05); n += 1
 		check(g.over, "%s finishes (%d steps)" % [game, n])
+
+
+## Kéo co: pulling on the beat moves the rope further than mashing, which runs you out of breath.
+func _tug_human(style: String) -> float:
+	var g := Action.create("keo-co", 1, 1); g.players[1].bot = false # nobody on the other side
+	for p in g.players: p.next = 999.0
+	var me: Dictionary = g.players[0]; var t := 0.0
+	while t < 12.0:
+		var ph: float = fmod(g.s.beat, 1.0)
+		if style == "beat" and (ph < 0.03 or ph > 0.985): Action.act(g, me, {"tap": true})
+		if style == "mash" and fmod(t, 0.15) < 0.05: Action.act(g, me, {"tap": true})
+		Action.step(g, 0.05); t += 0.05
+	return -g.s.rope
+
+
+func test_tug_beat_beats_mashing() -> void:
+	var beat := _tug_human("beat"); var mash := _tug_human("mash")
+	check(beat > mash, "on the beat %.2f m beats mashing %.2f m" % [beat, mash])
+
+
+## Every player gets mini games at random times; teammates never get the same kind at once.
+func test_tug_minis_random_and_distinct() -> void:
+	var seen := {}; var times := {}
+	for r in 6:
+		var g := Action.create("keo-co", 3, 2); g.players[0].bot = true
+		var roles: Array = g.players.filter(func(p): return p.team == 1).map(func(p): return p.role)
+		check(roles == ["keo", "tru", "ho"], "team roles %s" % [roles])
+		while not g.over:
+			for e in Action.step(g, 0.05):
+				if e.begins_with("mini:"):
+					var k: String = e.split(":")[2]; seen[k] = true; times[snappedf(g.time, 0.5)] = true
+					var p: Dictionary = g.players.filter(func(o): return o.id == e.split(":")[1])[0]
+					var same: Array = g.players.filter(func(o): return o.team == p.team and o.id != p.id and o.mini == k)
+					check(same.is_empty(), "teammates have different mini games")
+	check(seen.size() == 3, "all three kinds turn up: %s" % [seen.keys()])
+	check(times.size() > 10, "minis come at many different times")
+
+
+func test_tug_harder_bots_win_more() -> void:
+	var idle := Action.create("keo-co", 1, 2); idle.players[0].next = 999.0; idle.players[1].next = 999.0
+	while not idle.over: Action.step(idle, 0.05)
+	check(idle.winner == 2, "standing still loses to the bot")
+	var won := 0
+	for r in 5:
+		var g := Action.create("keo-co", 1, 1); var me: Dictionary = g.players[0]
+		for p in g.players: p.next = 999.0
+		while not g.over:
+			var ph: float = fmod(g.s.beat, 1.0)
+			if ph < 0.03 or ph > 0.985: Action.act(g, me, {"tap": true})
+			Action.step(g, 0.05)
+		if g.winner == 1: won += 1
+	check(won == 5, "pulling on the beat beats easy bots (%d/5)" % won)
+
+
+func test_minis_can_be_won() -> void:
+	var m := Minis.create("ghep")
+	check(Minis.has_move(m.grid), "ghép ba always starts with a move")
+	var tries := 0
+	while not m.done and tries < 200:
+		tries += 1
+		for y in Minis.N3:
+			for x in Minis.N3 - 1:
+				if not m.done and Minis.swap(m, Vector2i(x, y), Vector2i(x + 1, y)) > 0: pass
+				if not m.done and y < Minis.N3 - 1: Minis.swap(m, Vector2i(x, y), Vector2i(x, y + 1))
+	check(m.ok, "ghép ba won by trying swaps")
+	var b := Minis.create("xep"); var placed := true
+	while not b.done and placed:
+		placed = false
+		for i in b.pieces.size():
+			for y in Minis.B:
+				for x in Minis.B:
+					if not placed and Minis.place(b, i, Vector2i(x, y)) >= 0: placed = true
+			if placed: break
+	check(b.ok, "xếp gạch can close a line")
+	var n := Minis.create("nut")
+	while not n.done:
+		if n.x > n.zone + 0.02 and n.x < n.zone + n.w - 0.02: Minis.tap(n)
+		Minis.step(n, 0.02)
+	check(n.ok, "thắt nút won by tapping in the band")

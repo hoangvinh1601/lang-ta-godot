@@ -3,7 +3,8 @@ extends RefCounted
 ## Kéo co (tap to pull), Ném còn (pick the power, throw through the ring), Nhảy dây (tap to jump).
 ## g = {"game", "level", "players": [{id, team, bot, points}], "s", "time", "over", "winner", "wait"}
 
-const SECONDS := {"keo-co": 40.0, "nem-con": 0.0, "nhay-day": 60.0}
+const Tug := preload("res://scripts/games/tug.gd")
+const SECONDS := {"keo-co": 45.0, "nem-con": 0.0, "nhay-day": 60.0}
 const THROWS := 3
 const D := 7.0 # the còn pole is 7 m away
 const H := 6.0 # and the ring 6 m up
@@ -20,7 +21,9 @@ static func create(game: String, per_side: int, level: int) -> Dictionary:
 		"keo-co": s = {"rope": 0.0}
 		"nem-con": s = {"turn": 0, "throws": [], "ball": {}}
 		"nhay-day": s = {"phase": 0.3, "period": 1.6, "jumps": 0, "air": {}, "out": {}}
-	return {"game": game, "level": level, "players": players, "s": s, "time": 0.0, "over": false, "winner": 0, "wait": 0.0}
+	var g := {"game": game, "level": level, "players": players, "s": s, "time": 0.0, "over": false, "winner": 0, "wait": 0.0}
+	if game == "keo-co": Tug.setup(g)
+	return g
 
 
 static func current(g: Dictionary) -> Dictionary:
@@ -34,29 +37,27 @@ static func throw_height(power: float) -> float:
 	return 1.5 + v * sin(a) * t - 4.9 * t * t
 
 
-## A player's input: {"tap": true} pulls or jumps, {"power": 0..1} throws.
-static func act(g: Dictionary, p: Dictionary, move: Dictionary) -> void:
+## A player's input: {"tap": true} pulls or jumps, {"power": 0..1} throws; kéo co also takes {"brace"} and {"mini"}.
+static func act(g: Dictionary, p: Dictionary, move: Dictionary) -> String:
 	var s: Dictionary = g.s
 	match g.game:
 		"keo-co":
-			if move.get("tap"):
-				s.rope += -0.12 if p.team == 1 else 0.12; p.points += 1
+			return Tug.act(g, p, move)
 		"nem-con":
 			if not s.ball.is_empty() or p.id != current(g).id or not move.has("power"):
-				return
+				return ""
 			var power := clampf(move.power, 0, 1); var y := throw_height(power); var hit := absf(y - H) < 0.55
 			s.ball = {"player": p.id, "power": power, "y": y, "hit": hit, "t": 0.0}; s.throws.append({"team": p.team, "hit": hit})
 			if hit: p.points += 1
 		"nhay-day":
 			if move.get("tap") and not s.out.get(p.id, false) and not float(s.air.get(p.id, 0.0)) > 0:
 				s.air[p.id] = 0.45
+	return ""
 
 
 static func _bot(g: Dictionary, p: Dictionary, dt: float) -> void:
 	var s: Dictionary = g.s
 	match g.game:
-		"keo-co":
-			if randf() < (5.0 if g.level == 2 else 3.4) * dt: act(g, p, {"tap": true})
 		"nem-con":
 			if p.id != current(g).id or not s.ball.is_empty(): return
 			g.wait += dt
@@ -80,12 +81,15 @@ static func step(g: Dictionary, dt: float) -> Array:
 	var ev := []
 	if g.over: return ev
 	g.time += dt
-	for p in g.players:
-		if p.bot: _bot(g, p, dt)
+	if g.game == "keo-co":
+		ev = Tug.step(g, dt)
+	else:
+		for p in g.players:
+			if p.bot: _bot(g, p, dt)
 	var s: Dictionary = g.s; var w := 0
 	match g.game:
 		"keo-co":
-			if absf(s.rope) >= 3.0: w = 1 if s.rope < 0 else 2
+			if absf(s.rope) >= Tug.WIN - 0.001: w = 1 if s.rope < 0 else 2
 		"nem-con":
 			if not s.ball.is_empty():
 				s.ball.t += dt

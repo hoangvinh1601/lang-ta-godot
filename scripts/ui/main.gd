@@ -15,6 +15,7 @@ const PrefsScript := preload("res://scripts/ui/prefs.gd")
 const Minimap := preload("res://scripts/village/minimap.gd")
 const FolkBoard := preload("res://scripts/render/folk_board.gd")
 const ActionView := preload("res://scripts/render/action_view.gd")
+const TugView := preload("res://scripts/render/tug_view.gd")
 const VillageUI := preload("res://scripts/village/village_ui.gd")
 const Life := preload("res://scripts/village/life.gd")
 const CREDITS := "Mô hình: Kenney, Quaternius (CC0), Polygon World Vietnam. Bề mặt và bầu trời: Poly Haven (CC0). Nhạc: Pixabay. Âm thanh: Kenney RPG Audio (CC0)."
@@ -424,16 +425,17 @@ var action_node: Node3D = null
 
 func action_pick(game: String) -> void:
 	var box := _page(ACTION_NAMES[game], games)
+	var lvs := [1, 2, 3] if game == "keo-co" else [1, 2]
 	for n in [1, 2, 3]:
-		for lv in [1, 2]:
-			var label := ("Một chọi một" if n == 1 else "Đội %d người" % n) + (" · Dễ" if lv == 1 else " · Khó")
+		for lv in lvs:
+			var label := ("Một chọi một" if n == 1 else "Đội %d người" % n) + (" · Dễ" if lv == 1 else (" · Khó" if lv == lvs.back() else " · Vừa"))
 			box.add_child(Style.button(label, func(): action(game, n, lv), lv == 1))
 
 
 func action(game: String, per_side: int, level: int) -> void:
 	var root := Control.new(); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; _swap(root)
 	if action_node: action_node.queue_free()
-	action_node = ActionView.new(); action_node.game = game; action_node.per_side = per_side; action_node.level = level; action_node.prefs = prefs
+	action_node = (TugView if game == "keo-co" else ActionView).new(); action_node.game = game; action_node.per_side = per_side; action_node.level = level; action_node.prefs = prefs
 	add_child(action_node)
 	var back := Style.button("‹ Về", func(): action_node.queue_free(); action_node = null; action_pick(game)); back.position = Vector2(12, 12); root.add_child(back)
 	action_node.done.connect(func(w, t):

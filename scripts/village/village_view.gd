@@ -1,0 +1,342 @@
+extends Node3D
+## Dạo làng: the same village as the web build, read from assets/data/village.json
+## (exported by lang-ta-web/tools/export-village.mjs), with the same models: Polygon World pagoda and
+## terraces, Quaternius trees and pebbles, Kenney villagers with real walk/idle clips.
+## Walk with WASD / arrows or the on-screen stick; drag to turn the camera.
+
+const DATA := "res://assets/data/village.json"
+const HAT := 1.0      # nón lá brim: keep it clear of trunks and walls (same as the web build)
+const SPEED := 6.0
+
+var data := {}
+var colliders: Array = []
+var player: Node3D
+var anim: AnimationPlayer
+var cam: Camera3D
+var yaw := PI
+var pos := Vector3.ZERO
+var face := PI
+var stick: Control = null
+var npcs: Array = []
+var t := 0.0
+var _drag := false
+
+
+func _ready() -> void:
+	data = JSON.parse_string(FileAccess.get_file_as_string(DATA))
+	_world()
+	_ground()
+	for p in data.PROPS:
+		_prop(p)
+	_nature()
+	_people()
+	pos = Vector3(data.SPAWN.x, 0, data.SPAWN.z)
+
+
+# --- look ------------------------------------------------------------------------------------
+func _world() -> void:
+	var env := Environment.new()
+	var sky := ProceduralSkyMaterial.new()
+	sky.sky_top_color = Color("#5aa8f0"); sky.sky_horizon_color = Color("#fbe6c0")
+	sky.ground_horizon_color = Color("#d8e8b0"); sky.ground_bottom_color = Color("#8fbf6a")
+	env.background_mode = Environment.BG_SKY
+	env.sky = Sky.new(); env.sky.sky_material = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.9
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.fog_enabled = true; env.fog_light_color = Color("#f4e3c4"); env.fog_density = 0.006
+	env.ssao_enabled = RenderingServer.get_current_rendering_method() == "forward_plus" # PCs get soft contact shadows
+	env.glow_enabled = true
+	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.light_color = Color("#ffdca8"); sun.light_energy = 1.5
+	sun.rotation_degrees = Vector3(-48, 35, 0)
+	sun.shadow_enabled = true; sun.directional_shadow_max_distance = 90
+	add_child(sun)
+	cam = Camera3D.new(); cam.fov = 55; cam.far = 400; add_child(cam)
+
+
+func _mat(c: String) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(c); m.roughness = 0.9
+	return m
+
+
+func _box(size: Vector3, c: String, at: Vector3, parent: Node3D = self) -> MeshInstance3D:
+	var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = size; m.mesh = b
+	m.material_override = _mat(c); m.position = at; parent.add_child(m)
+	return m
+
+
+func _cyl(r: float, h: float, c: String, at: Vector3, parent: Node3D = self, top := -1.0) -> MeshInstance3D:
+	var m := MeshInstance3D.new(); var b := CylinderMesh.new()
+	b.top_radius = r if top < 0 else top; b.bottom_radius = r; b.height = h; m.mesh = b
+	m.material_override = _mat(c); m.position = at; parent.add_child(m)
+	return m
+
+
+func _ball(r: float, c: String, at: Vector3, parent: Node3D = self) -> MeshInstance3D:
+	var m := MeshInstance3D.new(); var b := SphereMesh.new(); b.radius = r; b.height = r * 2; m.mesh = b
+	m.material_override = _mat(c); m.position = at; parent.add_child(m)
+	return m
+
+
+## A glTF model scaled to a height (or a width), standing on y = 0.
+func _model(path: String, h := 0.0, w := 0.0, keep_y := false) -> Node3D:
+	var res = load(path)
+	if res == null:
+		return Node3D.new()
+	var n: Node3D = res.instantiate()
+	var box := _bounds(n)
+	var k: float = h / max(box.size.y, 0.001) if h > 0 else w / max(max(box.size.x, box.size.z), 0.001)
+	var g := Node3D.new(); g.add_child(n)
+	n.scale = Vector3.ONE * k
+	if not keep_y:
+		n.position.y = -box.position.y * k
+	_vertex_colours(n)
+	return g
+
+
+func _bounds(n: Node) -> AABB:
+	var box := AABB(); var first := true
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		var b: AABB = (m as MeshInstance3D).get_aabb()
+		b = (m as MeshInstance3D).transform * b
+		box = b if first else box.merge(b); first = false
+	return box
+
+
+func _vertex_colours(n: Node) -> void: # Polygon World and the villagers carry one colour per vertex
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi.mesh and mi.mesh.get_surface_count() > 0 and mi.mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_COLOR:
+			var mat := mi.mesh.surface_get_material(0)
+			if mat is StandardMaterial3D and mat.albedo_texture == null:
+				var v := StandardMaterial3D.new(); v.vertex_color_use_as_albedo = true; v.vertex_color_is_srgb = true; v.roughness = 0.9
+				mi.material_override = v
+
+
+func _ground() -> void:
+	var R: float = data.RADIUS
+	var g := _cyl(R + 4, 0.4, "#86d06a", Vector3(0, -0.2, 0))
+	g.mesh.radial_segments = 96
+	var sand := _cyl(R + 9, 0.6, "#f7e0a3", Vector3(0, -0.55, 0)); sand.mesh.radial_segments = 96
+	var sea := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(600, 600); sea.mesh = pm
+	var sm := _mat("#2fa8dc"); sm.metallic = 0.2; sm.roughness = 0.2; sea.material_override = sm; sea.position.y = -0.7; add_child(sea)
+	for r in data.ROADS:
+		var a := Vector3(r[0], 0, r[1]); var b := Vector3(r[2], 0, r[3]); var len := a.distance_to(b)
+		var road := _box(Vector3(r[4], 0.06, len), "#dcb57a", (a + b) / 2 + Vector3(0, 0.03, 0))
+		road.rotation.y = atan2(b.x - a.x, b.z - a.z)
+	var rv: Dictionary = data.RIVER
+	var w := _box(Vector3(rv.x1 - rv.x0, 0.05, R * 2.2), "#4fb7e3", Vector3((rv.x0 + rv.x1) / 2, 0.04, 0))
+	w.material_override.metallic = 0.2; w.material_override.roughness = 0.15
+	_box(Vector3(rv.x1 - rv.x0 + 3, 0.25, rv.bridge * 2), "#b7793f", Vector3((rv.x0 + rv.x1) / 2, 0.35, 0))
+	# distant hills, so the view ends in country
+	for i in 26:
+		var ang := i / 26.0 * TAU; var rr := 122.0 + (i % 4) * 6
+		var h := _ball(1, "#8fbf6a" if i % 2 else "#7aae5c", Vector3(cos(ang) * rr, -2, sin(ang) * rr))
+		h.scale = Vector3(16 + (i % 5) * 5, 7 + (i % 3) * 4, 12)
+
+
+# --- props, from the same list the web build collides with -------------------------------------
+func _prop(p: Dictionary) -> void:
+	var g := Node3D.new(); g.position = Vector3(p.x, 0, p.z); g.rotation.y = p.get("rot", 0.0); add_child(g)
+	if p.get("r", 0) > 0:
+		colliders.append({"x": p.x, "z": p.z, "r": p.r})
+	match p.kind:
+		"house":
+			_house(g, p.get("roof", "tile") == "thatch")
+		"dinh":
+			_box(Vector3(11, 0.5, 9), "#c8bca0", Vector3(0, 0.25, 0), g)
+			_box(Vector3(9, 3.2, 6.5), "#fff0c8", Vector3(0, 2.1, 0), g)
+			_roof(g, 12, 9, 2.6, "#c4522f", 3.7)
+		"gate":
+			for dx in [-2.6, 2.6]:
+				_box(Vector3(1.1, 4.2, 1.1), "#e9dcc0", Vector3(dx, 2.1, 0), g)
+				colliders.append({"x": p.x + dx, "z": p.z, "r": 0.55})
+			_box(Vector3(7, 0.9, 1.6), "#c4522f", Vector3(0, 4.6, 0), g)
+		"chua":
+			g.add_child(_model("res://assets/models/pw/chua-mot-cot.glb", 9.3, 0, true))
+			var pond := _cyl(4.6, 0.06, "#4fb7e3", Vector3(0, 0.04, 0), g); pond.material_override.roughness = 0.15
+			_cyl(5.5, 0.05, "#d9c08a", Vector3(0, 0.02, 0), g)
+		"terrace":
+			g.add_child(_model("res://assets/models/pw/ruong-bac-thang.glb", 0, 17))
+		"pond":
+			var w := _cyl(p.r, 0.06, "#4fb7e3", Vector3(0, 0.04, 0), g); w.material_override.roughness = 0.15
+			_cyl(p.r + 0.8, 0.05, "#d9c08a", Vector3(0, 0.02, 0), g)
+		"banyan":
+			g.add_child(_model("res://assets/models/pw/tree-round.glb", 11))
+		"fruit-tree":
+			g.add_child(_model("res://assets/models/nature/CommonTree_1.glb", 5.5))
+		"haystack":
+			var s := _ball(1.4, "#e6c15a", Vector3(0, 0.9, 0), g); s.scale.y = 0.8
+		"field":
+			_field(g, p)
+		"well":
+			_cyl(1.2, 0.9, "#a8a29a", Vector3(0, 0.45, 0), g)
+		"stall", "calligraphy", "code-stall", "hat-rack", "painting-stall":
+			_box(Vector3(2.6, 0.9, 1.4), "#b7793f", Vector3(0, 0.45, 0), g)
+			_box(Vector3(3, 0.1, 2), "#eb4b3d", Vector3(0, 2.3, 0), g)
+		"school", "stage", "kiln", "mieu":
+			_box(Vector3(p.r * 1.4, 3, p.r * 1.1), "#fff0c8", Vector3(0, 1.5, 0), g)
+			_roof(g, p.r * 1.7, p.r * 1.4, 2, "#c4522f", 3)
+		"boat":
+			_box(Vector3(1.4, 0.5, 4), "#8a5a2b", Vector3(0, 0.1, 0), g)
+
+
+func _house(g: Node3D, thatch: bool) -> void:
+	_box(Vector3(5.5, 0.35, 4.5), "#b8b0a0", Vector3(0, 0.17, 0), g)
+	_box(Vector3(5.2, 3, 4.2), "#fff0c8", Vector3(0, 1.85, 0), g)
+	_box(Vector3(1.15, 2.3, 0.1), "#8a5a2b", Vector3(0, 1.5, 2.12), g)
+	_roof(g, 6.6, 5.8, 2.1, "#c9a04a" if thatch else "#c4522f", 3.35)
+	# the yard and garden, as in the web build
+	_box(Vector3(6.2, 0.05, 3.2), "#c9785a", Vector3(0, 0.03, 4), g)
+	_box(Vector3(2.4, 0.12, 3.6), "#8a5a33", Vector3(4.1, 0.06, 0.6), g)
+	for x in [-1.9, -1.35]:
+		_ball(0.34, "#8a4a2a", Vector3(x, 0.33, 2.55), g)
+
+
+func _roof(g: Node3D, w: float, d: float, h: float, c: String, y: float) -> void:
+	var m := MeshInstance3D.new(); var pr := PrismMesh.new(); pr.size = Vector3(w, h, d); m.mesh = pr
+	m.material_override = _mat(c); m.position = Vector3(0, y + h / 2, 0); m.rotation.y = PI / 2; g.add_child(m)
+	m.rotation.y = 0
+
+
+func _field(g: Node3D, p: Dictionary) -> void:
+	_box(Vector3(p.w, 0.06, p.d), "#8fd0bf", Vector3(0, 0.02, 0), g)
+	var rows := int(round(p.d / 6.5)); var step: float = p.d / rows
+	for i in rows + 1:
+		_box(Vector3(p.w, 0.26, 0.5), "#9b7a4a", Vector3(0, 0.13, -p.d / 2 + i * step), g)
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
+	var cone := CylinderMesh.new(); cone.top_radius = 0; cone.bottom_radius = 0.16; cone.height = 0.65; mm.mesh = cone
+	var spots: Array = []
+	var x: float = -p.w / 2 + 0.6
+	while x < p.w / 2 - 0.4:
+		var z: float = -p.d / 2 + 0.5
+		while z < p.d / 2:
+			spots.append(Vector3(x, 0.33, z)); z += 1.0
+		x += 0.9
+	mm.instance_count = spots.size()
+	for i in spots.size():
+		mm.set_instance_transform(i, Transform3D(Basis(), spots[i]))
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm
+	var mat := _mat("#c8d94a"); mi.material_override = mat; g.add_child(mi)
+	var canal := _box(Vector3(1.8, 0.05, p.d + 2), "#4fb7e3", Vector3(-p.w / 2 - 1.8, 0.04, 0), g)
+	canal.material_override.roughness = 0.15
+
+
+# --- nature: palms, bushes, rocks, and the bamboo groves as one MultiMesh ------------------------
+func _nature() -> void:
+	var bamboo: Array = []
+	for n in data.NATURE:
+		colliders.append({"x": n.x, "z": n.z, "r": n.r})
+		if n.kind == "bamboo":
+			bamboo.append(n); continue
+		var path: String = {"palm": "res://assets/models/pw/palm.glb", "bush": "res://assets/models/nature/Bush_Common.glb", "rock": "res://assets/models/nature/Rock_Medium_1.glb"}[n.kind]
+		var o := _model(path, 6.5 * n.scale) if n.kind == "palm" else _model(path, 0, 2.0 * n.scale)
+		o.position = Vector3(n.x, 0, n.z); o.rotation.y = n.rot; add_child(o)
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
+	var stem := CylinderMesh.new(); stem.top_radius = 0.06; stem.bottom_radius = 0.09; stem.height = 1; stem.radial_segments = 6
+	mm.mesh = stem; mm.instance_count = bamboo.size() * 6
+	var i := 0
+	for n in bamboo:
+		for k in 6:
+			var a: float = k * 1.05 + n.rot; var r := 0.25 + (k % 3) * 0.2; var h: float = (5 + (k * 3 % 5) * 0.6) * n.scale
+			var b := Basis().scaled(Vector3(1, h, 1)).rotated(Vector3(0, 0, 1), sin(a) * 0.08)
+			mm.set_instance_transform(i, Transform3D(b, Vector3(n.x + cos(a) * r, h / 2, n.z + sin(a) * r))); i += 1
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _mat("#8cc63f"); add_child(mi)
+	var leaves := MultiMesh.new(); leaves.transform_format = MultiMesh.TRANSFORM_3D
+	var blob := SphereMesh.new(); blob.radius = 1; blob.height = 1.4; leaves.mesh = blob; leaves.instance_count = bamboo.size()
+	for j in bamboo.size():
+		var n = bamboo[j]
+		leaves.set_instance_transform(j, Transform3D(Basis().scaled(Vector3.ONE * 1.3 * n.scale), Vector3(n.x, 5.2 * n.scale, n.z)))
+	var lm := MultiMeshInstance3D.new(); lm.multimesh = leaves; lm.material_override = _mat("#6fb83a"); add_child(lm)
+
+
+# --- people ------------------------------------------------------------------------------------
+func _person(path: String, scale := 3.0) -> Node3D:
+	var root: Node3D = load(path).instantiate()
+	root.scale = Vector3.ONE * scale
+	_vertex_colours(root)
+	var g := Node3D.new(); g.add_child(root)
+	var skel := root.find_children("*", "Skeleton3D", true, false)
+	if skel.size() > 0: # nón lá on the head bone
+		var att := BoneAttachment3D.new(); att.bone_name = "head"; skel[0].add_child(att)
+		var hat := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.0; c.bottom_radius = 0.42; c.height = 0.24
+		hat.mesh = c; hat.material_override = _mat("#f3d27a"); hat.position = Vector3(0, 0.36, 0); att.add_child(hat)
+	return g
+
+
+func _people() -> void:
+	player = _person("res://assets/models/people/anims.glb")
+	add_child(player)
+	var aps := player.find_children("*", "AnimationPlayer", true, false)
+	if aps.size() > 0:
+		anim = aps[0]
+	var looks := ["res://assets/models/people/female-a.glb", "res://assets/models/people/male-f.glb", "res://assets/models/people/female-e.glb", "res://assets/models/people/male-b.glb"]
+	for i in data.NPCS.size():
+		var n: Dictionary = data.NPCS[i]
+		var body := _person(looks[i % looks.size()], 3.0 * n.look.get("scale", 1.0))
+		add_child(body)
+		npcs.append({"n": n, "body": body})
+
+
+func _npc_at(m: Dictionary) -> Vector3:
+	match m.type:
+		"line":
+			var len := Vector2(m.bx - m.ax, m.bz - m.az).length()
+			var k := fmod(t * m.speed, len * 2.0); var u := k / len if k < len else 2.0 - k / len
+			return Vector3(lerp(float(m.ax), float(m.bx), u), 0, lerp(float(m.az), float(m.bz), u))
+		"loop":
+			var a: float = t * m.speed / m.r
+			return Vector3(m.cx + cos(a) * m.r, 0, m.cz + sin(a) * m.r)
+	return Vector3(m.x, 0, m.z)
+
+
+# --- walking -----------------------------------------------------------------------------------
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		_drag = e.pressed
+	elif e is InputEventMouseMotion and _drag:
+		yaw -= e.relative.x * 0.006
+	elif e is InputEventScreenDrag and e.position.x > get_viewport().get_visible_rect().size.x * 0.4:
+		yaw -= e.relative.x * 0.006
+
+
+func _process(dt: float) -> void:
+	t += dt
+	var input: Vector2 = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	for k in [[KEY_A, Vector2.LEFT], [KEY_D, Vector2.RIGHT], [KEY_W, Vector2.UP], [KEY_S, Vector2.DOWN]]:
+		if Input.is_physical_key_pressed(k[0]):
+			input += k[1]
+	if stick and stick.value.length() > 0.1:
+		input = stick.value
+	input = input.limit_length(1.0)
+	# move relative to the camera
+	var fwd := Vector3(sin(yaw), 0, cos(yaw)); var right := Vector3(-cos(yaw), 0, sin(yaw))
+	var move := (fwd * -input.y + right * input.x) * SPEED * dt
+	var moving := move.length() > 0.001
+	if moving:
+		face = atan2(move.x, move.z)
+	pos += move
+	for c in colliders: # same push-out as the web build
+		var d := Vector2(pos.x - c.x, pos.z - c.z); var min_d: float = c.r + HAT
+		if d.length() < min_d:
+			d = d.normalized() * min_d if d.length() > 0.001 else Vector2(min_d, 0)
+			pos.x = c.x + d.x; pos.z = c.z + d.y
+	var R: float = data.RADIUS
+	if Vector2(pos.x, pos.z).length() > R:
+		var v := Vector2(pos.x, pos.z).normalized() * R; pos.x = v.x; pos.z = v.y
+	player.position = pos
+	player.rotation.y = lerp_angle(player.rotation.y, face, min(1.0, dt * 12))
+	if anim:
+		var want := "walk" if moving else "idle"
+		if anim.current_animation != want and anim.has_animation(want):
+			anim.play(want, 0.2)
+	for e in npcs:
+		var q := _npc_at(e.n.move)
+		e.body.position = q
+	# camera: behind and above, eased
+	var target := pos + Vector3(0, 1.6, 0)
+	var want_pos := pos - fwd * 8.5 + Vector3(0, 6.2, 0)
+	cam.position = cam.position.lerp(want_pos, min(1.0, dt * 6))
+	cam.look_at(target, Vector3.UP)

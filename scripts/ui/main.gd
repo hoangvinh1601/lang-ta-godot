@@ -10,6 +10,7 @@ const BoardView := preload("res://scripts/render/board_view.gd")
 const ArenaView := preload("res://scripts/render/arena_view.gd")
 const Joystick := preload("res://scripts/ui/joystick.gd")
 const Style := preload("res://scripts/ui/style.gd")
+const VillageView := preload("res://scripts/village/village_view.gd")
 
 const GAMES := [
 	{"id": "caro", "name": "Caro", "ready": true},
@@ -86,9 +87,31 @@ func home() -> void:
 	var tag := Label.new()
 	tag.text = "Trò chơi dân gian, chơi một mình hay cùng bạn bè"
 	box.add_child(tag)
+	box.add_child(Style.button("Vào làng\nDạo làng, gặp dân làng", village, true))
 	for id in Modes.STYLES:
 		var st: Dictionary = Modes.STYLES[id]
 		box.add_child(Style.button("%s\n%s" % [st.name, st.hint], func(): pick.style = id; games(), true))
+
+
+var village_node: Node3D = null
+
+
+## Dạo làng: the same village as the web build. Back returns to the menu.
+func village() -> void:
+	var root := Control.new()
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_swap(root)
+	if village_node:
+		village_node.queue_free()
+	village_node = VillageView.new()
+	add_child(village_node)
+	var back := Style.button("‹ Về", func(): village_node.queue_free(); village_node = null; home())
+	back.position = Vector2(12, 12); root.add_child(back)
+	var hint := Label.new(); hint.text = "WASD hoặc phím mũi tên để đi, kéo chuột để xoay"
+	hint.position = Vector2(140, 22); root.add_child(hint)
+	var st := Joystick.new(); root.add_child(st)
+	st.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); st.position = Vector2(24, -154)
+	village_node.stick = st
 
 
 func games() -> void:

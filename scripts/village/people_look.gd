@@ -51,6 +51,9 @@ const SHIRT_HUE := {"nam": 0.55, "nu": 0.92} # the colour the shirt is painted i
 const LOOPS := ["idle", "walk", "run", "sprint", "pull", "holding-both", "interact-right", "sit", "wave", "climb"]
 static var _shirt_shader: Shader
 
+static func _plain() -> bool: # ?off=shirt: the model's own colours (to test a graphics chip without the shirt shader)
+	return OS.has_feature("web") and "shirt" in str(JavaScriptBridge.eval("location.search"))
+
 static func is_female(look: Dictionary) -> bool:
 	return look.get("body") == "nu" if look.has("body") else (str(look.get("outfit", "")) in ["ao-dai", "tu-than"] or str(look.get("hairStyle", "")) in ["bim", "dai", "bui"])
 
@@ -62,12 +65,11 @@ render_mode diffuse_lambert, specular_disabled;
 uniform sampler2D tex : source_color, filter_linear_mipmap;
 uniform float from_hue; uniform vec3 to_col : source_color; uniform float amount;
 vec3 hsv(vec3 c) { vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
-	vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r)); float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-10)), d / (q.x + 1e-10), q.x); }
+	vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r)); float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 0.0001)), d / (q.x + 0.0001), q.x); }
 void fragment() {
 	vec3 c = texture(tex, UV).rgb; vec3 h = hsv(c);
 	float dh = abs(fract(h.x - from_hue + 0.5) - 0.5);
-	float m = amount * smoothstep(0.09, 0.05, dh) * smoothstep(0.18, 0.32, h.y); // only the shirt's own colour
-	vec3 t = hsv(to_col);
+	float m = amount * (1.0 - smoothstep(0.05, 0.09, dh)) * smoothstep(0.18, 0.32, h.y); // only the shirt's own colour
 	vec3 shaded = to_col * clamp(h.z / 0.85, 0.35, 1.15);
 	ALBEDO = mix(c, shaded, m); ROUGHNESS = 0.85;
 }"""
@@ -87,7 +89,7 @@ static func chibi(look: Dictionary, scale := 3.0) -> Node3D:
 	root.scale = Vector3(wide, tall, wide) * 0.55 * scale # 1.65 m at the village's scale of 3, a head shorter than a door
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		var mat = mi.mesh.surface_get_material(0)
-		if mat is BaseMaterial3D and mat.albedo_texture and look.has("shirt"):
+		if mat is BaseMaterial3D and mat.albedo_texture and look.has("shirt") and not _plain():
 			mi.material_override = _shirt_mat(mat.albedo_texture, SHIRT_HUE[kind], _hex(look.get("shirt"), 0x2f80ed))
 		mi.visibility_range_end = 60.0
 	var sk: Skeleton3D = root.find_children("*", "Skeleton3D", true, false)[0]

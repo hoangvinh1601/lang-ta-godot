@@ -86,7 +86,7 @@ func _world() -> void:
 	var sun := DirectionalLight3D.new(); _sun = sun
 	sun.light_color = Color("#ffcf8a"); sun.light_energy = 1.0 if full else 0.85 # golden hour, long shadows
 	sun.rotation_degrees = Vector3(-30, 50, 0)
-	sun.shadow_enabled = (prefs == null or prefs.shadows()) and not _off("shadow"); sun.directional_shadow_max_distance = 60
+	sun.shadow_enabled = (prefs == null or prefs.shadows()) and not _off("shadow"); sun.directional_shadow_max_distance = 45; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	add_child(sun)
 	cam = Camera3D.new(); cam.fov = 55; cam.far = 400; add_child(cam)
 
@@ -194,13 +194,17 @@ func _batch() -> void:
 		for sfc in mi.mesh.get_surface_count():
 			var mat: Material = mi.material_override if mi.material_override else mi.get_active_material(sfc)
 			var arr: Array = mi.mesh.surface_get_arrays(sfc)
-			var key := [mat, str([arr[Mesh.ARRAY_COLOR] != null, arr[Mesh.ARRAY_TEX_UV] != null, arr[Mesh.ARRAY_TANGENT] != null, arr[Mesh.ARRAY_TEX_UV2] != null])]
+			# merged per 24 m square, so what is behind the camera or far away is still skipped (one island-wide mesh was drawn whole every frame, three times with shadows)
+			var cell := Vector2i(floori(xf.origin.x / 24.0), floori(xf.origin.z / 24.0))
+			var key := [mat, cell, str([arr[Mesh.ARRAY_COLOR] != null, arr[Mesh.ARRAY_TEX_UV] != null, arr[Mesh.ARRAY_TANGENT] != null, arr[Mesh.ARRAY_TEX_UV2] != null])]
 			if not groups.has(key):
 				var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); groups[key] = st
-			groups[key].append_from(mi.mesh, sfc, xf)
+			groups[key].append_from(mi.mesh, sfc, Transform3D(Basis(), -Vector3(cell.x * 24.0 + 12.0, 0, cell.y * 24.0 + 12.0)) * xf)
 		mi.queue_free()
 	for key in groups:
-		var out := MeshInstance3D.new(); out.mesh = groups[key].commit(); out.material_override = key[0]; add_child(out)
+		var mid := Vector3(key[1].x * 24.0 + 12.0, 0, key[1].y * 24.0 + 12.0)
+		var out := MeshInstance3D.new(); out.mesh = groups[key].commit(); out.material_override = key[0]; out.position = mid
+		out.visibility_range_end = 110.0; out.visibility_range_end_margin = 10.0; add_child(out)
 
 
 func _local_xf(n: Node3D) -> Transform3D:
@@ -234,7 +238,7 @@ func _ground() -> void:
 
 # --- props, from the same list the web build collides with -------------------------------------
 func _prop(p: Dictionary) -> void:
-	var g := Node3D.new(); g.position = Vector3(p.x, 0, p.z); g.rotation.y = p.get("rot", 0.0); add_child(g)
+	var g := Node3D.new(); g.position = Vector3(p.x, 0, p.z); g.rotation.y = p.get("rot", 0.0); g.set_meta("kind", p.kind); add_child(g)
 	if p.get("r", 0) > 0:
 		colliders.append({"x": p.x, "z": p.z, "r": p.r})
 	match p.kind:
@@ -373,8 +377,9 @@ func _scatter(parent: Node3D, mesh: Mesh, mat: Material, xf: Array, far := 30.0)
 		cells[key].append(t)
 	for key in cells:
 		var list: Array = cells[key]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = list.size()
-		for i in list.size(): mm.set_instance_transform(i, list[i])
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mid := Vector3(key.x * 16.0 + 8.0, 0, key.y * 16.0 + 8.0) # the range is measured from the node, so each square sits at its own middle
+		for i in list.size(): mm.set_instance_transform(i, Transform3D(list[i].basis, list[i].origin - mid))
+		var mi := MultiMeshInstance3D.new(); mi.position = mid; mi.multimesh = mm; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visibility_range_end = far; mi.visibility_range_end_margin = 4.0; mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		parent.add_child(mi)
 
@@ -383,6 +388,7 @@ func _scatter(parent: Node3D, mesh: Mesh, mat: Material, xf: Array, far := 30.0)
 var _offs := ""
 func _off(part: String) -> bool:
 	if _offs == "" and OS.has_feature("web"): _offs = str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('off') || '-'"))
+	if _offs == "": _offs = ",".join(OS.get_cmdline_user_args()).replace("--off=", "") + ",-"
 	return part in _offs.split(",")
 
 

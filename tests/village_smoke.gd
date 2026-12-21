@@ -1,6 +1,7 @@
 extends SceneTree
 ## Headless: build the village with its HUD, walk to a garden plot and a pebble pile, use them.
 func _init():
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://life.json")) # a fresh life: no work cooldown left from an earlier run
 	var v = load("res://scripts/village/village_view.gd").new()
 	var P = load("res://scripts/ui/prefs.gd").new(); root.add_child(P)
 	v.prefs = P

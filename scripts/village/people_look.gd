@@ -44,8 +44,68 @@ static func vertex_colours(n: Node) -> void:
 				mi.material_override = v
 
 
+## The two Tripo3D chibi, rigged by tools/rig_chibi.py (Blender, no sign-in): idle, walk, run, sprint, pull,
+## holding-both, interact-right (hoeing), jump, sit, wave, climb. Their shirt colour comes from the look.
+const CHIBI := {"nam": "res://assets/models/rig/chibi-nam.glb", "nu": "res://assets/models/rig/chibi-nu.glb"}
+const SHIRT_HUE := {"nam": 0.55, "nu": 0.92} # the colour the shirt is painted in, which the shader swaps
+const LOOPS := ["idle", "walk", "run", "sprint", "pull", "holding-both", "interact-right", "sit", "wave", "climb"]
+static var _shirt_shader: Shader
+
+static func is_female(look: Dictionary) -> bool:
+	return look.get("body") == "nu" if look.has("body") else (str(look.get("outfit", "")) in ["ao-dai", "tu-than"] or str(look.get("hairStyle", "")) in ["bim", "dai", "bui"])
+
+
+static func _shirt_mat(tex: Texture2D, from_hue: float, to: Color) -> ShaderMaterial:
+	if _shirt_shader == null:
+		_shirt_shader = Shader.new(); _shirt_shader.code = """shader_type spatial;
+render_mode diffuse_lambert, specular_disabled;
+uniform sampler2D tex : source_color, filter_linear_mipmap;
+uniform float from_hue; uniform vec3 to_col : source_color; uniform float amount;
+vec3 hsv(vec3 c) { vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+	vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r)); float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-10)), d / (q.x + 1e-10), q.x); }
+void fragment() {
+	vec3 c = texture(tex, UV).rgb; vec3 h = hsv(c);
+	float dh = abs(fract(h.x - from_hue + 0.5) - 0.5);
+	float m = amount * smoothstep(0.09, 0.05, dh) * smoothstep(0.18, 0.32, h.y); // only the shirt's own colour
+	vec3 t = hsv(to_col);
+	vec3 shaded = to_col * clamp(h.z / 0.85, 0.35, 1.15);
+	ALBEDO = mix(c, shaded, m); ROUGHNESS = 0.85;
+}"""
+	var m := ShaderMaterial.new(); m.shader = _shirt_shader
+	m.set_shader_parameter("tex", tex); m.set_shader_parameter("from_hue", from_hue); m.set_shader_parameter("to_col", to); m.set_shader_parameter("amount", 1.0)
+	return m
+
+
+## A rigged chibi in this look: shirt colour, height and build, and a nón lá on the girl when asked (the boy's is part of his model).
+static func chibi(look: Dictionary, scale := 3.0) -> Node3D:
+	var kind := "nu" if is_female(look) else "nam"
+	var root: Node3D = load(CHIBI[kind]).instantiate()
+	var ap: AnimationPlayer = root.find_children("*", "AnimationPlayer", true, false)[0]
+	for k in LOOPS:
+		if ap.has_animation(k): ap.get_animation(k).loop_mode = Animation.LOOP_LINEAR
+	var tall: float = {"thap": 0.9, "cao": 1.1}.get(look.get("height"), 1.0); var wide: float = {"gay": 0.88, "tron": 1.15}.get(look.get("build"), 1.0)
+	root.scale = Vector3(wide, tall, wide) * 0.55 * scale # 1.65 m at the village's scale of 3, a head shorter than a door
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var mat = mi.mesh.surface_get_material(0)
+		if mat is BaseMaterial3D and mat.albedo_texture and look.has("shirt"):
+			mi.material_override = _shirt_mat(mat.albedo_texture, SHIRT_HUE[kind], _hex(look.get("shirt"), 0x2f80ed))
+		mi.visibility_range_end = 60.0
+	var sk: Skeleton3D = root.find_children("*", "Skeleton3D", true, false)[0]
+	if kind == "nu" and str(look.get("hat", "none")) in ["la", "quai-thao"]:
+		var at := BoneAttachment3D.new(); at.bone_name = "head"; sk.add_child(at)
+		var hat: Node3D = load("res://assets/models/tripo/langta-non-la.glb").instantiate(); at.add_child(hat)
+		var neck: float = sk.get_bone_global_rest(sk.find_bone("head")).origin.y
+		var box: AABB = (hat.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).get_aabb()
+		var k: float = 0.7 / maxf(box.size.x, box.size.z) # the brim a little wider than her head
+		hat.scale = Vector3.ONE * k
+		hat.position = Vector3(0, 1.15 - neck - box.end.y * k, 0.02) # the brim rests on the hair (the strap hangs below it)
+	var g := Node3D.new(); g.add_child(root); g.set_meta("chibi", kind)
+	return g
+
+
 ## A dressed, animated villager: model, colours, face and hat; its AnimationPlayer is under it.
 static func person(look: Dictionary, scale := 3.0, path := "") -> Node3D:
+	if path == "": return chibi(look, scale)
 	var root: Node3D = load(path if path != "" else model_for(look)).instantiate()
 	if root.find_children("*", "AnimationPlayer", true, false).is_empty():
 		root.get_child(0).name = "character-male-a" # the clips address bones through this node name

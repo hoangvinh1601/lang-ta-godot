@@ -3,7 +3,7 @@ extends SceneTree
 func _init():
 	var kind: String = OS.get_cmdline_user_args()[0]
 	var v = load("res://scripts/render/tug_view.gd").new(); v.per_side = 2; v.level = 2
-	root.add_child(v)
+	root.add_child(v); v.started = true
 	for i in 5: await process_frame
 	v.g.s.next = 999.0
 	for i in 140:

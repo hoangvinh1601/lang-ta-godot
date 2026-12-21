@@ -6,6 +6,9 @@ const Action := preload("res://scripts/games/action.gd")
 const Avatar := preload("res://scripts/ui/avatar.gd")
 const Look := preload("res://scripts/village/people_look.gd")
 const Style := preload("res://scripts/ui/style.gd")
+const HowTo := preload("res://scripts/ui/howto.gd")
+var started := false # the clock waits for Bắt đầu on the how-to card
+var _card: PanelContainer
 const SHIRT := {1: 0x2f80ed, 2: 0xeb4b3d}
 const HOW := {"keo-co": "Bấm Kéo (hoặc phím cách) thật nhanh. Kéo dải đỏ qua vạch 3 m là thắng.",
 	"nem-con": "Bấm Ném khi thanh sức ở vạch vàng để còn bay lọt vòng. Mỗi người ném 3 lần.",
@@ -99,18 +102,26 @@ func _hud() -> void:
 	if game == "nem-con":
 		power_bar = ProgressBar.new(); power_bar.max_value = 1.0; power_bar.show_percentage = false; power_bar.custom_minimum_size = Vector2(300, 22)
 		power_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); power_bar.position = Vector2(-150, -170); hud.add_child(power_bar)
-		var mark := ColorRect.new(); mark.color = Color("#ffd54a"); mark.size = Vector2(0.12 * 300, 22); mark.position = Vector2(0.49 * 300, 0); mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var mark := ColorRect.new(); mark.color = Color("#ffd54a"); mark.size = Vector2(0.155 * 300, 22); mark.position = Vector2(0.465 * 300, 0); mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mark.modulate.a = 0.6; power_bar.add_child(mark)
+	turn_label = Label.new(); turn_label.add_theme_font_size_override("font_size", 34); turn_label.set_anchors_preset(Control.PRESET_CENTER_TOP); turn_label.position = Vector2(-220, 110)
+	turn_label.add_theme_color_override("font_outline_color", Color.WHITE); turn_label.add_theme_constant_override("outline_size", 10); hud.add_child(turn_label)
+	_card = HowTo.card(hud, game, func(): started = true)
+
+
+var turn_label: Label
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_SPACE:
-		_press()
+		if not started: _card.queue_free(); started = true
+		else: _press()
 
 
 func _press() -> void:
-	if g.over: return
+	if g.over or not started: return
 	var me: Dictionary = g.players[0]
+	if game == "nem-con" and Action.current(g).id != "me": return # not your throw yet
 	Action.act(g, me, {"power": _power} if game == "nem-con" else {"tap": true})
 	if prefs and game != "nem-con": prefs.sfx("step", 0.3)
 
@@ -131,10 +142,10 @@ func _anim(c: Node3D, want: String) -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
-	var ev := Action.step(g, dt)
+	var ev := Action.step(g, dt) if started else []
 	for e in ev:
 		if e == "out:me": status.text = "Bạn bị dây vướng chân rồi!"
-	_power = pingpong(_t / 1.2, 1.0)
+	_power = pingpong(_t / 1.8, 1.0) # slow enough to aim
 	if power_bar: power_bar.value = _power
 	var s: Dictionary = g.s
 	match game:
@@ -162,7 +173,12 @@ func _process(dt: float) -> void:
 				target.material_override.albedo_color = Color("#3fae4f") if b.hit and f >= 1.0 else Color("#ffd54a")
 			if not g.over:
 				var hits := func(t): return s.throws.filter(func(x): return x.team == t and x.hit).size()
-				status.text = "%s · trúng: đội bạn %d, đội kia %d" % ["Tới lượt bạn ném" if cur.get("id") == "me" else "Đội kia đang ném" if cur.get("team") == 2 else "Bạn cùng đội đang ném", hits.call(1), hits.call(2)]
+				status.text = "Lần %d/3 · trúng: đội bạn %d, đội kia %d" % [s.turn / g.players.size() + 1, hits.call(1), hits.call(2)]
+				var mine: bool = cur.get("id") == "me"
+				turn_label.text = "Lượt của BẠN: ném!" if mine else ("Đội kia đang ném" if cur.get("team") == 2 else "Bạn cùng đội đang ném")
+				turn_label.add_theme_color_override("font_color", Color("#eb4b3d") if mine else Color("#3b2a1e"))
+				if power_bar: power_bar.modulate.a = 1.0 if mine else 0.35
+			elif turn_label: turn_label.text = ""
 		"nhay-day":
 			arc.rotation.x = fmod(s.phase, 1.0) * TAU + PI
 			var live: Array = g.players.filter(func(p): return not s.out.get(p.id, false)); var k := 0

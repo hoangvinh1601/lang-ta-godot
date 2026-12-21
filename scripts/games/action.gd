@@ -8,6 +8,7 @@ const SECONDS := {"keo-co": 45.0, "nem-con": 0.0, "nhay-day": 60.0}
 const THROWS := 3
 const D := 7.0 # the còn pole is 7 m away
 const H := 6.0 # and the ring 6 m up
+const HIT := 0.9 # the paper inside the ring is big: powers 0.47-0.62 go through
 
 
 static func create(game: String, per_side: int, level: int) -> Dictionary:
@@ -20,7 +21,7 @@ static func create(game: String, per_side: int, level: int) -> Dictionary:
 	match game:
 		"keo-co": s = {"rope": 0.0}
 		"nem-con": s = {"turn": 0, "throws": [], "ball": {}}
-		"nhay-day": s = {"phase": 0.3, "period": 1.6, "jumps": 0, "air": {}, "out": {}}
+		"nhay-day": s = {"phase": 0.3, "period": 2.0, "jumps": 0, "air": {}, "out": {}}
 	var g := {"game": game, "level": level, "players": players, "s": s, "time": 0.0, "over": false, "winner": 0, "wait": 0.0}
 	if game == "keo-co": Tug.setup(g)
 	return g
@@ -46,12 +47,12 @@ static func act(g: Dictionary, p: Dictionary, move: Dictionary) -> String:
 		"nem-con":
 			if not s.ball.is_empty() or p.id != current(g).id or not move.has("power"):
 				return ""
-			var power := clampf(move.power, 0, 1); var y := throw_height(power); var hit := absf(y - H) < 0.55
+			var power := clampf(move.power, 0, 1); var y := throw_height(power); var hit := absf(y - H) < HIT
 			s.ball = {"player": p.id, "power": power, "y": y, "hit": hit, "t": 0.0}; s.throws.append({"team": p.team, "hit": hit})
 			if hit: p.points += 1
 		"nhay-day":
 			if move.get("tap") and not s.out.get(p.id, false) and not float(s.air.get(p.id, 0.0)) > 0:
-				s.air[p.id] = 0.45
+				s.air[p.id] = 0.55
 	return ""
 
 
@@ -63,7 +64,7 @@ static func _bot(g: Dictionary, p: Dictionary, dt: float) -> void:
 			g.wait += dt
 			if g.wait < 1.0: return
 			g.wait = 0.0
-			var noise := 0.06 if g.level == 2 else 0.14
+			var noise := 0.1 if g.level == 2 else 0.2
 			act(g, p, {"power": 0.55 + (randf() - 0.5) * 2 * noise})
 		"nhay-day":
 			var k: float = fmod(s.phase, 1.0)
@@ -101,7 +102,7 @@ static func step(g: Dictionary, dt: float) -> Array:
 			s.phase += dt / s.period
 			for id in s.air.keys(): s.air[id] -= dt
 			if floori(s.phase) > s.jumps:
-				s.jumps += 1; s.period = maxf(0.75, s.period * 0.97)
+				s.jumps += 1; s.period = maxf(1.1, s.period * 0.985) # speeds up gently, never faster than 1.1 s
 				for p in g.players:
 					if s.out.get(p.id, false): continue
 					if float(s.air.get(p.id, 0.0)) > 0: p.points += 1

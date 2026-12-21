@@ -3,7 +3,7 @@ extends SceneTree
 func _init():
 	var game: String = OS.get_cmdline_user_args()[0]
 	var v = load("res://scripts/render/action_view.gd").new(); v.game = game; v.per_side = 2
-	root.add_child(v)
+	root.add_child(v); v.started = true
 	for i in 10: await process_frame
 	v.g.players[0].bot = true
 	for i in 150:

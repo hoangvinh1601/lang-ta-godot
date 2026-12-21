@@ -9,6 +9,9 @@ const MiniPanel := preload("res://scripts/render/minis_panel.gd")
 const Avatar := preload("res://scripts/ui/avatar.gd")
 const Look := preload("res://scripts/village/people_look.gd")
 const Style := preload("res://scripts/ui/style.gd")
+const HowTo := preload("res://scripts/ui/howto.gd")
+var started := false # the clock waits for Bắt đầu on the how-to card
+var _card: PanelContainer
 const SHIRT := {1: 0x2f80ed, 2: 0xeb4b3d}
 const SEGS := 28
 
@@ -109,6 +112,7 @@ func _hud() -> void:
 	feed.set_anchors_preset(Control.PRESET_CENTER_TOP); feed.position = Vector2(-200, 100); hud.add_child(feed)
 	panel = MiniPanel.new(); panel.visible = false; panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT); panel.position = Vector2(-370, -230); hud.add_child(panel)
 	role.text = "%s · thắng mini game: %s" % [Tug.ROLE_NAME[me.role], Tug.BOOST[me.role]]
+	_card = HowTo.card(hud, "keo-co", func(): started = true)
 
 
 func _draw_meter() -> void:
@@ -128,7 +132,7 @@ func _draw_ring() -> void:
 
 
 func _pull() -> void:
-	if g.over: return
+	if g.over or not started: return
 	var e := Action.act(g, me, {"tap": true})
 	if e.begins_with("perfect"):
 		_say("Chuẩn!", Color("#3fae4f")); _shake = 0.25; _sfx("drop", 0.6)
@@ -150,7 +154,8 @@ func _say(t: String, c: Color) -> void:
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not e is InputEventKey or e.echo: return
 	if e.physical_keycode == KEY_SPACE and e.pressed:
-		if panel.visible: panel.key_tap()
+		if not started: _card.queue_free(); started = true
+		elif panel.visible: panel.key_tap()
 		else: _pull()
 	elif e.physical_keycode == KEY_SHIFT:
 		Action.act(g, me, {"brace": e.pressed})
@@ -180,7 +185,7 @@ func _person(p: Dictionary) -> Node3D:
 
 
 func _process(dt: float) -> void:
-	for e in Action.step(g, dt):
+	for e in (Action.step(g, dt) if started else []):
 		var bits: PackedStringArray = e.split(":")
 		if bits[0] == "mini" and bits[1] == "me": _open_mini(bits[2])
 		elif e == "freeze":

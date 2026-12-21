@@ -91,6 +91,13 @@ static func build_left(D: Dictionary, l: Dictionary, t: float) -> float:
 
 
 ## Put a piece of furniture from the bag into its place; whatever stood there goes back to the bag.
+static func undecorate(l: Dictionary, slot: String) -> Dictionary:
+	var item = l.get("home", {}).get("decor", {}).get(slot)
+	if not item: return {"ok": false}
+	l.home.decor.erase(slot); l.bag[item] = int(l.bag.get(item, 0)) + 1
+	return {"ok": true, "item": item}
+
+
 static func decorate(D: Dictionary, l: Dictionary, item: String) -> Dictionary:
 	var slot: String = D.ITEMS.get(item, {}).get("decor", "")
 	if not l.get("home") is Dictionary or slot == "" or int(l.bag.get(item, 0)) < 1: return {"ok": false, "reason": "Chưa có món này, mua ở chợ Cô Lan"}

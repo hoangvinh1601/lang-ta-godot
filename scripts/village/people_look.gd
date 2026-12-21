@@ -53,12 +53,17 @@ static func person(look: Dictionary, scale := 3.0, path := "") -> Node3D:
 	else:
 		var own: AnimationPlayer = root.find_children("*", "AnimationPlayer", true, false)[0]
 		own.remove_animation_library(""); own.add_animation_library("", anim_lib())
-	root.scale = Vector3.ONE * scale
+	# height and build from the creator: same factors as the web build
+	var tall: float = {"thap": 0.9, "cao": 1.1}.get(look.get("height"), 1.0); var wide: float = {"gay": 0.88, "tron": 1.15}.get(look.get("build"), 1.0)
+	root.scale = Vector3(wide, tall, wide) * scale
 	vertex_colours(root); recolour(root, look)
 	var g := Node3D.new(); g.add_child(root)
 	var skel := root.find_children("*", "Skeleton3D", true, false)
 	if skel.size() > 0:
 		g.set_meta("hat", dress(skel[0], look))
+		var head: int = skel[0].find_bone("head") # face shape: a narrower or squarer head
+		var fs: Vector3 = {"trai-xoan": Vector3(0.92, 1.04, 0.96), "vuong": Vector3(1.08, 0.96, 1.04)}.get(look.get("face"), Vector3.ONE)
+		if head >= 0 and fs != Vector3.ONE: skel[0].set_bone_pose_scale(head, fs)
 	return g
 
 
@@ -113,15 +118,29 @@ static func dress(skel: Skeleton3D, look: Dictionary) -> Node3D:
 	var g := Node3D.new(); g.position = Vector3(0, HEAD_Y, HEAD_Z); g.scale = Vector3.ONE * HEAD_K; att.add_child(g)
 	var ink := _m(Color("#1d1d1d")); var white := _m(Color.WHITE); var pink := _m(Color("#ff8f8f"))
 	var lips := _m(_hex(look.get("lips"), 0x8a2f2f))
+	var eyes := str(look.get("eyes", "tron")); var brows := str(look.get("brows", "cong")); var mouth := str(look.get("mouth", "cuoi"))
 	for x in [-0.18, 0.18]:
-		_put(g, _sph(0.085), ink, Vector3(x, -0.02, 0.44), Vector3(0.8, 1.15, 0.5))
-		_put(g, _sph(0.03), white, Vector3(x + 0.03, 0.02, 0.49))
-		var brow := BoxMesh.new(); brow.size = Vector3(0.14, 0.025, 0.02)
-		_put(g, brow, ink, Vector3(x, 0.13, 0.46), Vector3.ONE, Vector3(0, 0, -0.14 * signf(x)))
-		_put(g, _sph(0.08), pink, Vector3(x * 1.5, -0.14, 0.4), Vector3(1, 0.55, 0.3))
-	for i in 5: # the smile: a little arc of dots
-		var a := PI * (0.15 + 0.7 * i / 4.0)
-		_put(g, _sph(0.02), lips, Vector3(cos(a) * 0.055, -0.15 - sin(a) * 0.04, 0.47))
+		match eyes: # the creator's eye shapes, drawn on the face like the web build
+			"cuoi": # smiling: a little upside-down arc
+				for i in 3: _put(g, _sph(0.028), ink, Vector3(x + (i - 1) * 0.045, -0.01 + (0.025 if i == 1 else 0.0), 0.46))
+			"dai": _put(g, _sph(0.085), ink, Vector3(x, -0.02, 0.44), Vector3(1.25, 0.7, 0.5))
+			_: _put(g, _sph(0.085), ink, Vector3(x, -0.02, 0.44), Vector3(0.8, 1.15, 0.5))
+		if eyes != "cuoi": _put(g, _sph(0.03), white, Vector3(x + 0.03, 0.02, 0.49))
+		if eyes == "mi": # curled lashes at the outer corner
+			var lash := BoxMesh.new(); lash.size = Vector3(0.06, 0.018, 0.02)
+			_put(g, lash, ink, Vector3(x + 0.08 * signf(x), 0.06, 0.45), Vector3.ONE, Vector3(0, 0, 0.6 * signf(x)))
+		var brow := BoxMesh.new(); brow.size = Vector3(0.14, 0.045 if brows == "rau" else 0.025, 0.02)
+		_put(g, brow, ink, Vector3(x, 0.13, 0.46), Vector3.ONE, Vector3(0, 0, 0.0 if brows == "thang" else -0.14 * signf(x)))
+		if look.get("blush", true): _put(g, _sph(0.08), pink, Vector3(x * 1.5, -0.14, 0.4), Vector3(1, 0.55, 0.3))
+	match mouth:
+		"chum": _put(g, _sph(0.035), lips, Vector3(0, -0.16, 0.46))
+		"ha": _put(g, _sph(0.055), _m(Color("#5a1f1f")), Vector3(0, -0.17, 0.45), Vector3(1.0, 0.8, 0.4))
+		"mim":
+			var line := BoxMesh.new(); line.size = Vector3(0.1, 0.02, 0.02); _put(g, line, lips, Vector3(0, -0.16, 0.47))
+		_:
+			for i in 5: # the smile: a little arc of dots
+				var a := PI * (0.15 + 0.7 * i / 4.0)
+				_put(g, _sph(0.02), lips, Vector3(cos(a) * 0.055, -0.15 - sin(a) * 0.04, 0.47))
 	_flatten(g)
 	var hat := Node3D.new(); g.add_child(hat)
 	match str(look.get("hat", "la")):

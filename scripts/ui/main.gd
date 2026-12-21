@@ -15,6 +15,7 @@ const PrefsScript := preload("res://scripts/ui/prefs.gd")
 const Minimap := preload("res://scripts/village/minimap.gd")
 const FolkBoard := preload("res://scripts/render/folk_board.gd")
 const ActionView := preload("res://scripts/render/action_view.gd")
+const Creator := preload("res://scripts/ui/creator.gd")
 const TugView := preload("res://scripts/render/tug_view.gd")
 const VillageUI := preload("res://scripts/village/village_ui.gd")
 const Life := preload("res://scripts/village/life.gd")
@@ -148,8 +149,10 @@ func village() -> void:
 	var mus := Style.button(prefs.track_label(), func(): pass)
 	mus.pressed.connect(func(): mus.text = prefs.next_track())
 	bar.add_child(mus)
+	bar.add_child(Style.button("Góc nhìn", func(): village_node.toggle_view()))
+	bar.add_child(Style.button("Nhân vật", func(): village_node.queue_free(); village_node = null; creator()))
 	bar.add_child(Style.button("Cài đặt", func(): village_node.queue_free(); village_node = null; settings(village)))
-	var hint := Label.new(); hint.text = "WASD hoặc phím mũi tên để đi, kéo chuột để xoay"
+	var hint := Label.new(); hint.text = "WASD hoặc phím mũi tên để đi, kéo chuột để xoay, phím V đổi góc nhìn"
 	hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); hint.position = Vector2(-220, -40); root.add_child(hint)
 	var st := Joystick.new(); root.add_child(st)
 	st.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); st.position = Vector2(24, -154)
@@ -161,6 +164,13 @@ func village() -> void:
 		elif g in ACTION_NAMES: village_node.queue_free(); village_node = null; action_pick(g)
 		elif g == "caro": village_node.queue_free(); village_node = null; pick.style = "classic"; setup()
 		else: _toast("Trò này sắp có trên bản Godot, bản web đã chơi được"))
+
+
+## Tạo nhân vật: the same choices as the web build; Xong goes back to the village wearing the new look.
+func creator() -> void:
+	var c := Creator.new(); c.set_anchors_preset(Control.PRESET_FULL_RECT); _swap(c)
+	var back := Style.button("‹ Về làng", village); back.position = Vector2(12, 12); c.add_child(back)
+	c.done.connect(func(_a): village())
 
 
 func games() -> void:

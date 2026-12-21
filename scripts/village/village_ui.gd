@@ -4,6 +4,7 @@ extends Control
 
 const Life := preload("res://scripts/village/life.gd")
 const Style := preload("res://scripts/ui/style.gd")
+const Interior := preload("res://scripts/village/interior.gd")
 const Jobs := preload("res://scripts/village/jobs.gd")
 
 signal play_game(game: String)
@@ -301,9 +302,13 @@ func catch_panel() -> void:
 func home_panel() -> void:
 	var D: Dictionary = view.data; var h: Dictionary = life.home
 	_open("Nhà của bạn (%s)" % ("thuê" if h.kind == "rent" else "tự xây"))
+	prefs.sfx("door", 0.5)
+	var svc := SubViewportContainer.new(); svc.stretch = true; svc.custom_minimum_size = Vector2(440, 250); list.add_child(svc)
+	var sv := SubViewport.new(); sv.own_world_3d = true; svc.add_child(sv)
+	var room := Interior.new(); sv.add_child(room); room.build(h.decor)
 	for slot in D.DECOR_SLOTS:
-		var item = h.decor.get(slot)
-		_row("%s: %s" % [D.DECOR_SLOTS[slot], D.ITEMS[item].name if item else "trống"])
+		var item = h.decor.get(slot); var sl: String = slot
+		_row("%s: %s" % [D.DECOR_SLOTS[slot], D.ITEMS[item].name if item else "trống"], "Cất" if item else "", func(): Jobs.undecorate(life, sl); _save(); home_panel())
 	var any := false
 	for k in life.bag:
 		if D.ITEMS[k].has("decor"):

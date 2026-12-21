@@ -6,6 +6,7 @@ const Action := preload("res://scripts/games/action.gd")
 const Tug := preload("res://scripts/games/tug.gd")
 const Minis := preload("res://scripts/games/minis.gd")
 const MiniPanel := preload("res://scripts/render/minis_panel.gd")
+const Avatar := preload("res://scripts/ui/avatar.gd")
 const Look := preload("res://scripts/village/people_look.gd")
 const Style := preload("res://scripts/ui/style.gd")
 const SHIRT := {1: 0x2f80ed, 2: 0xeb4b3d}
@@ -171,7 +172,7 @@ func _mini_done(ok: bool) -> void:
 
 func _person(p: Dictionary) -> Node3D:
 	if not people.has(p.id):
-		var look := {"skin": 0xffdcc0, "shirt": 0xeb4b3d, "hair": 0x3b2a1e, "hat": "la"} if p.id == "me" else {"outfit": "ba-lo", "shirt": SHIRT[p.team], "hat": "none", "variant": p.id.hash()}
+		var look := Avatar.load_saved() if p.id == "me" else {"outfit": "ba-lo", "shirt": SHIRT[p.team], "hat": "none", "variant": p.id.hash()}
 		var c := Look.person(look); add_child(c); people[p.id] = c
 		var ap := Look.player_of(c); if ap and ap.has_animation("holding-both"): ap.play("holding-both")
 		if p.id == "me":

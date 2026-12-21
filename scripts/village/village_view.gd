@@ -26,6 +26,9 @@ var riding := false
 var action_anim := "" # set while the player works (interact-right)
 var _buffalo: Node3D = null
 var _marks := {} # house id -> a "giao báo" sign
+const EYE := 1.45
+var first := false # first-person: eyes at head height, own body hidden; V key or the Góc nhìn button
+var pitch := 0.0
 var _front := false # test view: ?front in the page address puts the camera low, in front of the player
 var npcs: Array = []
 var t := 0.0
@@ -503,11 +506,12 @@ func show_plot(id: String, seed: String, k: float) -> void:
 
 
 # --- people ------------------------------------------------------------------------------------
+const Avatar := preload("res://scripts/ui/avatar.gd")
 const Look := preload("res://scripts/village/people_look.gd")
 
 
 func _people() -> void:
-	player = Look.person({"skin": 0xffdcc0, "shirt": 0xeb4b3d, "hair": 0x3b2a1e, "hat": "la"}, 3.0, "res://assets/models/people/anims.glb")
+	player = Look.person(Avatar.load_saved()) # the look made in the creator (Nhân vật)
 	add_child(player)
 	anim = Look.player_of(player)
 	for i in data.NPCS.size():
@@ -594,8 +598,18 @@ func _unhandled_input(e: InputEvent) -> void:
 		_drag = e.pressed
 	elif e is InputEventMouseMotion and _drag:
 		yaw -= e.relative.x * 0.006
+		if first: pitch = clampf(pitch - e.relative.y * 0.005, -0.9, 0.9)
 	elif e is InputEventScreenDrag and e.position.x > get_viewport().get_visible_rect().size.x * 0.4:
 		yaw -= e.relative.x * 0.006
+		if first: pitch = clampf(pitch - e.relative.y * 0.005, -0.9, 0.9)
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_V:
+		toggle_view()
+
+
+func toggle_view() -> void:
+	first = not first; pitch = 0.0
+	player.visible = not first
+	if first: cam.position = pos + Vector3(0, EYE, 0)
 
 
 func _process(dt: float) -> void:
@@ -618,7 +632,9 @@ func _process(dt: float) -> void:
 	var moving := move.length() > 0.001
 	if riding:
 		move *= 1.6
-	if moving:
+	if first:
+		face = yaw
+	elif moving:
 		face = atan2(move.x, move.z)
 	pos += move
 	if moving and prefs:
@@ -663,6 +679,11 @@ func _process(dt: float) -> void:
 		if who.has_meta("bubble"):
 			var b: Label3D = who.get_meta("bubble")
 			if b.visible and t > float(b.get_meta("until", 0.0)): b.visible = false
+	if first: # eyes at head height, looking where you face; roofs stay on (you may be indoors)
+		for b in cam_blocks: b.node.visible = true
+		cam.position = cam.position.lerp(pos + Vector3(0, EYE + (0.6 if riding else 0.0), 0), min(1.0, dt * 14))
+		cam.look_at(cam.position + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)), Vector3.UP)
+		return
 	# camera: behind and above, eased
 	var target := pos + Vector3(0, 1.6, 0)
 	var want_pos := pos - fwd * (4.0 if _front else 8.5) + Vector3(0, 1.4 if _front else 6.2, 0)

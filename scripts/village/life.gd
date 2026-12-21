@@ -25,7 +25,8 @@ static func load_life(D: Dictionary) -> Dictionary:
 		if p is Dictionary and D.CROPS.has(p.get("seed", "")): l.plots[k] = {"seed": p.seed, "at": float(p.at)}
 	for k in ["friends", "picked"]:
 		if saved.get(k) is Dictionary: l[k] = saved[k]
-	if saved.get("daily") is Dictionary: l.daily = saved.daily
+	for k in ["daily", "home", "route"]:
+		if saved.get(k) is Dictionary: l[k] = saved[k]
 	return l
 
 

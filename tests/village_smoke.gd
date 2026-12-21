@@ -16,6 +16,16 @@ func _init():
 		var label: String = ui.act.text
 		ui.do_act()
 		print(id, ": ", label, " -> bag ", ui.life.bag)
+	ui.life.xu = 100
+	for id in ["paper", "rent", "buffalo", "plough"]:
+		var sp = v.data.SPOTS.filter(func(s): return s.id == id)[0]
+		v.pos = Vector3(sp.x + 0.5, 0, sp.z); await process_frame; await process_frame
+		var label: String = ui.act.text
+		ui.do_act()
+		for i in 5: await process_frame
+		print(id, ": ", label, " -> xu ", ui.life.xu, " route ", ui.life.get("route"), " home ", ui.life.get("home") != null, " riding ", v.riding)
+	ui._work.left = 0.01; await process_frame; await process_frame
+	print("after work xu ", ui.life.xu)
 	var n = v.npcs[1]
 	v.pos = n.body.position + Vector3(1, 0, 0); await process_frame; await process_frame
 	print("near npc: ", ui.act.text)

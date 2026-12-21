@@ -22,6 +22,10 @@ var prefs: Node = null
 var _step := 0.0
 var plot_nodes := {} # garden plot id -> the plant growing on it
 var pile_nodes := {} # pebble pile id -> its pebbles, hidden while it grows back
+var riding := false
+var action_anim := "" # set while the player works (interact-right)
+var _buffalo: Node3D = null
+var _marks := {} # house id -> a "giao báo" sign
 var _front := false # test view: ?front in the page address puts the camera low, in front of the player
 var npcs: Array = []
 var t := 0.0
@@ -324,6 +328,41 @@ func _spots() -> void:
 		sign.text = str(data.SPOT_NAME.get(sp.kind, sp.kind)) + ("" if sp.kind in READY_KINDS else " · sắp có")
 
 
+## Ride the buffalo: you sit on its back and go a bit faster.
+func set_riding(on: bool) -> void:
+	riding = on
+	if on and _buffalo == null:
+		_buffalo = _buffalo_model(); player.add_child(_buffalo)
+		player.get_child(0).position.y = 1.1
+	elif not on and _buffalo:
+		_buffalo.queue_free(); _buffalo = null; player.get_child(0).position.y = 0.0
+
+
+## A water buffalo drawn from simple shapes in the village's cartoon style: grey hide, curved horns.
+func _buffalo_model() -> Node3D:
+	var g := Node3D.new(); var hide := "#6a6d7a"
+	_box(Vector3(1.0, 0.9, 2.2), hide, Vector3(0, 0.95, 0), g)
+	_box(Vector3(0.7, 0.6, 0.7), hide, Vector3(0, 1.15, 1.35), g)
+	_box(Vector3(0.5, 0.3, 0.2), "#6b6d78", Vector3(0, 1.0, 1.72), g)
+	for x in [-0.38, 0.38]:
+		for z in [-0.8, 0.8]:
+			_box(Vector3(0.25, 0.6, 0.25), hide, Vector3(x, 0.3, z), g)
+		var horn := _cyl(0.07, 0.75, "#e8e0c8", Vector3(x * 1.5, 1.5, 1.35), g, 0.02)
+		horn.rotation = Vector3(-0.5, 0, -1.2 * signf(x))
+	_box(Vector3(0.08, 0.6, 0.08), hide, Vector3(0, 0.95, -1.15), g).rotation.x = 0.3
+	return g
+
+
+## Signs over the houses still waiting for a newspaper.
+func mark_houses(ids: Array) -> void:
+	for k in _marks: _marks[k].queue_free()
+	_marks.clear()
+	for h in data.HOUSES:
+		if h.id in ids:
+			var n := Node3D.new(); n.position = Vector3(h.x, 0, h.z); add_child(n)
+			var l := _label(n, 6.5, 40); l.text = "Giao báo ở đây"; _marks[h.id] = n
+
+
 ## Draw what grows on a plot: k from 0 (just planted) to 1 (ripe).
 func show_plot(id: String, seed: String, k: float) -> void:
 	var p: Node3D = plot_nodes.get(id)
@@ -451,6 +490,8 @@ func _process(dt: float) -> void:
 	var fwd := Vector3(sin(yaw), 0, cos(yaw)); var right := Vector3(-cos(yaw), 0, sin(yaw))
 	var move := (fwd * -input.y + right * input.x) * SPEED * dt
 	var moving := move.length() > 0.001
+	if riding:
+		move *= 1.6
 	if moving:
 		face = atan2(move.x, move.z)
 	pos += move
@@ -469,7 +510,7 @@ func _process(dt: float) -> void:
 	player.position = pos
 	player.rotation.y = lerp_angle(player.rotation.y, face, min(1.0, dt * 12))
 	if anim:
-		var want := "walk" if moving else "idle"
+		var want := "sit" if riding else (action_anim if action_anim != "" else ("walk" if moving else "idle"))
 		if anim.current_animation != want and anim.has_animation(want):
 			anim.play(want, 0.2)
 	for e in npcs:

@@ -53,7 +53,7 @@ func _ready() -> void:
 	_world()
 	_ground()
 	for p in data.PROPS:
-		if not _off("props"): _prop(p)
+		if not _off("props") and not _t("k-" + str(p.kind)) and not (_t("k-kit") and str(p.kind) in ["house", "dinh", "school", "gate", "stall", "well", "haystack", "bench", "chong", "stage", "kiln", "mieu", "swing", "bell", "fence"]): _prop(p)
 	if not _off("nature"): _nature()
 	_spots()
 	if not _off("batch"): _batch()

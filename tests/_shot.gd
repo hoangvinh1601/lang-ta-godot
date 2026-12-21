@@ -7,6 +7,8 @@ func _init():
 	for i in 10:
 		await process_frame
 	var who := OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else ""
+	if who == "field":
+		v.pos = Vector3(-28, 0, -6); v.yaw = PI / 2 + 0.4; v._front = false
 	if who == "ride":
 		v.set_riding(true); v.pos = Vector3(0, 0, 30); v.yaw = PI / 2; v.face = 0.0
 	for e in v.npcs:

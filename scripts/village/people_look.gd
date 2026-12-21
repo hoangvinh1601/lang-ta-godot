@@ -11,6 +11,7 @@ const MALE := ["male-a", "male-c", "male-d", "male-e", "male-f"]
 const BEARD := ["male-b", "male-g"]
 const FEMALE := ["female-a", "female-b", "female-c", "female-d", "female-e", "female-f"]
 static var _lib: AnimationLibrary
+static var _vc: StandardMaterial3D
 
 
 ## The shared clips (idle, walk, sit, interact-right, …) from anims.glb, looping where they should.
@@ -81,6 +82,26 @@ static func _put(parent: Node3D, mesh: Mesh, mat: Material, at: Vector3, scale :
 	return n
 
 
+## Bake the plain-coloured pieces under parent into one mesh (colour per vertex): the web renderer
+## pays per mesh, and a face is a dozen small pieces on each of twenty villagers.
+static func _flatten(parent: Node3D) -> void:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var any := false
+	for c in parent.get_children():
+		if not c is MeshInstance3D or (c.material_override as StandardMaterial3D).albedo_texture != null:
+			continue
+		var arr: Array = c.mesh.surface_get_arrays(0); var cols := PackedColorArray()
+		cols.resize(arr[Mesh.ARRAY_VERTEX].size()); cols.fill((c.material_override as StandardMaterial3D).albedo_color)
+		arr[Mesh.ARRAY_COLOR] = cols
+		var tmp := ArrayMesh.new(); tmp.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		st.append_from(tmp, 0, c.transform); c.free(); any = true
+	if not any:
+		return
+	if _vc == null:
+		_vc = StandardMaterial3D.new(); _vc.vertex_color_use_as_albedo = true; _vc.roughness = 0.85; _vc.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = _vc
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(mi)
+
+
 static func _sph(r: float) -> SphereMesh:
 	var s := SphereMesh.new(); s.radius = r; s.height = r * 2; s.radial_segments = 12; s.rings = 8
 	return s
@@ -101,6 +122,7 @@ static func dress(skel: Skeleton3D, look: Dictionary) -> Node3D:
 	for i in 5: # the smile: a little arc of dots
 		var a := PI * (0.15 + 0.7 * i / 4.0)
 		_put(g, _sph(0.02), lips, Vector3(cos(a) * 0.055, -0.15 - sin(a) * 0.04, 0.47))
+	_flatten(g)
 	var hat := Node3D.new(); g.add_child(hat)
 	match str(look.get("hat", "la")):
 		"la", "":
@@ -119,6 +141,7 @@ static func dress(skel: Skeleton3D, look: Dictionary) -> Node3D:
 		"khan":
 			var band := TorusMesh.new(); band.inner_radius = 0.4; band.outer_radius = 0.58
 			_put(hat, band, _m(Color("#f2f2f2")), Vector3(0, 0.12, 0))
+	_flatten(hat)
 	return hat
 
 

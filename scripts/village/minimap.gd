@@ -25,8 +25,12 @@ func _gui_input(e: InputEvent) -> void:
 		big = not big; _place(); accept_event()
 
 
-func _process(_dt: float) -> void:
-	queue_redraw()
+var _wait := 0.0
+
+func _process(dt: float) -> void:
+	_wait -= dt
+	if _wait <= 0.0: # ten times a second is plenty for a map
+		_wait = 0.1; queue_redraw()
 
 
 func _draw() -> void:

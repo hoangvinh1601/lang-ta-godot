@@ -1,8 +1,9 @@
 extends Node3D
 ## Cartoon 3D arena built from primitive meshes: bright, rounded, light on low-end phones.
-## Later, Meshy/Tripo3D .glb models can replace item_mesh() and chibi() one by one.
+## Players are the same Kenney villagers as the village, in team colours; four pieces are Tripo3D models.
 
 const MARGIN := 5.0
+const Look := preload("res://scripts/village/people_look.gd")
 const TEAM := {1: Color("#2f80ed"), 2: Color("#eb4b3d")}
 
 var yaw := PI
@@ -75,7 +76,10 @@ func draw(s: Dictionary, me: String, dt: float) -> void:
 		var target := Vector3(p.x, 0, p.z)
 		var moving := c.position.distance_to(target) > 0.01
 		c.position = c.position.lerp(target, minf(1.0, dt * 12.0))
-		c.position.y = absf(sin(_t * 11.0)) * 0.12 if moving else 0.0
+		var ap := Look.player_of(c)
+		if ap:
+			var want := "walk" if moving else "idle"
+			if ap.current_animation != want and ap.has_animation(want): ap.play(want, 0.2)
 		c.rotation.y = p.face
 		_set_carry(c, p.carry, int(p.team))
 		c.visible = not (first_person and p.id == me)
@@ -173,10 +177,29 @@ func _bamboo() -> Node3D:
 	return g
 
 
+## Tripo3D models (CC BY 4.0, see assets/models/tripo/ASSETS.md) for four of the pieces.
+const TRIPO := {"non-la": "langta-non-la", "am-tra": "langta-am-tra", "gao-dua": "langta-gao-dua", "doi-guoc": "langta-doi-guoc"}
+
+
 ## Village items in team colour. Same set for both teams; colour tells them apart.
 func item_mesh(kind: String, team: int) -> Node3D:
 	var col: Color = TEAM[team]
 	var g := Node3D.new()
+	if TRIPO.has(kind):
+		var res = load("res://assets/models/tripo/%s.glb" % TRIPO[kind])
+		if res:
+			var n: Node3D = res.instantiate()
+			var box := AABB(); var first := true
+			for m in n.find_children("*", "MeshInstance3D", true, false):
+				var mi := m as MeshInstance3D
+				var b: AABB = mi.transform * mi.get_aabb(); box = b if first else box.merge(b); first = false
+				var mat = mi.get_active_material(0)
+				if mat is StandardMaterial3D: # tint the model a little toward its team colour
+					var t: StandardMaterial3D = mat.duplicate(); t.albedo_color = Color.WHITE.lerp(col, 0.45); mi.material_override = t
+			var k := 0.5 / maxf(box.size.x, maxf(box.size.y, box.size.z))
+			n.scale = Vector3.ONE * k; n.position.y = -box.position.y * k; g.add_child(n)
+			_add(g, _cyl(0.32, 0.32, 0.02, 20), col, 0.01) # a ring in team colour under it
+			return g
 	match kind:
 		"non-la":
 			_add(g, _cyl(0.01, 0.38, 0.3, 16), col, 0.05)
@@ -199,17 +222,11 @@ func item_mesh(kind: String, team: int) -> Node3D:
 	return g
 
 
-## Original chibi villager: big head, áo bà ba in team colour, nón lá.
+## A villager in áo bà ba of the team colour; you wear a nón lá and a yellow ring.
 func chibi(team: int, is_me: bool) -> Node3D:
-	var g := Node3D.new()
-	_add(g, _capsule(0.28, 0.9), TEAM[team], 0.6)
-	_add(g, _sphere(0.42), Color("#ffd9b0"), 1.35)
-	_add(g, _sphere(0.44), Color("#3b2a1e"), 1.42, Vector3(1, 0.7, 1))
-	_add(g, _cyl(0.01, 0.7, 0.4, 20), Color("#f3d27a"), 1.85)
-	for x in [-0.14, 0.14]:
-		_add(g, _sphere(0.06), Color("#222222"), 1.38).position = Vector3(x, 1.38, 0.38)
-		_add(g, _capsule(0.09, 0.33), Color("#2b2b3a"), 0.15).position.x = x
-	var ring := _add(g, _cyl(0.6, 0.6, 0.02, 24), Color("#ffd54a") if is_me else TEAM[team], 0.12)
+	var look := {"outfit": "ba-ba", "shirt": 0x2f80ed if team == 1 else 0xeb4b3d, "hat": "la" if is_me else "none", "variant": randi() % 6}
+	var g := Look.person(look, 2.4)
+	_add(g, _cyl(0.6, 0.6, 0.02, 24), Color("#ffd54a") if is_me else TEAM[team], 0.03)
 	return g
 
 

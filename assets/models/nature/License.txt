@@ -20,3 +20,4 @@ https://www.patreon.com/quaternius
 -------------------------------------------------------
 Join the Discord Server:
 https://discord.gg/vJqnRUYRfT
+- Leaves_TwistedTree_C.png: hue turned from autumn red to green for the Godot build's bushes.

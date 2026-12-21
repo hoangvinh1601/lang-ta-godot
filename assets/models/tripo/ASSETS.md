@@ -1,0 +1,23 @@
+# Mô hình 3D tạo bằng Tripo3D (gói miễn phí)
+
+- Tạo ngày 2026-12-21 trên Tripo Studio (tài khoản của chủ dự án), bản AI H2.5 Legacy, bằng mô tả chữ (text-to-3D), texture 2K, không PBR.
+- Gói miễn phí: mô hình để Công khai; chủ dự án đồng ý ngày 2026-12-21.
+- Giấy phép: trang giá của Tripo3D ghi mô hình gói miễn phí theo CC BY 4.0 (dùng được, kể cả thương mại, nếu ghi công). Ghi công khi phát hành: "3D models made with Tripo AI (tripo3d.ai), CC BY 4.0". Kiểm tra lại điều khoản trước khi phát hành.
+- File GLB được xuất từ Chrome của chủ dự án (thư mục Tải xuống, tên đuôi .glb). Chép các file vào thư mục này; Godot tự nhập.
+- Ảnh xem trước: preview.png.
+
+| File | Nội dung | Số mặt | Ghi chú |
+|---|---|---|---|
+| langta-chibi-ao-ba-ba.glb | Chibi nam, áo bà ba xanh, nón lá | 11.994 | T-pose, chưa có khung xương; mặt dưới vành nón có vệt tím |
+| langta-chibi-nu-ao-ba-ba.glb | Chibi nữ, áo bà ba hồng, tóc hai bím | 12.000 | T-pose, chưa có khung xương |
+| langta-non-la.glb | Nón lá có quai đỏ | 2.992 | Quân cờ "non-la" |
+| langta-am-tra.glb | Ấm trà đất nung | 3.000 | Quân cờ "am-tra" |
+| langta-gao-dua.glb | Gáo dừa cán tre | 3.000 | Quân cờ "gao-dua"; cán nằm trong lòng gáo |
+| langta-doi-guoc.glb | Đôi guốc mộc quai đỏ | 3.000 | Quân cờ "doi-guoc"; hình còn thô, nên làm lại |
+
+Màu đội: các món là màu tự nhiên; trong game tô thêm màu xanh/đỏ (vòng sáng hoặc nhân màu vật liệu) để phân biệt đội.
+
+## Trong game
+- Texture đã thu nhỏ còn 512×512 (gltf-transform resize) để bản web tải nhanh: 4,4 MB còn 1,4 MB.
+- Nón lá, ấm trà, gáo dừa, đôi guốc: quân cờ trong Caro "đối kháng" bản Godot, nhân màu đội.
+- Hai chibi chưa có khung xương nên đứng dang tay: dùng làm bù nhìn rơm canh ruộng trong làng.

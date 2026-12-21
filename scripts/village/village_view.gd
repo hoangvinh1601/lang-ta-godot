@@ -30,6 +30,9 @@ var _front := false # test view: ?front in the page address puts the camera low,
 var npcs: Array = []
 var t := 0.0
 var _drag := false
+var _vc_mat: StandardMaterial3D = null
+var _slow := 0.0 # seconds spent under 40 frames a second
+var _sun: DirectionalLight3D
 
 
 func _ready() -> void:
@@ -40,6 +43,9 @@ func _ready() -> void:
 		_prop(p)
 	_nature()
 	_spots()
+	_batch()
+	_ground_plants()
+	_smoke()
 	_people()
 	pos = Vector3(data.SPAWN.x, 0, data.SPAWN.z)
 	if OS.has_feature("web") and "front" in str(JavaScriptBridge.eval("location.search")):
@@ -59,19 +65,20 @@ func _world() -> void:
 	else:
 		env.sky = Sky.new(); env.sky.sky_material = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#b8c8a0")
+	env.ambient_light_color = Color("#a9b8c8") # cool sky fill under a warm afternoon sun
 	env.ambient_light_energy = 0.55
 	# The light web renderer lights in sRGB without HDR, so a filmic curve only bleaches it: keep it linear there.
 	var full := str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) == "forward_plus" and not OS.has_feature("web")
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC if full else Environment.TONE_MAPPER_LINEAR
 	if not full: env.ambient_light_energy = 0.35
-	env.fog_enabled = true; env.fog_light_color = Color("#e9dcc0"); env.fog_density = 0.0015 if full else 0.0008
+	# hơi sương: warm haze so the far bamboo and hills fade like a humid afternoon in the countryside
+	env.fog_enabled = true; env.fog_light_color = Color("#efdcb8"); env.fog_density = 0.006 if full else 0.0045; env.fog_sky_affect = 0.35
 	env.ssao_enabled = str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) == "forward_plus" # PCs get soft contact shadows
 	env.glow_enabled = false # the web renderer washes everything out with glow
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
-	var sun := DirectionalLight3D.new()
-	sun.light_color = Color("#ffe2b8"); sun.light_energy = 0.95 if full else 0.75
-	sun.rotation_degrees = Vector3(-48, 35, 0)
+	var sun := DirectionalLight3D.new(); _sun = sun
+	sun.light_color = Color("#ffcf8a"); sun.light_energy = 1.0 if full else 0.85 # golden hour, long shadows
+	sun.rotation_degrees = Vector3(-30, 50, 0)
 	sun.shadow_enabled = prefs == null or prefs.shadows(); sun.directional_shadow_max_distance = 90
 	add_child(sun)
 	cam = Camera3D.new(); cam.fov = 55; cam.far = 400; add_child(cam)
@@ -153,8 +160,47 @@ func _vertex_colours(n: Node) -> void: # Polygon World and the villagers carry o
 		if mi.mesh and mi.mesh.get_surface_count() > 0 and mi.mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_COLOR:
 			var mat := mi.mesh.surface_get_material(0)
 			if mat is StandardMaterial3D and mat.albedo_texture == null:
-				var v := StandardMaterial3D.new(); v.vertex_color_use_as_albedo = true; v.vertex_color_is_srgb = true; v.roughness = 0.9
-				mi.material_override = v
+				if _vc_mat == null:
+					_vc_mat = StandardMaterial3D.new(); _vc_mat.vertex_color_use_as_albedo = true; _vc_mat.vertex_color_is_srgb = true; _vc_mat.roughness = 0.9
+				mi.material_override = _vc_mat # one shared material, so the static batch can merge them
+
+
+## Static batching: the web renderer draws each mesh on its own, so a village of separate boxes and
+## models costs over a thousand draw calls a frame and stutters. Merge every mesh that never moves into
+## one mesh per material. Things that change (plants, pebble heaps, the gate roof) stay apart.
+func _batch() -> void:
+	var keep := {}
+	for n in plot_nodes.values() + pile_nodes.values(): keep[n] = true
+	for b in cam_blocks: keep[b.node] = true
+	var groups := {}
+	for m in find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi.mesh == null or mi.skin != null or mi.get_parent() is Skeleton3D or not mi.visible:
+			continue
+		var skip := false; var q: Node = mi
+		while q != self:
+			if keep.has(q): skip = true; break
+			q = q.get_parent()
+		if skip:
+			continue
+		var xf := global_transform.affine_inverse() * mi.global_transform if is_inside_tree() else _local_xf(mi)
+		for sfc in mi.mesh.get_surface_count():
+			var mat: Material = mi.material_override if mi.material_override else mi.get_active_material(sfc)
+			var arr: Array = mi.mesh.surface_get_arrays(sfc)
+			var key := [mat, str([arr[Mesh.ARRAY_COLOR] != null, arr[Mesh.ARRAY_TEX_UV] != null, arr[Mesh.ARRAY_TANGENT] != null, arr[Mesh.ARRAY_TEX_UV2] != null])]
+			if not groups.has(key):
+				var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); groups[key] = st
+			groups[key].append_from(mi.mesh, sfc, xf)
+		mi.queue_free()
+	for key in groups:
+		var out := MeshInstance3D.new(); out.mesh = groups[key].commit(); out.material_override = key[0]; add_child(out)
+
+
+func _local_xf(n: Node3D) -> Transform3D:
+	var xf := Transform3D(); var q: Node = n
+	while q != self and q != null:
+		xf = (q as Node3D).transform * xf; q = q.get_parent()
+	return xf
 
 
 func _ground() -> void:
@@ -255,7 +301,7 @@ func _field(g: Node3D, p: Dictionary) -> void:
 	for i in rows + 1:
 		_box(Vector3(p.w, 0.26, 0.5), "#9b7a4a", Vector3(0, 0.13, -p.d / 2 + i * step), g)
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
-	var cone := CylinderMesh.new(); cone.top_radius = 0; cone.bottom_radius = 0.16; cone.height = 0.65; mm.mesh = cone
+	var blade := _plant_mesh("Grass_Wispy_Tall"); mm.mesh = blade[0]
 	var spots: Array = []
 	var x: float = -p.w / 2 + 0.6
 	while x < p.w / 2 - 0.4:
@@ -264,10 +310,17 @@ func _field(g: Node3D, p: Dictionary) -> void:
 			spots.append(Vector3(x, 0.33, z)); z += 1.0
 		x += 0.9
 	mm.instance_count = spots.size()
+	var rk: float = 0.75 / maxf(blade[1], 0.01)
 	for i in spots.size():
-		mm.set_instance_transform(i, Transform3D(Basis(), spots[i]))
+		var b := Basis(Vector3.UP, i * 2.39).scaled(Vector3.ONE * rk * (0.85 + (i % 5) * 0.06))
+		mm.set_instance_transform(i, Transform3D(b, spots[i] - Vector3(0, 0.3, 0)))
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm
-	var mat := _mat("#c8d94a"); mi.material_override = mat; g.add_child(mi)
+	mi.material_override = _sway_mat(blade[2], "#d9c24a" if p.z < 0 else "#7cc04a", blade[1]); g.add_child(mi)
+	# two bù nhìn (scarecrows): the Tripo3D chibi have no skeleton and stand with arms out, as a scarecrow does
+	for k in 2:
+		var sc := _model("res://assets/models/tripo/%s.glb" % ["langta-chibi-ao-ba-ba", "langta-chibi-nu-ao-ba-ba"][k], 1.9)
+		sc.position = Vector3(-p.w * 0.2 + k * p.w * 0.4, 0.35, -p.d * 0.25 + k * p.d * 0.5); sc.rotation.y = PI * 0.15 * (1 - 2 * k)
+		_cyl(0.05, 0.6, "#8a5a2b", Vector3(sc.position.x, 0.3, sc.position.z), g); g.add_child(sc)
 	var canal := _box(Vector3(1.8, 0.05, p.d + 2), "#4fb7e3", Vector3(-p.w / 2 - 1.8, 0.04, 0), g)
 	canal.material_override.roughness = 0.15
 
@@ -300,6 +353,70 @@ func _nature() -> void:
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; add_child(mi)
 	mi.material_override = _mat("#8cc63f") # the kit's own colour reads blue under this sky
 	src.free()
+
+
+# --- living ground: grass tufts, wild flowers and ferns, swaying, one draw call per kind ------------
+func _plant_mesh(name: String) -> Array: # [mesh, height, texture] from a Quaternius plant model
+	var n: Node = load("res://assets/models/nature/%s.glb" % name).instantiate()
+	var mi: MeshInstance3D = n.find_children("*", "MeshInstance3D", true, false)[0]
+	var mat = mi.get_active_material(0); var tex: Texture2D = mat.albedo_texture if mat is StandardMaterial3D else null
+	var out := [mi.mesh, mi.mesh.get_aabb().size.y, tex]; n.free()
+	return out
+
+
+func _sway_mat(tex: Texture2D, tint: String, h: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = load("res://scripts/village/sway.gdshader")
+	m.set_shader_parameter("tex", tex); m.set_shader_parameter("tint", Color(tint)); m.set_shader_parameter("height", h)
+	return m
+
+
+func _free_spot(x: float, z: float) -> bool:
+	var R: float = data.RADIUS
+	if Vector2(x, z).length() > R - 2.5: return false
+	var rv: Dictionary = data.RIVER
+	if x > rv.x0 - 1 and x < rv.x1 + 1: return false
+	if x > -61 and x < -32 and z > -34 and z < 22: return false # the rice field and its canal
+	for r in data.ROADS:
+		var a := Vector2(r[0], r[1]); var b := Vector2(r[2], r[3]); var p := Vector2(x, z)
+		var t := clampf((p - a).dot(b - a) / maxf((b - a).length_squared(), 0.001), 0, 1)
+		if p.distance_to(a.lerp(b, t)) < r[4] / 2.0 + 0.3: return false
+	for c in colliders:
+		if Vector2(x - c.x, z - c.z).length() < c.r + 0.4: return false
+	return true
+
+
+func _ground_plants() -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = 2175
+	var R: float = data.RADIUS
+	for kind in [["Grass_Common_Short", 5200, "#8fcf55", 0.5], ["Grass_Common_Tall", 1200, "#79bd48", 0.9], ["Grass_Wispy_Short", 1400, "#a6d466", 0.45],
+			["Flower_3_Group", 260, "#ffffff", 0.5], ["Flower_4_Group", 260, "#ffffff", 0.5], ["Fern_1", 220, "#6fae44", 0.9], ["Clover_1", 500, "#8acb52", 0.25]]:
+		var pm := _plant_mesh(kind[0]); var spots: Array = []
+		var tries := 0
+		while spots.size() < kind[1] and tries < kind[1] * 4:
+			tries += 1
+			var a := rng.randf() * TAU; var d := sqrt(rng.randf()) * (R - 2.5); var x := cos(a) * d; var z := sin(a) * d
+			if _free_spot(x, z): spots.append(Vector3(x, 0, z))
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = pm[0]; mm.instance_count = spots.size()
+		var k: float = kind[3] / maxf(pm[1], 0.01)
+		for i in spots.size():
+			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * k * rng.randf_range(0.7, 1.3)), spots[i]))
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.material_override = _sway_mat(pm[2], kind[2], pm[1]); add_child(mi)
+
+
+## Khói bếp: a thin smoke from a few kitchens in the late afternoon.
+func _smoke() -> void:
+	var houses: Array = data.PROPS.filter(func(p): return p.kind == "house")
+	var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.92, 0.9, 0.86, 0.35); mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var q := QuadMesh.new(); q.size = Vector2(1.2, 1.2); q.material = mat
+	for i in range(0, houses.size(), 3):
+		var h: Dictionary = houses[i]
+		var p := CPUParticles3D.new(); p.mesh = q; p.amount = 10; p.lifetime = 5.0; p.preprocess = 5.0
+		p.direction = Vector3(0.2, 1, 0); p.spread = 12; p.initial_velocity_min = 0.6; p.initial_velocity_max = 0.9; p.gravity = Vector3(0.15, 0.1, 0)
+		p.scale_amount_min = 0.6; p.scale_amount_max = 1.6
+		var curve := Curve.new(); curve.add_point(Vector2(0, 0.5)); curve.add_point(Vector2(1, 2.2)); p.scale_amount_curve = curve
+		p.position = Vector3(h.x + 1.8, 5.6, h.z - 1.0); add_child(p)
 
 
 # --- places to do things: garden plots, fishing spots, pebble piles, big stones -------------------
@@ -368,6 +485,10 @@ func show_plot(id: String, seed: String, k: float) -> void:
 	var p: Node3D = plot_nodes.get(id)
 	if p == null:
 		return
+	var key := "%s:%d" % [seed, int(k * 5)] # five growth steps: rebuild only when the step changes
+	if p.get_meta("shown", "") == key:
+		return
+	p.set_meta("shown", key)
 	for c in p.get_children(): c.queue_free()
 	if seed == "":
 		return
@@ -479,6 +600,11 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _process(dt: float) -> void:
 	t += dt
+	# a weak machine: after 3 s under 40 fps, draw at 75% and drop shadows (for this visit only)
+	if _sun and _sun.shadow_enabled and t > 5.0:
+		_slow = _slow + dt if Engine.get_frames_per_second() < 40 else 0.0
+		if _slow > 3.0:
+			_sun.shadow_enabled = false; get_viewport().scaling_3d_scale = minf(get_viewport().scaling_3d_scale, 0.75)
 	var input: Vector2 = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	for k in [[KEY_A, Vector2.LEFT], [KEY_D, Vector2.RIGHT], [KEY_W, Vector2.UP], [KEY_S, Vector2.DOWN]]:
 		if Input.is_physical_key_pressed(k[0]):
@@ -531,7 +657,8 @@ func _process(dt: float) -> void:
 			var far: bool = Vector2(q.x - pos.x, q.z - pos.z).length() > 16
 			var bub = e.body.get_meta("bubble") if e.body.has_meta("bubble") else null
 			e.tag.visible = not far and not (bub and bub.visible)
-			e.tag.text = ("Đang %s · %ds" % [e.n.activity.name, ceili(act.left)]) if act.busy else "%s rảnh, lại nói chuyện" % e.n.name
+			var tag_text: String = ("Đang %s · %ds" % [e.n.activity.name, ceili(act.left)]) if act.busy else "%s rảnh, lại nói chuyện" % e.n.name
+			if e.tag.visible and e.tag.text != tag_text: e.tag.text = tag_text # a new text rebuilds the label: only when it changes
 	for who in [player] + npcs.map(func(x): return x.body):
 		if who.has_meta("bubble"):
 			var b: Label3D = who.get_meta("bubble")

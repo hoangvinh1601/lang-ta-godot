@@ -61,7 +61,7 @@ func _ready() -> void:
 		else:
 			play(LocalSession.new(Modes.make_config(pick), "Smoke", 1))
 		return
-	home()
+	village()  # open straight into the village; games are found by walking around or from the "Trò chơi" button
 
 
 func _swap(c: Control) -> void:
@@ -94,11 +94,10 @@ func _page(title: String, back: Callable) -> VBoxContainer:
 
 
 func home() -> void:
-	var box := _page("Làng Ta", Callable())
+	var box := _page("Trò chơi", village)
 	var tag := Label.new()
-	tag.text = "Trò chơi dân gian, chơi một mình hay cùng bạn bè"
+	tag.text = "Chọn nhanh một trò, hoặc về làng tìm dân làng rủ chơi"
 	box.add_child(tag)
-	box.add_child(Style.button("Vào làng\nDạo làng, gặp dân làng", village, true))
 	for id in Modes.STYLES:
 		var st: Dictionary = Modes.STYLES[id]
 		box.add_child(Style.button("%s\n%s" % [st.name, st.hint], func(): pick.style = id; games(), true))
@@ -142,9 +141,9 @@ func village() -> void:
 		village_node.queue_free()
 	village_node = VillageView.new(); village_node.prefs = prefs
 	add_child(village_node)
-	var back := Style.button("‹ Về", func(): village_node.queue_free(); village_node = null; home())
-	back.position = Vector2(12, 12); root.add_child(back)
-	var bar := HBoxContainer.new(); bar.position = Vector2(110, 12); root.add_child(bar)
+	var back := Style.button("Trò chơi", func(): village_node.queue_free(); village_node = null; home())
+	var bar := HBoxContainer.new(); bar.position = Vector2(12, 12); root.add_child(bar)
+	bar.add_child(back)
 	var mus := Style.button(prefs.track_label(), func(): pass)
 	mus.pressed.connect(func(): mus.text = prefs.next_track())
 	bar.add_child(mus)

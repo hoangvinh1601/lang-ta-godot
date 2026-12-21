@@ -6,7 +6,8 @@ const VERSION := "0.2.0"
 const FILE := "user://settings.json"
 const TRACKS := [["bai-1", "Sáo trúc"], ["bai-2", "Làng quê lãng mạn"], ["bai-4", "Mặt hồ chiều"]]
 const SFX := {"step": ["footstep00", "footstep02", "footstep04", "footstep06"], "coin": ["handleCoins", "handleCoins2"],
-	"page": ["bookFlip1"], "door": ["doorOpen_1"], "drop": ["dropLeather"], "pot": ["metalPot1"]}
+	"page": ["bookFlip1"], "door": ["doorOpen_1"], "drop": ["dropLeather"], "pot": ["metalPot1"],
+	"bell": ["bell.wav"], "splash": ["splash.wav"]}
 
 var data := {"music": 0.35, "sfx": 0.5, "quality": "cao", "track": 0}
 var errors: Array = []
@@ -79,7 +80,8 @@ func sfx(kind: String, vol := 0.5) -> void:
 		return
 	for p in _fx:
 		if not p.playing:
-			p.stream = load("res://assets/audio/sfx/%s.mp3" % list[randi() % list.size()])
+			var f: String = list[randi() % list.size()]
+			p.stream = load("res://assets/audio/sfx/%s" % (f if "." in f else f + ".mp3"))
 			p.volume_db = linear_to_db(maxf(vol * data.sfx * 2.0, 0.001)); p.play(); return
 
 

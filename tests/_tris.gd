@@ -10,7 +10,7 @@ func _count(n: Node) -> int:
 	return t
 func _init():
 	var out := []
-	for d in ["res://assets/models/pw", "res://assets/models/nature", "res://assets/models/tripo", "res://assets/models/props", "res://assets/models"]:
+	for d in ["res://assets/models/vn", "res://assets/models/pw", "res://assets/models/nature", "res://assets/models/tripo", "res://assets/models/props", "res://assets/models"]:
 		var da := DirAccess.open(d)
 		if da == null: continue
 		for f in da.get_files():

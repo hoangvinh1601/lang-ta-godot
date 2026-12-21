@@ -23,6 +23,11 @@ var _step := 0.0
 var plot_nodes := {} # garden plot id -> the plant growing on it
 var pile_nodes := {} # pebble pile id -> its pebbles, hidden while it grows back
 var riding := false
+var wading := false     # in the pond up to the knees: slow, with splashes
+var seated := ""        # "bed" or "swing" while sitting; E stands up
+var seat_y := 0.0
+var _splash := 0.0
+var _seat: Dictionary = {}
 var action_anim := "" # set while the player works (interact-right)
 var _buffalo: Node3D = null
 var _marks := {} # house id -> a "giao báo" sign
@@ -40,6 +45,11 @@ var _sun: DirectionalLight3D
 
 func _ready() -> void:
 	data = JSON.parse_string(FileAccess.get_file_as_string(DATA))
+	colliders = data.COLLIDERS.duplicate() # the web build's list: props, wall posts, gate posts, trees and rocks
+	for c in colliders: # in 12 m squares, so a step tests a few dozen, not all 1,400
+		var k := Vector2i(floori(c.x / 12.0), floori(c.z / 12.0))
+		if not _grid.has(k): _grid[k] = []
+		_grid[k].append(c)
 	_world()
 	_ground()
 	for p in data.PROPS:
@@ -72,21 +82,21 @@ func _world() -> void:
 	else:
 		env.sky = Sky.new(); env.sky.sky_material = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#a9b8c8") # cool sky fill under a warm afternoon sun
-	env.ambient_light_energy = 0.55
+	env.ambient_light_color = Color("#c4ccd0") # soft sky fill: shaded walls stay bright, as in a cartoon
+	env.ambient_light_energy = 0.7
 	# The light web renderer lights in sRGB without HDR, so a filmic curve only bleaches it: keep it linear there.
 	var full := str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) == "forward_plus" and not OS.has_feature("web")
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC if full else Environment.TONE_MAPPER_LINEAR
-	if not full: env.ambient_light_energy = 0.35
+	if not full: env.ambient_light_energy = 0.55
 	# hơi sương: warm haze so the far bamboo and hills fade like a humid afternoon in the countryside
 	env.fog_enabled = not _off("fog"); env.fog_light_color = Color("#efdcb8"); env.fog_density = 0.006 if full else 0.0045; env.fog_sky_affect = 0.35
 	env.ssao_enabled = str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) == "forward_plus" # PCs get soft contact shadows
 	env.glow_enabled = false # the web renderer washes everything out with glow
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	var sun := DirectionalLight3D.new(); _sun = sun
-	sun.light_color = Color("#ffcf8a"); sun.light_energy = 1.0 if full else 0.85 # golden hour, long shadows
-	sun.rotation_degrees = Vector3(-30, 50, 0)
-	sun.shadow_enabled = (prefs == null or prefs.shadows()) and not _off("shadow"); sun.directional_shadow_max_distance = 45; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.light_color = Color("#ffe2b4"); sun.light_energy = 1.1 if full else 1.0 # warm mid-afternoon: golden, without dark sides
+	sun.rotation_degrees = Vector3(-42, 50, 0)
+	sun.shadow_enabled = (prefs == null or prefs.shadows()) and not _off("shadow"); sun.directional_shadow_max_distance = 32; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	add_child(sun)
 	cam = Camera3D.new(); cam.fov = 55; cam.far = 400; add_child(cam)
 
@@ -126,12 +136,14 @@ func _box(size: Vector3, c: String, at: Vector3, parent: Node3D = self) -> MeshI
 func _cyl(r: float, h: float, c: String, at: Vector3, parent: Node3D = self, top := -1.0) -> MeshInstance3D:
 	var m := MeshInstance3D.new(); var b := CylinderMesh.new()
 	b.top_radius = r if top < 0 else top; b.bottom_radius = r; b.height = h; m.mesh = b
+	b.radial_segments = 32 if r > 3.0 else 16; b.rings = 1
 	m.material_override = _mat(c); m.position = at; parent.add_child(m)
 	return m
 
 
 func _ball(r: float, c: String, at: Vector3, parent: Node3D = self) -> MeshInstance3D:
 	var m := MeshInstance3D.new(); var b := SphereMesh.new(); b.radius = r; b.height = r * 2; m.mesh = b
+	b.radial_segments = 12; b.rings = 6 # the default 64 x 32 is 4,000 triangles for a fruit
 	m.material_override = _mat(c); m.position = at; parent.add_child(m)
 	return m
 
@@ -179,6 +191,7 @@ func _batch() -> void:
 	var keep := {}
 	for n in plot_nodes.values() + pile_nodes.values(): keep[n] = true
 	for b in cam_blocks: keep[b.node] = true
+	for n in live: keep[n] = true
 	var groups := {}
 	for m in find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
@@ -200,7 +213,8 @@ func _batch() -> void:
 			if not groups.has(key):
 				var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); groups[key] = st
 			groups[key].append_from(mi.mesh, sfc, Transform3D(Basis(), -Vector3(cell.x * 24.0 + 12.0, 0, cell.y * 24.0 + 12.0)) * xf)
-		mi.queue_free()
+		if mi.get_child_count() > 0: mi.mesh = null # a roof, a swing seat or a bell hangs under it: keep the node
+		else: mi.queue_free()
 	for key in groups:
 		var mid := Vector3(key[1].x * 24.0 + 12.0, 0, key[1].y * 24.0 + 12.0)
 		var out := MeshInstance3D.new(); out.mesh = groups[key].commit(); out.material_override = key[0]; out.position = mid
@@ -239,21 +253,18 @@ func _ground() -> void:
 # --- props, from the same list the web build collides with -------------------------------------
 func _prop(p: Dictionary) -> void:
 	var g := Node3D.new(); g.position = Vector3(p.x, 0, p.z); g.rotation.y = p.get("rot", 0.0); g.set_meta("kind", p.kind); add_child(g)
-	if p.get("r", 0) > 0:
-		colliders.append({"x": p.x, "z": p.z, "r": p.r})
 	match p.kind:
 		"house":
-			_house(g, p.get("roof", "tile") == "thatch")
+			_walled(p, _kit("nha-tranh" if p.get("roof", "tile") == "thatch" else "nha-ngoi", g))
 		"dinh":
-			_box(Vector3(11, 0.5, 9), "#c8bca0", Vector3(0, 0.25, 0), g)
-			_box(Vector3(9, 3.2, 6.5), "#fff0c8", Vector3(0, 2.1, 0), g)
-			_roof(g, 12, 9, 2.6, "#c4522f", 3.7)
+			_walled(p, _kit("dinh", g))
+		"school":
+			_walled(p, _kit("truong", g))
 		"gate":
-			for dx in [-2.6, 2.6]:
-				_box(Vector3(1.1, 4.2, 1.1), "#e9dcc0", Vector3(dx, 2.1, 0), g)
-				colliders.append({"x": p.x + dx, "z": p.z, "r": 0.55})
-			var roof := _box(Vector3(7, 0.9, 1.6), "#c4522f", Vector3(0, 4.6, 0), g)
-			cam_blocks.append({"x": p.x, "z": p.z, "r": 4.0, "node": roof})
+			var k := _kit("cong-lang", g)
+			cam_blocks.append({"x": p.x, "z": p.z, "r": 4.0, "node": k}); live.append(k) # the whole gate fades when the camera passes through it
+			var name_board := _label(g, 4.6, 64); name_board.text = "LÀNG TA"; name_board.position = Vector3(0, 4.6, 0.72)
+			name_board.billboard = BaseMaterial3D.BILLBOARD_DISABLED; name_board.modulate = Color("#ffe9a8"); name_board.outline_size = 0
 		"chua":
 			g.add_child(_model("res://assets/models/pw/chua-mot-cot.glb", 9.3, 0, true))
 			var pond := _cyl(4.6, 0.06, "#4fb7e3", Vector3(0, 0.04, 0), g); pond.material_override.roughness = 0.15
@@ -261,43 +272,117 @@ func _prop(p: Dictionary) -> void:
 		"terrace":
 			g.add_child(_model("res://assets/models/pw/ruong-bac-thang.glb", 0, 17))
 		"pond":
-			var w := _cyl(p.r, 0.06, "#4fb7e3", Vector3(0, 0.04, 0), g); w.material_override.roughness = 0.15
-			_cyl(p.r + 0.8, 0.05, "#d9c08a", Vector3(0, 0.02, 0), g)
+			var w := _cyl(p.get("water", p.r), 0.06, "#4fb7e3", Vector3(0, 0.04, 0), g); w.material_override.roughness = 0.15
+			_cyl(p.get("water", p.r) + 0.8, 0.05, "#d9c08a", Vector3(0, 0.02, 0), g)
 		"banyan":
 			g.add_child(_model("res://assets/models/pw/tree-round.glb", 11))
 		"fruit-tree":
 			g.add_child(_model("res://assets/models/nature/CommonTree_1.glb", 5.5))
+			for i in 7: # ripe fruit you can pick
+				var a := i * 2.4; _ball(0.16, "#ff9f1a" if i % 2 else "#e8452c", Vector3(cos(a) * (1.1 + (i % 3) * 0.35), 3.0 + (i % 3) * 0.5, sin(a) * (1.1 + (i % 3) * 0.35)), g)
 		"haystack":
-			_cyl(1.25, 1.0, "#e6c15a", Vector3(0, 0.5, 0), g, 1.35)
-			_cyl(1.35, 1.5, "#e6c15a", Vector3(0, 1.75, 0), g, 0.08)
+			_kit("cay-rom", g)
 		"field":
 			_field(g, p)
 		"well":
-			_cyl(1.2, 0.9, "#a8a29a", Vector3(0, 0.45, 0), g)
+			_kit("gieng", g)
+		"bench", "chong":
+			_kit("chong-tre", g)
 		"stall", "calligraphy", "code-stall", "hat-rack", "painting-stall":
-			_box(Vector3(2.6, 0.9, 1.4), "#b7793f", Vector3(0, 0.45, 0), g)
-			_box(Vector3(3, 0.1, 2), "#eb4b3d", Vector3(0, 2.3, 0), g)
-		"school", "stage", "kiln", "mieu":
-			_box(Vector3(p.r * 1.4, 3, p.r * 1.1), "#fff0c8", Vector3(0, 1.5, 0), g)
-			_roof(g, p.r * 1.7, p.r * 1.4, 2, "#c4522f", 3)
+			_kit("sap-cho-%d" % (_stalls % 4), g); _stalls += 1
+		"stage":
+			_kit("san-khau", g)
+		"kiln":
+			_kit("lo-gom", g)
+		"mieu":
+			_kit("mieu", g)
+		"swing":
+			var sw := _kit("xich-du", g); var seat: Node3D = sw.find_child("seat", true, false)
+			live.append(seat); swings.append({"p": p, "seat": seat, "a": 0.0, "v": 0.0})
+		"bell":
+			var bt := _kit("gac-chuong", g); var bell: Node3D = bt.find_child("bell", true, false)
+			live.append(bell); bells.append({"p": p, "node": bell, "a": 0.0, "v": 0.0})
+		"fence":
+			_fence(g, p)
 		"boat":
 			_box(Vector3(1.4, 0.5, 4), "#8a5a2b", Vector3(0, 0.1, 0), g)
 
 
-func _house(g: Node3D, thatch: bool) -> void:
-	_box(Vector3(5.5, 0.35, 4.5), "#b8b0a0", Vector3(0, 0.17, 0), g)
-	_box(Vector3(5.2, 3, 4.2), "#fff0c8", Vector3(0, 1.85, 0), g)
-	_box(Vector3(1.15, 2.3, 0.1), "#8a5a2b", Vector3(0, 1.5, 2.12), g)
-	for x in [-1.75, 1.75]: # windows with wooden frames, and porch posts under the eaves
-		_box(Vector3(1.0, 0.95, 0.12), "#b7793f", Vector3(x, 1.95, 2.12), g)
-		_box(Vector3(0.78, 0.74, 0.14), "#3a2a20", Vector3(x, 1.95, 2.13), g)
-		_box(Vector3(0.22, 3.3, 0.22), "#8a5a2b", Vector3(x * 1.6, 1.85, 2.75), g)
-	_roof(g, 6.6, 5.8, 2.1, "#c9a04a" if thatch else "#c4522f", 3.35)
-	# the yard and garden, as in the web build
-	_box(Vector3(6.2, 0.05, 3.2), "#c9785a", Vector3(0, 0.03, 4), g)
-	_box(Vector3(2.4, 0.12, 3.6), "#8a5a33", Vector3(4.1, 0.06, 0.6), g)
-	for x in [-1.9, -1.35]:
-		_ball(0.34, "#8a4a2a", Vector3(x, 0.33, 2.55), g)
+# --- the village kit (tools/village_kit.py: modelled in Blender, Poly Haven textures) ---------------
+const KIT := "res://assets/models/vn/%s.gltf"
+const FLOOR_Y := {"house": 0.35, "dinh": 0.73, "school": 0.5} # plinth tops: you step up onto them
+var live: Array = []    # nodes that move or hide, kept out of the merged meshes
+var walled: Array = []  # {p, roof}: buildings you can walk into
+var swings: Array = []
+var bells: Array = []
+var gates: Array = []
+var _stalls := 0
+var inside := {}        # the building the player is in, or {}
+var _grid := {}
+var _cam_roof: Node3D = null
+
+
+## Solid things within reach of (x, z): the 3 x 3 squares around it (nothing pushes further than 12 m).
+func near_colliders(x: float, z: float) -> Array:
+	var out: Array = []; var cx := floori(x / 12.0); var cz := floori(z / 12.0)
+	for i in range(-1, 2):
+		for j in range(-1, 2):
+			out.append_array(_grid.get(Vector2i(cx + i, cz + j), []))
+	return out
+
+
+func _kit(name: String, parent: Node3D) -> Node3D:
+	var n: Node3D = load(KIT % name).instantiate(); parent.add_child(n)
+	return n
+
+
+func _walled(p: Dictionary, n: Node3D) -> void:
+	var roof: Node3D = n.find_child("roof", true, false)
+	if roof: live.append(roof)
+	walled.append({"p": p, "roof": roof})
+
+
+## The bamboo fence round the vegetable garden, with a little gate that swings open as you come near.
+func _fence(g: Node3D, p: Dictionary) -> void:
+	var hw: float = p.w / 2; var hd: float = p.d / 2
+	for side in [[Vector3(0, 0, -hd), 0.0, p.w], [Vector3(-hw, 0, 0), PI / 2, p.d], [Vector3(hw, 0, 0), PI / 2, p.d],
+			[Vector3(-(hw + 0.9) / 2, 0, hd), 0.0, hw - 0.9], [Vector3((hw + 0.9) / 2, 0, hd), 0.0, hw - 0.9]]:
+		var f := _kit("hang-rao", g); f.position = side[0]; f.rotation.y = side[1]; f.scale.x = side[2] / 4.0
+	var hinge := Node3D.new(); hinge.position = Vector3(-0.9, 0, hd); g.add_child(hinge)
+	var leaf := _kit("hang-rao", hinge); leaf.scale.x = 1.8 / 4.0; leaf.position.x = 0.9
+	live.append(hinge); gates.append({"x": p.x, "z": p.z + hd, "node": hinge, "a": 0.0})
+
+
+## The walled building at (x, z), as the web build's insideOf().
+func inside_of(x: float, z: float) -> Dictionary:
+	for w in walled:
+		var p: Dictionary = w.p; var W: Dictionary = data.WALLED[p.kind]
+		var c := cos(p.get("rot", 0.0)); var s := sin(p.get("rot", 0.0)); var dx: float = x - p.x; var dz: float = z - p.z
+		if absf(dx * c - dz * s) < W.w / 2 - 0.25 and absf(dx * s + dz * c) < W.d / 2 - 0.25: return w
+	return {}
+
+
+## Is a camera point inside a building's walls and roof (grown by m metres)?
+func _over_building(q: Vector3, m: float) -> bool:
+	return not _building_at(q, m).is_empty()
+
+
+func _building_at(q: Vector3, m: float) -> Dictionary:
+	for w in walled:
+		var p: Dictionary = w.p; var W: Dictionary = data.WALLED[p.kind]
+		if q.y > (9.0 if p.kind == "dinh" else 6.5): continue
+		var c := cos(p.get("rot", 0.0)); var s := sin(p.get("rot", 0.0)); var dx: float = q.x - p.x; var dz: float = q.z - p.z
+		if absf(dx * c - dz * s) < W.w / 2 + m and absf(dx * s + dz * c) < W.d / 2 + m + 1.0: return w
+	return {}
+
+
+## Height of the floor under (x, z): house plinths and porches, the đình's terrace, the school's, the stage.
+func ground_y(x: float, z: float) -> float:
+	for w in walled:
+		var p: Dictionary = w.p; var W: Dictionary = data.WALLED[p.kind]
+		var c := cos(p.get("rot", 0.0)); var s := sin(p.get("rot", 0.0)); var dx: float = x - p.x; var dz: float = z - p.z
+		if absf(dx * c - dz * s) < W.w / 2 + 0.5 and absf(dx * s + dz * c) < W.d / 2 + 1.2: return FLOOR_Y[p.kind]
+	return 0.0
 
 
 func _roof(g: Node3D, w: float, d: float, h: float, c: String, y: float) -> void:
@@ -323,7 +408,7 @@ func _field(g: Node3D, p: Dictionary) -> void:
 	_scatter(g, blade[0], _sway_mat(blade[2], "#d9c24a" if p.z < 0 else "#7cc04a", blade[1]), xf, 40.0)
 	# two bù nhìn (scarecrows): the Tripo3D chibi have no skeleton and stand with arms out, as a scarecrow does
 	for k in 2:
-		var sc := _model("res://assets/models/tripo/%s.glb" % ["langta-chibi-ao-ba-ba", "langta-chibi-nu-ao-ba-ba"][k], 1.9)
+		var sc := _model("res://assets/models/rig/%s.glb" % ["chibi-nam", "chibi-nu"][k], 1.9) # the 4,000-triangle rigged chibi, standing in its T-pose
 		sc.position = Vector3(-p.w * 0.2 + k * p.w * 0.4, 0.35, -p.d * 0.25 + k * p.d * 0.5); sc.rotation.y = PI * 0.15 * (1 - 2 * k)
 		_cyl(0.05, 0.6, "#8a5a2b", Vector3(sc.position.x, 0.3, sc.position.z), g); g.add_child(sc)
 	var canal := _box(Vector3(1.8, 0.05, p.d + 2), "#4fb7e3", Vector3(-p.w / 2 - 1.8, 0.04, 0), g)
@@ -334,7 +419,6 @@ func _field(g: Node3D, p: Dictionary) -> void:
 func _nature() -> void:
 	var bamboo: Array = []
 	for n in data.NATURE:
-		colliders.append({"x": n.x, "z": n.z, "r": n.r})
 		if n.kind == "bamboo":
 			bamboo.append(n); continue
 		var path: String = {"palm": "res://assets/models/pw/palm.glb", "bush": "res://assets/models/nature/Bush_Common.glb", "rock": "res://assets/models/nature/Rock_Medium_1.glb"}[n.kind]
@@ -403,6 +487,7 @@ func _sway_mat(tex: Texture2D, tint: String, h: float) -> ShaderMaterial:
 
 
 func _free_spot(x: float, z: float) -> bool:
+	if ground_y(x, z) > 0.0 or _in_water(x, z): return false # no grass on floors and plinths, none in the pond
 	var R: float = data.RADIUS
 	if Vector2(x, z).length() > R - 2.5: return false
 	var rv: Dictionary = data.RIVER
@@ -665,7 +750,8 @@ func _process(dt: float) -> void:
 	input = input.limit_length(1.0)
 	# move relative to the camera
 	var fwd := Vector3(sin(yaw), 0, cos(yaw)); var right := Vector3(-cos(yaw), 0, sin(yaw))
-	var move := (fwd * -input.y + right * input.x) * SPEED * dt
+	var move := (fwd * -input.y + right * input.x) * SPEED * dt * (0.55 if wading else 1.0)
+	if seated != "": move = Vector3.ZERO # sitting on a bed or a swing: E gets up
 	var moving := move.length() > 0.001
 	if riding:
 		move *= 1.6
@@ -678,16 +764,23 @@ func _process(dt: float) -> void:
 		_step -= dt
 		if _step <= 0.0:
 			prefs.sfx("step", 0.25); _step = 0.36
-	for c in colliders: # same push-out as the web build
-		var d := Vector2(pos.x - c.x, pos.z - c.z); var min_d: float = c.r + HAT
+	for c in near_colliders(pos.x, pos.z): # same push-out as the web build: wall posts only push the body, so doors stay open
+		var d := Vector2(pos.x - c.x, pos.z - c.z); var min_d: float = c.r + (data.WALL_GAP if c.get("thin") else HAT)
 		if d.length() < min_d:
 			d = d.normalized() * min_d if d.length() > 0.001 else Vector2(min_d, 0)
 			pos.x = c.x + d.x; pos.z = c.z + d.y
 	var R: float = data.RADIUS
 	if Vector2(pos.x, pos.z).length() > R:
 		var v := Vector2(pos.x, pos.z).normalized() * R; pos.x = v.x; pos.z = v.y
-	player.position = pos
+	wading = _in_water(pos.x, pos.z)
+	if wading and moving and prefs:
+		_splash -= dt
+		if _splash <= 0.0: prefs.sfx("splash", 0.35); _splash = 0.5
+	var floor_y := ground_y(pos.x, pos.z) - (0.45 if wading else 0.0)
+	pos.y = move_toward(pos.y, floor_y, dt * 3.0) if absf(pos.y - floor_y) < 0.6 else floor_y # a step up, not a jump
+	player.position = pos + Vector3(0, seat_y, 0)
 	player.rotation.y = lerp_angle(player.rotation.y, face, min(1.0, dt * 12))
+	_use_things(dt)
 	if anim:
 		var want := "sit" if riding else (action_anim if action_anim != "" else ("walk" if moving else "idle"))
 		if anim.current_animation != want and anim.has_animation(want):
@@ -700,7 +793,7 @@ func _process(dt: float) -> void:
 			e.body.rotation.y = atan2(dq.x, dq.z)
 		elif e.n.move.type == "still" and e.n.move.has("face"):
 			e.body.rotation.y = e.n.move.face
-		e.body.position = q
+		e.body.position = Vector3(q.x, ground_y(q.x, q.z), q.z)
 		var act := activity(e.n)
 		if e.ap:
 			var want := "walk" if walking else ("interact-right" if act.busy else "idle")
@@ -721,19 +814,93 @@ func _process(dt: float) -> void:
 		cam.position = cam.position.lerp(pos + Vector3(0, EYE + (0.6 if riding else 0.0), 0), min(1.0, dt * 14))
 		cam.look_at(cam.position + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)), Vector3.UP)
 		return
+	# indoors: the roof lifts away and the camera looks down into the room
+	var w := inside_of(pos.x, pos.z)
+	if not (w.is_empty() and inside.is_empty()) and w.get("p") != inside.get("p"):
+		if inside.get("roof"): inside.roof.visible = true
+		inside = w
+		if inside.get("roof"): inside.roof.visible = false
+		if prefs: prefs.sfx("door", 0.25)
 	# camera: behind and above, eased
 	var target := pos + Vector3(0, 1.6, 0)
 	var want_pos := pos - fwd * (4.0 if _front else 8.5) + Vector3(0, 1.4 if _front else 6.2, 0)
+	if not inside.is_empty():
+		target = pos + Vector3(0, 0.9, 0); want_pos = pos - fwd * 3.4 + Vector3(0, 5.2, 0)
 	# pull the camera in front of houses and big trees between it and the player, as the web build does
-	var k := 1.0
-	while k > 0.25:
+	var k := 1.0; var by_house := false
+	while k > 0.25 and inside.is_empty():
 		var q := target.lerp(want_pos, k); var hit := false
-		for c in colliders:
+		for i in range(1, 5): # a house anywhere between the player and this camera spot
+			var r := target.lerp(q, i / 4.0)
+			if r.y < 6.5 and _over_building(r, 1.2): hit = true; by_house = true; break
+		for c in near_colliders(q.x, q.z):
 			if c.r >= 1.5 and q.y < 8.0 and Vector2(q.x - c.x, q.z - c.z).length() < c.r + 2.0: hit = true; break
 		if not hit: break
 		k -= 0.1
 	want_pos = target.lerp(want_pos, k)
+	if by_house and k <= 0.3: want_pos.y = maxf(want_pos.y, pos.y + 4.2) # backed against a house: look down over its walls
 	for b in cam_blocks:
 		b.node.visible = Vector2(cam.position.x - b.x, cam.position.z - b.z).length() > b.r
+	# right against a wall the camera cannot get out from over the roof: lift that roof away instead
+	var over := {}
+	for i in 6: # any roof between the camera and the player
+		var q := cam.position.lerp(target, i / 6.0); var b := _building_at(q, 1.6)
+		if not b.is_empty() and b != inside and q.y < 6.5: over = b; break
+	if over.get("roof") != _cam_roof:
+		if _cam_roof and _cam_roof != inside.get("roof"): _cam_roof.visible = true
+		_cam_roof = over.get("roof")
+		if _cam_roof: _cam_roof.visible = false
 	cam.position = cam.position.lerp(want_pos, min(1.0, dt * 6))
 	cam.look_at(target, Vector3.UP)
+
+# --- things to use: beds, the swing, the bell, the garden gate, the pond -------------------------------------
+func _in_water(x: float, z: float) -> bool:
+	for p in data.PROPS:
+		if p.has("water") and Vector2(x - p.x, z - p.z).length() < p.water - 0.6: return true
+	return false
+
+
+## Sit down on a bamboo bed or the swing (the village UI calls this on E), or get up again.
+func sit(kind: String, at: Dictionary) -> void:
+	if kind == "":
+		if seated == "swing": _seat.seat.rotation.x = 0.0
+		seated = ""; seat_y = 0.0; action_anim = ""; _seat = {}
+		return
+	seated = kind; action_anim = "sit"
+	var r: float = at.p.get("rot", 0.0)
+	if kind == "swing":
+		_seat = at; at.v = 1.4 # a push to start
+		pos = Vector3(at.p.x, 0, at.p.z); face = r + PI
+	else:
+		pos = Vector3(at.x, 0, at.z) + Vector3(sin(r + PI / 2), 0, cos(r + PI / 2)) * 0.25; face = r + PI; seat_y = 0.08
+
+
+func ring(b: Dictionary) -> void:
+	b.v = 2.2
+	if prefs: prefs.sfx("bell", 0.6)
+
+
+func _use_things(dt: float) -> void:
+	for s in swings: # a pendulum: the seat swings and slowly comes to rest unless you keep pumping
+		var on: bool = seated == "swing" and _seat == s
+		s.v += -9.8 / 1.95 * sin(s.a) * dt
+		if on and absf(s.a) < 0.05 and absf(s.v) < 1.2: s.v += signf(s.v if s.v != 0 else 1.0) * 0.8 * dt * 10 # pump at the bottom
+		s.v *= 1.0 - dt * (0.15 if on else 0.6); s.a += s.v * dt
+		s.seat.rotation.x = s.a
+		if on: # ride the seat
+			var r: float = s.p.get("rot", 0.0); var off := Vector3(sin(r), 0, cos(r)) * sin(s.a) * 1.95
+			pos = Vector3(s.p.x, 0, s.p.z) + off; seat_y = 0.65 - cos(s.a) * 0.05 + (1.0 - cos(s.a)) * 1.95
+	for b in bells:
+		b.v += -9.8 * sin(b.a) * dt; b.v *= 1.0 - dt * 0.8; b.a += b.v * dt; b.node.rotation.x = b.a
+	for gt in gates: # the garden gate swings open as you come near, and shuts behind you
+		var near := Vector2(pos.x - gt.x, pos.z - gt.z).length() < 2.4
+		gt.a = move_toward(gt.a, 1.6 if near else 0.0, dt * 3.0); gt.node.rotation.y = gt.a
+
+
+## Climb a fruit tree: up the trunk with the climbing move, a moment in the branches, then down.
+func climb(tree: Dictionary) -> void:
+	var d := Vector2(pos.x - tree.x, pos.z - tree.z).normalized()
+	pos = Vector3(tree.x + d.x * 0.55, 0, tree.z + d.y * 0.55); face = atan2(-d.x, -d.y)
+	seated = "tree"; action_anim = "climb"
+	var tw := create_tween(); tw.tween_property(self, "seat_y", 2.2, 1.2); tw.tween_interval(0.8)
+	tw.tween_property(self, "seat_y", 0.0, 0.7); tw.tween_callback(func(): seated = ""; action_anim = "")

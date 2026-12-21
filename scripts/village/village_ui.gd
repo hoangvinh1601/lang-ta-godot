@@ -65,6 +65,16 @@ func _near() -> Dictionary:
 	for tree in D.FRUIT_TREES:
 		var e := Vector2(tree.x - p.x, tree.z - p.z).length()
 		if e < D.CLIMB_RANGE and e < d: t = {"tree": tree}; d = e
+	if view.seated != "":
+		return {"stand": true}
+	for b in view.bells: # the pagoda bell, the swing, the bamboo beds
+		if Vector2(b.p.x - p.x, b.p.z - p.z).length() < 2.6 and d > 1.0: t = {"bell": b}; d = 1.0
+	for sw in view.swings:
+		if Vector2(sw.p.x - p.x, sw.p.z - p.z).length() < 2.0 and d > 1.0: t = {"swing": sw}; d = 1.0
+	for q in D.PROPS:
+		if q.kind in ["chong", "bench"]:
+			var e := Vector2(q.x - p.x, q.z - p.z).length()
+			if e < 1.9 and e < d: t = {"bed": q}; d = e
 	if life.get("route") is Dictionary:
 		for h in D.HOUSES:
 			var e := Vector2(h.x - p.x, h.z - p.z).length()
@@ -106,6 +116,10 @@ func _label(t: Dictionary) -> String:
 		return "Xoài chín lại sau %ds" % ceili(w) if w > 0 else "Leo cây hái xoài  (E)"
 	if t.has("house"):
 		return "Giao báo  (E)"
+	if t.has("stand"): return "Đứng dậy  (E)"
+	if t.has("bell"): return "Đánh chuông  (E)"
+	if t.has("swing"): return "Đánh đu  (E)"
+	if t.has("bed"): return "Ngồi nghỉ trên chõng  (E)"
 	if t.has("npc"):
 		var n: Dictionary = t.npc.n
 		return ("Đợi %s" if view.activity(n).busy else "Nói chuyện với %s") % n.name + "  (E)"
@@ -138,8 +152,17 @@ func do_act() -> void:
 	var D: Dictionary = view.data
 	if _target.has("npc"):
 		talk(_target.npc.n); return
+	if _target.has("stand"):
+		view.sit("", {}); return
+	if _target.has("bell"):
+		view.ring(_target.bell); view.say("me", "Boong… boong…", 2); return
+	if _target.has("swing"):
+		view.sit("swing", _target.swing); view.say("me", "Đu cao nào!", 2); return
+	if _target.has("bed"):
+		view.sit("bed", _target.bed); return
 	if _target.has("tree"):
 		var r := Jobs.pick_fruit(life, _target.tree, Life.now())
+		if r.ok: view.climb(_target.tree) # up the trunk, pick, and back down
 		view.say("me", "Hái được 2 trái xoài chín!" if r.ok else r.reason, 3); _save(); return
 	if _target.has("house"):
 		var r := Jobs.deliver(life, _target.house.id)

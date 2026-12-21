@@ -1,0 +1,264 @@
+# Làng Ta village kit: houses you can walk into, the đình, market stalls, gate, well, bamboo bed, swing, bell,
+# haystack, fence, school, kiln, stage, shrine. Built in Blender from code (no sign-in, no paid tools), textured with
+# Poly Haven (CC0) photos softened to a bright cartoon look, UVs laid out in metres so every texture has the same scale.
+# Run: python kit.py <out dir>. Blender axes: z up, the front of every model faces -y (glTF +z, the game's front).
+import bpy, bmesh, math, sys, os
+from mathutils import Vector, Matrix
+OUT = sys.argv[-1]; TEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tex2')
+os.makedirs(OUT, exist_ok=True)
+MATS = {}
+
+def mat(name, tex=None, col=(1, 1, 1), rough=0.9):
+    key = name
+    if key in MATS: return MATS[key]
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    b = m.node_tree.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = rough
+    if tex:
+        t = m.node_tree.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(os.path.join(TEX, tex + '.jpg'), check_existing=True)
+        m.node_tree.links.new(t.outputs['Color'], b.inputs['Base Color'])
+    else:
+        b.inputs['Base Color'].default_value = (*col, 1)
+    MATS[key] = m; return m
+
+def new_obj(name, parts):
+    """parts: list of (bmesh builder fn, material, uv metres). Each builder adds geometry to a bmesh."""
+    me = bpy.data.meshes.new(name); ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob)
+    bm = bmesh.new(); uv = bm.loops.layers.uv.new('UVMap'); slots = []
+    for build, m, s in parts:
+        if m not in slots: slots.append(m)
+        before = set(bm.faces)
+        build(bm)
+        for f in bm.faces:
+            if f in before: continue
+            f.material_index = slots.index(m)
+            n = f.normal.normalized()  # project on the face's own plane: the same scale on walls, floors and roof slopes
+            ua = Vector((1, 0, 0)) if abs(n.z) > 0.9 else Vector((0, 0, 1)).cross(n).normalized()
+            va = n.cross(ua).normalized()
+            for l in f.loops:
+                p = l.vert.co
+                l[uv].uv = (p.dot(ua) / s, p.dot(va) / s)
+    bm.normal_update(); bm.to_mesh(me); bm.free()
+    for m in slots: me.materials.append(m)
+    return ob
+
+def cube(c, size, rot=0.0):
+    def b(bm):
+        r = bmesh.ops.create_cube(bm, size=1.0)['verts']
+        M = Matrix.Translation(Vector(c)) @ Matrix.Rotation(rot, 4, 'Z') @ Matrix.Diagonal((*size, 1))
+        bmesh.ops.transform(bm, matrix=M, verts=r)
+    return b
+
+def cyl(c, r, h, seg=8, r2=None, axis='Z', rot=0.0):
+    def b(bm):
+        out = bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=r, radius2=r if r2 is None else r2, depth=h)['verts']
+        R = Matrix.Identity(4) if axis == 'Z' else Matrix.Rotation(math.pi / 2, 4, 'Y' if axis == 'X' else 'X')
+        bmesh.ops.transform(bm, matrix=Matrix.Translation(Vector(c)) @ Matrix.Rotation(rot, 4, 'Z') @ R, verts=out)
+    return b
+
+def poly(pts):  # one face from points (closed outline)
+    def b(bm):
+        vs = [bm.verts.new(p) for p in pts]; bm.faces.new(vs)
+    return b
+
+def slab(quad, t):  # a quad given by 4 corners, thickened downwards along its normal by t
+    def b(bm):
+        top = [bm.verts.new(p) for p in quad]
+        n = (Vector(quad[1]) - Vector(quad[0])).cross(Vector(quad[3]) - Vector(quad[0])).normalized()
+        bot = [bm.verts.new(Vector(p) - n * t) for p in quad]
+        bm.faces.new(top); bm.faces.new(list(reversed(bot)))
+        for i in range(4):
+            j = (i + 1) % 4; bm.faces.new([top[i], bot[i], bot[j], top[j]])
+    return b
+
+def gable_roof(w, d, y_eave, rise, over, thick, curl=0.0):
+    """Two sloped slabs meeting at a ridge along x. curl lifts the four corners (đầu đao on the đình)."""
+    x0, x1 = -w / 2 - over, w / 2 + over; z_r = y_eave + rise
+    yf, yb = -d / 2 - over, d / 2 + over
+    front = [(x0, yf, y_eave + curl), (x1, yf, y_eave + curl), (x1, 0, z_r), (x0, 0, z_r)]
+    back = [(x1, yb, y_eave + curl), (x0, yb, y_eave + curl), (x0, 0, z_r), (x1, 0, z_r)]
+    parts = [slab(front, thick), slab(back, thick)]
+    if curl:  # the middle of each eave stays low: split each slope in three so the corners rise
+        parts = []
+        xs = [x0, x0 + (x1 - x0) * 0.2, x1 - (x1 - x0) * 0.2, x1]
+        for a, b2 in zip(xs[:-1], xs[1:]):
+            ca = curl if a == x0 else 0; cb = curl if b2 == x1 else 0
+            parts.append(slab([(a, yf, y_eave + ca), (b2, yf, y_eave + cb), (b2, 0, z_r), (a, 0, z_r)], thick))
+            parts.append(slab([(b2, yb, y_eave + cb), (a, yb, y_eave + ca), (a, 0, z_r), (b2, 0, z_r)], thick))
+    return parts
+
+def gable_ends(w, d, y_eave, rise):  # the triangles of wall under the roof at each end
+    out = []
+    for sx in (-1, 1):
+        x = sx * w / 2
+        pts = [(x, -d / 2, y_eave), (x, d / 2, y_eave), (x, 0, y_eave + rise * (d / 2) / (d / 2 + 0.0001))]
+        out.append(poly(pts if sx > 0 else list(reversed(pts))))
+        out.append(poly(list(reversed(pts)) if sx > 0 else pts))
+    return out
+
+def walls(w, d, h, t, z0, door=1.6, door_h=2.2, windows=(), back_window=False):
+    """Four walls with a door in the front (-y) and window holes (x centres) on the front; returns cube builders."""
+    p = []; hw, hd = w / 2, d / 2
+    p.append(cube((0, hd - t / 2, z0 + h / 2), (w, t, h)))                     # back
+    for sx in (-1, 1): p.append(cube((sx * (hw - t / 2), 0, z0 + h / 2), (t, d - 2 * t, h)))  # sides
+    # front: pieces around the door and windows
+    holes = sorted([(-door / 2, door / 2, 0, door_h)] + [(x - 0.45, x + 0.45, 1.0, 1.9) for x in windows])
+    x = -hw
+    for a, b2, lo, hi in holes:
+        if a > x: p.append(cube(((x + a) / 2, -hd + t / 2, z0 + h / 2), (a - x, t, h)))
+        if lo > 0: p.append(cube(((a + b2) / 2, -hd + t / 2, z0 + lo / 2), (b2 - a, t, lo)))
+        p.append(cube(((a + b2) / 2, -hd + t / 2, z0 + (hi + h) / 2), (b2 - a, t, h - hi)))
+        x = b2
+    p.append(cube(((x + hw) / 2, -hd + t / 2, z0 + h / 2), (hw - x, t, h)))
+    return p
+
+def window_bars(xs, hd, z0, wood):  # wooden bars (song cửa) in each window
+    p = []
+    for x in xs:
+        for k in range(5): p.append(cube((x - 0.36 + k * 0.18, -hd + 0.1, z0 + 1.45), (0.05, 0.06, 0.9)))
+        p.append(cube((x, -hd + 0.05, z0 + 0.98), (1.0, 0.16, 0.06)))
+    return [(b, wood, 1.0) for b in p]
+
+def export(name, objs, extra=None):
+    for o in bpy.context.scene.objects: o.select_set(False)
+    for o in objs: o.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + '.gltf'), export_format='GLTF_SEPARATE', export_texture_dir='tex', use_selection=True,
+                              export_image_format='JPEG', export_jpeg_quality=82, export_apply=True)
+    for o in objs: bpy.data.objects.remove(o, do_unlink=True)
+    n = sum(len(o.data.polygons) for o in objs if o.type == 'MESH') if False else 0
+    print('built', name)
+
+def clear():
+    for o in list(bpy.context.scene.objects): bpy.data.objects.remove(o, do_unlink=True)
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+WALL = mat('vach-voi', 'vach-voi'); MUD = mat('vach-dat', 'vach-dat'); TILE = mat('ngoi', 'ngoi'); THATCH = mat('tranh', 'tranh')
+WOOD = mat('go', 'go'); PLANK = mat('van', 'van'); BAMBOO = mat('tre', 'tre'); FLOOR = mat('gach', 'gach'); BRICK = mat('gach-the', 'gach-the')
+DIRT = mat('dat', 'dat'); RED = mat('son-do', None, (0.75, 0.13, 0.08), 0.6); GOLD = mat('vang', None, (0.95, 0.72, 0.2), 0.4)
+CLOTH = [mat('vai-%d' % i, None, c, 0.95) for i, c in enumerate([(0.9, 0.3, 0.25), (0.2, 0.55, 0.85), (0.95, 0.75, 0.2), (0.35, 0.65, 0.3)])]
+DARK = mat('toi', None, (0.18, 0.12, 0.08), 0.9); JAR = mat('sanh', None, (0.55, 0.3, 0.18), 0.5)
+FRUIT = [mat('qua-%d' % i, None, c, 0.6) for i, c in enumerate([(0.95, 0.55, 0.1), (0.85, 0.15, 0.1), (0.95, 0.85, 0.2), (0.4, 0.7, 0.2)])]
+LEAF = mat('la', None, (0.3, 0.62, 0.22), 0.9)
+
+# --- houses -------------------------------------------------------------------------------------------------------
+W, D, H, T, Z0 = 6.0, 4.4, 2.6, 0.2, 0.35  # walls (outside), wall height, thickness, plinth top
+
+def house(name, thatch):
+    wall = MUD if thatch else WALL; roof_m = THATCH if thatch else TILE
+    body = [(cube((0, 0, Z0 / 2), (W + 1.0, D + 2.4, Z0)), FLOOR, 1.2)]  # nền: plinth with the porch (hiên) in front
+    body += [(cube((0, -D / 2 - 1.1 - 0.35, 0.09), (2.2, 0.6, 0.18)), BRICK, 1.0)]  # a step up to the porch
+    body += [(b, wall, 2.5) for b in walls(W, D, H, T, Z0, windows=(-1.9, 1.9))]
+    body += window_bars((-1.9, 1.9), D / 2, Z0, WOOD)
+    body += [(b, wall, 2.5) for b in gable_ends(W, D, Z0 + H, 1.9)]
+    for x in (-W / 2 - 0.2, -1.0, 1.0, W / 2 + 0.2):  # porch posts
+        body.append((cyl((x, -D / 2 - 1.0, Z0 + 1.45), 0.12, 2.9 if not thatch else 2.7, 8), BAMBOO if thatch else WOOD, 1.0))
+    body.append((cube((0, -D / 2 - 1.0, Z0 + 2.85), (W + 0.8, 0.16, 0.16)), BAMBOO if thatch else WOOD, 1.0))  # beam under the eave
+    # doors: two leaves swung open inwards, a frame
+    for sx in (-1, 1):
+        body.append((cube((sx * 0.8, -D / 2 + 0.6, Z0 + 1.1), (0.06, 0.75, 2.2), 0), PLANK, 1.0))
+    body.append((cube((0, -D / 2 + 0.05, Z0 + 2.25), (1.9, 0.26, 0.12)), WOOD, 1.0))
+    # inside: a phản (wooden bed-table), the family altar with incense and fruit, a chest, a water jar by the door outside
+    body.append((cube((-1.5, 0.9, Z0 + 0.45), (2.0, 1.3, 0.12)), PLANK, 1.0))
+    for x in (-2.35, -0.65):
+        for y in (0.35, 1.45): body.append((cube((x, y, Z0 + 0.2), (0.12, 0.12, 0.4)), WOOD, 1.0))
+    body.append((cube((1.4, D / 2 - 0.55, Z0 + 0.5), (1.6, 0.55, 1.0)), WOOD, 1.0))      # altar (bàn thờ)
+    body.append((cube((1.4, D / 2 - 0.55, Z0 + 1.02), (1.7, 0.6, 0.05)), RED, 1.0))
+    body.append((cyl((1.4, D / 2 - 0.5, Z0 + 1.14), 0.12, 0.18, 8), GOLD, 1.0))            # bát hương
+    for k, x in enumerate((0.9, 1.9)): body.append((cyl((x, D / 2 - 0.5, Z0 + 1.12), 0.1, 0.12, 6), FRUIT[k], 1.0))
+    body.append((cube((1.4, D / 2 - 0.12, Z0 + 1.7), (0.9, 0.04, 0.7)), RED, 1.0))        # hoành phi (red board) on the wall
+    body.append((cube((2.2, -0.2, Z0 + 0.35), (0.9, 0.5, 0.7)), WOOD, 1.0))               # rương (chest)
+    body.append((cyl((2.4, -D / 2 - 0.9, Z0 + 0.4), 0.32, 0.8, 10, 0.22), JAR, 1.0))       # chum nước
+    roof = gable_roof(W, D, Z0 + H, 1.9, 0.9 if not thatch else 1.1, 0.12 if not thatch else 0.35)
+    # the porch roof continues the front slope down over the posts
+    roof_parts = [(b, roof_m, 2.0) for b in roof]
+    ridge = [(cyl((0, 0, Z0 + H + 1.95), 0.12, W + 2.0, 6, axis='X'), roof_m if thatch else TILE, 1.0)]
+    porch = slab([(-W / 2 - 0.9, -D / 2 - 1.5, Z0 + 2.55), (W / 2 + 0.9, -D / 2 - 1.5, Z0 + 2.55), (W / 2 + 0.9, -D / 2 - 0.4, Z0 + H + 0.2), (-W / 2 - 0.9, -D / 2 - 0.4, Z0 + H + 0.2)], 0.1 if not thatch else 0.25)
+    b = new_obj(name, body); r = new_obj('roof', roof_parts + ridge + [(porch, roof_m, 2.0)]); r.parent = b
+    export(name, [b, r])
+
+house('nha-ngoi', False)
+house('nha-tranh', True)
+
+# --- đình (communal hall): red columns, a wide curled tile roof, steps and a yard edge ------------------------------
+def dinh():
+    w, d = 11.0, 7.0
+    p = [(cube((0, 0, 0.35), (w + 2, d + 2, 0.7)), BRICK, 1.2), (cube((0, 0, 0.71), (w + 1.6, d + 1.6, 0.04)), FLOOR, 1.2)]
+    for k in range(3): p.append((cube((0, -d / 2 - 1.2 - k * 0.35, 0.58 - k * 0.22), (4.0, 0.36, 0.24)), BRICK, 1.0))
+    p += [(b, WALL, 2.5) for b in walls(w, d, 3.2, 0.25, 0.73, door=3.2, door_h=2.8, windows=(-3.6, 3.6))]
+    for x in [-w / 2 - 0.3 + i * (w + 0.6) / 5 for i in range(6)]:
+        p.append((cyl((x, -d / 2 - 0.8, 2.3), 0.2, 3.2, 10), RED, 1.0))
+    p.append((cube((0, -d / 2 - 0.8, 3.95), (w + 1.2, 0.3, 0.3)), RED, 1.0))
+    p.append((cube((0, -d / 2 - 0.05, 3.55), (3.0, 0.12, 0.7)), RED, 1.0))  # board over the door (bức hoành)
+    p.append((cube((0, -d / 2 - 0.12, 3.55), (2.6, 0.04, 0.5)), GOLD, 1.0))
+    p += [(b, WALL, 2.5) for b in gable_ends(w, d, 3.93, 2.4)]
+    body = new_obj('dinh', p)
+    roof = [(b, TILE, 2.0) for b in gable_roof(w, d, 3.93, 2.4, 1.6, 0.18, curl=0.7)]
+    roof.append((cyl((0, 0, 6.38), 0.2, w + 3.0, 8, axis='X'), TILE, 1.0))
+    for sx in (-1, 1):  # dragons' tails at each end of the ridge, as a simple curl
+        roof.append((cyl((sx * (w / 2 + 1.5), 0, 6.65), 0.16, 0.7, 6, 0.06), GOLD, 1.0))
+    roof.append((cyl((0, 0, 6.6), 0.3, 0.3, 10, 0.05), GOLD, 1.0))  # the pearl in the middle of the ridge
+    r = new_obj('roof', roof); r.parent = body
+    export('dinh', [body, r])
+dinh()
+
+# --- market stall (sạp chợ) ----------------------------------------------------------------------------------------
+def stall(name, cloth):
+    p = []
+    for x in (-1.4, 1.4):
+        for y in (-0.9, 0.9): p.append((cyl((x, y, 1.1), 0.07, 2.2 if y > 0 else 1.9, 6), BAMBOO, 1.0))
+    p.append((cube((0, 0, 0.75), (2.6, 1.4, 0.08)), PLANK, 1.0))
+    for x in (-1.2, 1.2):
+        for y in (-0.6, 0.6): p.append((cube((x, y, 0.37), (0.08, 0.08, 0.74)), BAMBOO, 1.0))
+    for k, x in enumerate((-0.8, 0.0, 0.8)):  # baskets (thúng) of fruit
+        p.append((cyl((x, -0.15, 0.92), 0.36, 0.26, 10, 0.3), BAMBOO, 1.0))
+        for j in range(4): p.append((cyl((x - 0.15 + (j % 2) * 0.3, -0.25 + (j // 2) * 0.2, 1.1), 0.1, 0.16, 6), FRUIT[(k + j) % 4], 1.0))
+    p.append((slab([(-1.7, -1.3, 1.95), (1.7, -1.3, 1.95), (1.7, 1.2, 2.3), (-1.7, 1.2, 2.3)], 0.04), cloth, 1.0))
+    export(name, [new_obj(name, p)])
+for i, c in enumerate(CLOTH): stall('sap-cho-%d' % i, c)
+
+# --- village gate (cổng làng) --------------------------------------------------------------------------------------
+def gate():
+    p = []
+    for sx in (-1, 1):
+        p.append((cube((sx * 2.6, 0, 2.1), (1.1, 1.1, 4.2)), WALL, 2.0))
+        p.append((cube((sx * 2.6, 0, 0.2), (1.4, 1.4, 0.4)), BRICK, 1.0))
+        p.append((cube((sx * 2.6, 0, 4.35), (1.3, 1.3, 0.3)), WALL, 2.0))
+    p.append((cube((0, 0, 4.6), (6.4, 1.3, 0.5)), WALL, 2.0))
+    p.append((cube((0, -0.66, 4.6), (2.6, 0.05, 0.42)), RED, 1.0))  # the name board (text added in the game)
+    body = new_obj('cong-lang', p)
+    r = new_obj('roof', [(b, TILE, 2.0) for b in gable_roof(6.4, 1.3, 4.85, 0.9, 0.5, 0.14, curl=0.35)]); r.parent = body
+    export('cong-lang', [body, r])
+gate()
+
+# --- well, bamboo bed, swing, bell, haystack, fence, shrine, kiln, stage, school -------------------------------------
+export('gieng', [new_obj('gieng', [(cyl((0, 0, 0.45), 0.9, 0.9, 14), BRICK, 1.0), (cyl((0, 0, 0.92), 0.7, 0.06, 14), DARK, 1.0),
+    (cube((-1.0, 0, 1.0), (0.12, 0.12, 2.0)), WOOD, 1.0), (cube((1.0, 0, 1.0), (0.12, 0.12, 2.0)), WOOD, 1.0),
+    (cyl((0, 0, 1.85), 0.08, 2.2, 6, axis='X'), WOOD, 1.0), (cyl((0.2, 0, 1.25), 0.18, 0.25, 8, 0.15), PLANK, 1.0)])])
+chong = [(cube((0, 0, 0.5), (2.0, 1.0, 0.08)), BAMBOO, 1.0)] + [(cube((x, y, 0.25), (0.08, 0.08, 0.5)), BAMBOO, 1.0) for x in (-0.9, 0.9) for y in (-0.4, 0.4)]
+export('chong-tre', [new_obj('chong-tre', chong)])
+frame = new_obj('xich-du', [(cyl((sx * 1.2, 0, 1.3), 0.08, 2.7, 6, rot=0, axis='Z'), BAMBOO, 1.0) for sx in (-1, 1)] +
+    [(cyl((sx * 1.2, sy * 0.6, 1.3), 0.06, 2.6, 6), BAMBOO, 1.0) for sx in (-1, 1) for sy in (-1, 1)] + [(cyl((0, 0, 2.6), 0.08, 2.6, 6, axis='X'), BAMBOO, 1.0)])
+seat = new_obj('seat', [(cube((0, 0, -1.95), (0.8, 0.35, 0.06)), PLANK, 1.0), (cube((-0.35, 0, -0.98), (0.02, 0.02, 1.95)), DARK, 1.0), (cube((0.35, 0, -0.98), (0.02, 0.02, 1.95)), DARK, 1.0)])
+seat.location = (0, 0, 2.6); seat.parent = frame
+export('xich-du', [frame, seat])
+bell_frame = new_obj('gac-chuong', [(cube((sx * 1.0, sy * 1.0, 1.6), (0.18, 0.18, 3.2)), RED, 1.0) for sx in (-1, 1) for sy in (-1, 1)] +
+    [(cube((0, 0, 0.15), (2.6, 2.6, 0.3)), BRICK, 1.0), (cube((0, 0, 3.15), (2.4, 0.16, 0.16)), RED, 1.0)] + [(b, TILE, 2.0) for b in gable_roof(2.2, 2.2, 3.3, 0.9, 0.4, 0.1, curl=0.25)])
+bell = new_obj('bell', [(cyl((0, 0, -0.55), 0.38, 0.9, 12, 0.2), GOLD, 1.0), (cyl((0, 0, -0.05), 0.08, 0.2, 6), GOLD, 1.0)])
+bell.location = (0, 0, 3.05); bell.parent = bell_frame
+export('gac-chuong', [bell_frame, bell])
+export('cay-rom', [new_obj('cay-rom', [(cyl((0, 0, 1.0), 1.15, 2.0, 12, 0.9), THATCH, 1.5), (cyl((0, 0, 2.35), 0.9, 0.9, 12, 0.08), THATCH, 1.5), (cyl((0, 0, 2.6), 0.05, 1.4, 5), BAMBOO, 1.0)])])
+fence = [(cube((0, 0, 0.55), (4.0, 0.06, 0.06)), BAMBOO, 1.0), (cube((0, 0, 0.95), (4.0, 0.06, 0.06)), BAMBOO, 1.0)] + [(cyl((-1.9 + k * 0.42, 0, 0.6), 0.04, 1.2, 5), BAMBOO, 1.0) for k in range(10)]
+export('hang-rao', [new_obj('hang-rao', fence)])
+mieu = [(cube((0, 0, 0.3), (3.0, 3.0, 0.6)), BRICK, 1.0)] + [(b, WALL, 2.0) for b in walls(2.2, 2.0, 1.8, 0.15, 0.6, door=0.9, door_h=1.4)] + [(cube((0, 0.6, 1.1), (0.9, 0.4, 0.9)), RED, 1.0), (cyl((0, 0.6, 1.62), 0.1, 0.14, 8), GOLD, 1.0)] + [(b, WALL, 2.0) for b in gable_ends(2.2, 2.0, 2.4, 1.0)]
+mb = new_obj('mieu', mieu); mr = new_obj('roof', [(b, TILE, 2.0) for b in gable_roof(2.2, 2.0, 2.4, 1.0, 0.5, 0.12, curl=0.3)]); mr.parent = mb
+export('mieu', [mb, mr])
+kiln = [(cyl((0, 0, 1.0), 1.8, 2.0, 14, 1.3), BRICK, 1.5), (cyl((0, 0, 2.3), 1.3, 0.6, 14, 0.5), BRICK, 1.5), (cyl((0, 0, 3.0), 0.3, 1.4, 8, 0.25), BRICK, 1.0), (cube((0, -1.55, 0.55), (0.9, 0.5, 1.1)), DARK, 1.0)]
+export('lo-gom', [new_obj('lo-gom', kiln)])
+stage = [(cube((0, 0, 0.5), (7.0, 5.0, 1.0)), PLANK, 1.5)] + [(cyl((sx * 3.3, sy * 2.3, 2.6), 0.14, 3.2, 8), RED, 1.0) for sx in (-1, 1) for sy in (-1, 1)] + [(cube((0, 2.45, 2.6), (6.6, 0.1, 3.2)), CLOTH[0], 1.0), (cube((0, -2.3, 4.25), (7.0, 0.14, 0.5)), RED, 1.0)]
+sb = new_obj('san-khau', stage); sr = new_obj('roof', [(b, TILE, 2.0) for b in gable_roof(7.0, 5.0, 4.4, 1.6, 0.6, 0.12, curl=0.4)]); sr.parent = sb
+export('san-khau', [sb, sr])
+sw, sd = 12.0, 5.0
+school = [(cube((0, 0, 0.25), (sw + 1.0, sd + 2.6, 0.5)), FLOOR, 1.2)] + [(b, WALL, 2.5) for b in walls(sw, sd, 3.0, 0.2, 0.5, door=1.8, windows=(-4.2, -2.4, 2.4, 4.2))] + window_bars((-4.2, -2.4, 2.4, 4.2), sd / 2, 0.5, WOOD) + [(b, WALL, 2.5) for b in gable_ends(sw, sd, 3.5, 1.8)]
+school += [(cyl((x, -sd / 2 - 1.1, 1.85), 0.13, 2.7, 8), WOOD, 1.0) for x in (-5.9, -2.9, 0, 2.9, 5.9)]
+school += [(cube((0, sd / 2 - 0.15, 1.9), (3.0, 0.05, 1.2)), mat('bang', None, (0.12, 0.25, 0.18), 0.8), 1.0)] + [(cube((x, y, 0.95), (1.2, 0.5, 0.9)), PLANK, 1.0) for x in (-3, 0, 3) for y in (-0.4, 0.8)]
+scb = new_obj('truong', school); scr = new_obj('roof', [(b, TILE, 2.0) for b in gable_roof(sw, sd, 3.5, 1.8, 1.3, 0.12)]); scr.parent = scb
+export('truong', [scb, scr])

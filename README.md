@@ -1,5 +1,7 @@
 # Làng Ta – bản Godot 4
 
+Chơi thử trên trình duyệt: https://hoangvinh1601.github.io/lang-ta-godot/ (tự xuất bằng GitHub Actions mỗi lần đẩy code, bản một luồng nên chạy được trên GitHub Pages).
+
 Bản app (Android, iOS, PC) để thương mại của Làng Ta: trò chơi dân gian Việt Nam. Trò đầu tiên: **Caro**, quân là đồ vật làng quê màu xanh và đỏ phải đi tìm trên sân.
 
 Cùng luật, cùng chế độ và cùng máy chủ với bản web: https://github.com/hoangvinh1601/lang-ta-web

@@ -1,0 +1,29 @@
+# Export the game for the web (single-threaded, so it runs on GitHub Pages without special headers)
+# and publish it on the gh-pages branch, served at https://hoangvinh1601.github.io/lang-ta-godot/
+name: web
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Godot 4.3 and its web templates
+        run: |
+          curl -sL -o g.zip https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+          unzip -q g.zip && mv Godot_v4.3-stable_linux.x86_64 godot
+          curl -sL -o t.tpz https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
+          unzip -q -j t.tpz 'templates/web_nothreads_*' 'templates/version.txt' -d ~/.local/share/godot/export_templates/4.3.stable
+      - run: ./godot --headless --path . --import || true
+      - run: mkdir -p build/web && ./godot --headless --path . --export-release "Web" build/web/index.html
+      - name: Publish to the gh-pages branch (GitHub Pages serves it)
+        run: |
+          cd build/web && touch .nojekyll
+          git init -q -b gh-pages && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Web build ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" gh-pages

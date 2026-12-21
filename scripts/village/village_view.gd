@@ -294,6 +294,7 @@ func _nature() -> void:
 			var b := Basis().rotated(Vector3.UP, a * 2.3).rotated(Vector3(0, 0, 1), sin(a) * 0.1).scaled(Vector3.ONE * h * k0)
 			mm.set_instance_transform(i, Transform3D(b, Vector3(n.x + cos(a) * r, -box.position.y * h * k0, n.z + sin(a) * r))); i += 1
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; add_child(mi)
+	mi.material_override = _mat("#8cc63f") # the kit's own colour reads blue under this sky
 	src.free()
 
 

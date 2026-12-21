@@ -1,0 +1,34 @@
+# Làng Ta – bản Godot 4
+
+Bản app (Android, iOS, PC) để thương mại của Làng Ta: trò chơi dân gian Việt Nam. Trò đầu tiên: **Caro**, quân là đồ vật làng quê màu xanh và đỏ phải đi tìm trên sân.
+
+Cùng luật, cùng chế độ và cùng máy chủ với bản web: https://github.com/hoangvinh1601/lang-ta-web
+
+## Chế độ chơi
+- **Đơn truyền thống**, **Đơn đối kháng**, **Team đối kháng** (2v2, 3v3, 4v4; chỗ trống có máy).
+- Trong trò: **PK cá nhân** hoặc **PK theo team**.
+
+## Mở và chạy
+1. Cài Godot 4.3 (bản thường, không cần .NET).
+2. Godot > Import > chọn `project.godot` > Run (F5).
+
+```bash
+godot --headless --path . -s tests/run_tests.gd     # test tự động
+godot --headless --path . --fixed-fps 60 -- --smoke # chạy thử 1 trận 2v2 với máy rồi thoát
+LANGTA_SERVER=ws://localhost:8787 godot --path .    # chơi mạng qua máy chủ thử của bản web
+```
+Máy chủ thử nằm ở repo web (`npm run server`), giao thức ở `docs/PROTOCOL.md` bên đó.
+
+## Cấu trúc
+```
+scripts/core/     luật Caro, chế độ, trận đấu (Dictionary thuần, giống bản web)
+scripts/game/     sân đối kháng, bot, local_session (chơi với máy)
+scripts/net/      online_session (WebSocket), snapshot (ảnh chụp trận dùng chung)
+scripts/render/   board_view (bàn 2D + bản đồ nhỏ), arena_view (sân 3D), item_draw
+scripts/ui/       main (các màn hình), joystick, style (giao diện hoạt hình)
+scenes/main.tscn  cảnh khởi động
+tests/            run_tests.gd
+```
+Hình 3D đang dựng bằng khối cơ bản. Sau này có thể thay `item_mesh()` và `chibi()` trong `arena_view.gd` bằng file .glb (Meshy, Tripo3D…) mà không đổi luật.
+
+Xuất bản app: Project > Export, thêm mẫu Android/iOS (cần cài export templates của Godot 4.3).

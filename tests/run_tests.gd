@@ -1,0 +1,160 @@
+extends SceneTree
+## Headless tests. Run: godot --headless --path . -s tests/run_tests.gd
+## Exit code 0 when every test passes.
+
+const Caro := preload("res://scripts/core/caro_rules.gd")
+const Modes := preload("res://scripts/core/modes.gd")
+const Match := preload("res://scripts/core/match_state.gd")
+const Arena := preload("res://scripts/game/arena_state.gd")
+const LocalSession := preload("res://scripts/game/local_session.gd")
+
+var _fails := 0
+var _count := 0
+
+
+func _init() -> void:
+	for t in [
+		"test_five_in_a_row", "test_four_is_not_win", "test_ai_wins_and_blocks", "test_config_clamps",
+		"test_team_fill_with_bots", "test_turns", "test_pk_team", "test_pk_solo",
+		"test_items_spawn_off_board", "test_pick_and_place", "test_turn_timeout",
+		"test_bot_matches_finish", "test_classic_session_finishes",
+	]:
+		_count += 1
+		call(t)
+	print("%d tests, %d failed" % [_count, _fails])
+	quit(1 if _fails > 0 else 0)
+
+
+func check(ok: bool, what: String) -> void:
+	if not ok:
+		_fails += 1
+		printerr("FAIL: ", what)
+
+
+func _rng(s: int) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = s
+	return r
+
+
+func test_five_in_a_row() -> void:
+	for d in Caro.DIRS:
+		var b := Caro.empty_board(15)
+		for k in 5:
+			b[(7 + k * d.x) * 15 + 7 + k * d.y] = 1
+		check(Caro.win_line(b, 15, 7 * 15 + 7).size() == 5, "five in direction %s" % d)
+
+
+func test_four_is_not_win() -> void:
+	var b := Caro.empty_board(15)
+	for c in range(11, 15):
+		b[3 * 15 + c] = 2
+	b[4 * 15] = 2
+	check(Caro.win_line(b, 15, 3 * 15 + 14).is_empty(), "no wrap-around win")
+
+
+func test_ai_wins_and_blocks() -> void:
+	for t in [2, 1]:
+		var b := Caro.empty_board(15)
+		for c in range(3, 7):
+			b[5 * 15 + c] = t
+		var mv := Caro.ai_move(b, 15, 2, 2, _rng(1))
+		check(mv == 5 * 15 + 2 or mv == 5 * 15 + 7, "AI handles open four of team %d" % t)
+
+
+func test_config_clamps() -> void:
+	check(Modes.make_config({"style": "classic", "teamSize": 4}).teamSize == 1, "classic is 1v1")
+	check(Modes.make_config({"style": "team", "teamSize": 9}).teamSize == 4, "max 4 per team")
+	check(Modes.make_config({"style": "team", "teamSize": 1}).teamSize == 2, "min 2 per team")
+
+
+func test_team_fill_with_bots() -> void:
+	var m := Match.create(Modes.make_config({"style": "team", "teamSize": 3}), [{"id": "a", "name": "A"}, {"id": "b", "name": "B"}])
+	check(m.players.size() == 6, "6 players in 3v3")
+	check(m.players.filter(func(p): return p.bot).size() == 4, "4 bots")
+	check(m.players.filter(func(p): return p.team == 1).size() == 3, "balanced")
+
+
+func test_turns() -> void:
+	var m := Match.create(Modes.make_config(), [{"id": "me", "name": "Me", "team": 1}])
+	check(Match.place_piece(m, "bot2-0", 0).reason == "not-your-turn", "wrong team refused")
+	check(Match.place_piece(m, "me", 0).ok, "my move ok")
+	check(m.turn == 2, "turn passes")
+	check(Match.place_piece(m, "bot2-0", 0).reason == "cell-taken", "taken cell refused")
+
+
+func _play_line(pk: String) -> Dictionary:
+	var m := Match.create(Modes.make_config({"style": "team", "teamSize": 2, "pk": pk}), [{"id": "a", "name": "A", "team": 1}, {"id": "b", "name": "B", "team": 1}])
+	for k in 5:
+		Match.place_piece(m, "b" if k % 2 else "a", 7 * 15 + k)
+		if k < 4:
+			Match.place_piece(m, "bot2-0", k)
+	return m
+
+
+func test_pk_team() -> void:
+	var m := _play_line("team")
+	check(m.winner == 1, "blue wins")
+	check(Match.player(m, "a").points == 3 and Match.player(m, "b").points == 3, "team shares points")
+
+
+func test_pk_solo() -> void:
+	var m := _play_line("solo")
+	check(Match.player(m, "a").points == 5, "finisher: 3 pieces + 2")
+	check(Match.player(m, "b").points == 2, "helper: 2 pieces")
+
+
+func test_items_spawn_off_board() -> void:
+	var a := Arena.create(Modes.make_config({"style": "team", "teamSize": 2}), [], 3)
+	check(a.items.size() == 10, "5 items per team")
+	for it in a.items:
+		check(not (it.x > -1 and it.x < 16 and it.z > -1 and it.z < 16), "item off board")
+
+
+func test_pick_and_place() -> void:
+	var a := Arena.create(Modes.make_config({"style": "duel"}), [{"id": "me", "name": "Me", "team": 1}], 5)
+	for p in a.match.players:
+		p.bot = false # freeze the opponent
+	var me: Dictionary = a.bodies.me
+	var red: Dictionary = a.items.filter(func(i): return i.team == 2)[0]
+	var blue: Dictionary = a.items.filter(func(i): return i.team == 1)[0]
+	me.x = red.x; me.z = red.z
+	Arena.step(a, 0.01)
+	check(me.carry == "", "red item not picked by blue")
+	me.x = blue.x; me.z = blue.z
+	Arena.step(a, 0.01)
+	check(me.carry == blue.kind, "blue item picked")
+	me.x = -2.0; me.z = 3.0
+	check(Arena.try_place(a, "me").reason == "off-board", "off board refused")
+	me.x = 4.5; me.z = 6.5
+	check(Arena.try_place(a, "me").ok, "placed")
+	check(a.match.board[6 * 15 + 4] == 1 and a.match.kinds[6 * 15 + 4] == blue.kind, "piece recorded with item kind")
+	check(a.items.filter(func(i): return i.team == 1).size() == 3, "blue item respawned")
+
+
+func test_turn_timeout() -> void:
+	var a := Arena.create(Modes.make_config({"style": "duel", "turnSeconds": 2}), [{"id": "me", "name": "Me", "team": 1}], 1)
+	Arena.step(a, 2.1)
+	check(a.match.turn == 2, "turn passes on timeout")
+
+
+func test_bot_matches_finish() -> void:
+	for size in [1, 2, 3, 4]:
+		var a := Arena.create(Modes.make_config({"style": "duel" if size == 1 else "team", "teamSize": size, "level": 2}), [], size)
+		var t := 0
+		while t < 20 * 900 and not a.match.over:
+			Arena.step(a, 0.05)
+			t += 1
+		check(a.match.over and a.match.moves >= 9, "bots-only %dv%d finishes" % [size, size])
+
+
+func test_classic_session_finishes() -> void:
+	var s := LocalSession.new(Modes.make_config({"level": 2}), "Me", 7)
+	for i in 400:
+		var st := s.state()
+		if st.over:
+			break
+		if st.turn == 1:
+			s.place(st.board.find(0))
+		s.update(0.7)
+	check(s.state().over and s.state().winner == 2, "classic bot beats naive scan")

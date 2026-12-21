@@ -1,0 +1,351 @@
+extends Node
+## Screens: home (3 styles) -> game list -> setup (PK, team size, level, online) -> lobby -> play.
+## UI is built in code so every screen lives in one readable place.
+## Smoke run: godot --headless --path . -- --smoke
+
+const Modes := preload("res://scripts/core/modes.gd")
+const LocalSession := preload("res://scripts/game/local_session.gd")
+const OnlineSession := preload("res://scripts/net/online_session.gd")
+const BoardView := preload("res://scripts/render/board_view.gd")
+const ArenaView := preload("res://scripts/render/arena_view.gd")
+const Joystick := preload("res://scripts/ui/joystick.gd")
+const Style := preload("res://scripts/ui/style.gd")
+
+const GAMES := [
+	{"id": "caro", "name": "Caro", "ready": true},
+	{"id": "o-an-quan", "name": "Ô ăn quan"},
+	{"id": "nhay-day", "name": "Nhảy dây"},
+	{"id": "co-cho", "name": "Cờ chó"},
+]
+const DEFAULT_SERVER := "ws://localhost:8787"
+
+var pick := {"style": "classic", "pk": "solo", "teamSize": 2, "level": 1}
+var player_name := "Bạn"
+var server_url := OS.get_environment("LANGTA_SERVER") if OS.has_environment("LANGTA_SERVER") else DEFAULT_SERVER
+var ui: CanvasLayer
+var screen: Control
+var session = null
+var arena: Node3D
+var board: Control
+var mini: Control
+var hud_turn: Label
+var hud_carry: Label
+var stick: Control
+var me := {}
+var _shown_result := false
+var _smoke := -1
+
+
+func _ready() -> void:
+	ui = CanvasLayer.new()
+	ui.layer = 1
+	add_child(ui)
+	var args := OS.get_cmdline_user_args()
+	if "--smoke" in args or "--smoke-online" in args:
+		_smoke = 0
+		pick = {"style": "team", "pk": "team", "teamSize": 2, "level": 2}
+		if "--smoke-online" in args:
+			_online({"t": "create", "name": "Smoke", "config": Modes.make_config(pick)})
+		else:
+			play(LocalSession.new(Modes.make_config(pick), "Smoke", 1))
+		return
+	home()
+
+
+func _swap(c: Control) -> void:
+	if screen:
+		screen.queue_free()
+	screen = c
+	c.theme = Style.theme()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui.add_child(c)
+
+
+func _page(title: String, back: Callable) -> VBoxContainer:
+	var root := Style.background()
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.custom_minimum_size = Vector2(420, 0)
+	box.position = Vector2(-210, -260)
+	box.add_theme_constant_override("separation", 14)
+	root.add_child(box)
+	var head := HBoxContainer.new()
+	if back.is_valid():
+		head.add_child(Style.button("‹ Về", back))
+	var t := Label.new()
+	t.text = title
+	t.add_theme_font_size_override("font_size", 30)
+	head.add_child(t)
+	box.add_child(head)
+	_swap(root)
+	return box
+
+
+func home() -> void:
+	var box := _page("Làng Ta", Callable())
+	var tag := Label.new()
+	tag.text = "Trò chơi dân gian, chơi một mình hay cùng bạn bè"
+	box.add_child(tag)
+	for id in Modes.STYLES:
+		var st: Dictionary = Modes.STYLES[id]
+		box.add_child(Style.button("%s\n%s" % [st.name, st.hint], func(): pick.style = id; games(), true))
+
+
+func games() -> void:
+	var box := _page(Modes.STYLES[pick.style].name, home)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	for g in GAMES:
+		var b := Style.button(g.name if g.get("ready") else g.name + "\nSắp có", setup, true)
+		b.disabled = not g.get("ready", false)
+		b.custom_minimum_size = Vector2(200, 120)
+		grid.add_child(b)
+	box.add_child(grid)
+
+
+func _segment(box: Container, label: String, key: String, options: Array) -> void:
+	var l := Label.new()
+	l.text = label
+	box.add_child(l)
+	var row := HBoxContainer.new()
+	var group := ButtonGroup.new()
+	for o in options:
+		var b := Style.button(o[1], func(): pick[key] = o[0])
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = pick[key] == o[0]
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(b)
+	box.add_child(row)
+
+
+func setup() -> void:
+	var box := _page("Caro · " + Modes.STYLES[pick.style].name, games)
+	_segment(box, "Cách tính điểm", "pk", [["solo", Modes.PK.solo], ["team", Modes.PK.team]])
+	if pick.style == "team":
+		_segment(box, "Số người mỗi đội", "teamSize", [[2, "2 vs 2"], [3, "3 vs 3"], [4, "4 vs 4"]])
+	_segment(box, "Máy chơi", "level", [[1, "Dễ"], [2, "Khó"]])
+	var name_in := Style.field(player_name, "Tên của bạn")
+	name_in.text_changed.connect(func(t): player_name = t.strip_edges() if t.strip_edges() != "" else "Bạn")
+	box.add_child(name_in)
+	box.add_child(Style.button("Chơi với máy", func(): play(LocalSession.new(Modes.make_config(pick), player_name)), true))
+	var online := Label.new()
+	online.text = "Chơi với bạn qua mạng (thử nghiệm)"
+	box.add_child(online)
+	var url_in := Style.field(server_url, "Máy chủ")
+	url_in.text_changed.connect(func(t): server_url = t.strip_edges())
+	box.add_child(url_in)
+	box.add_child(Style.button("Tạo phòng", func(): _online({"t": "create", "name": player_name, "config": Modes.make_config(pick)})))
+	var row := HBoxContainer.new()
+	var code_in := Style.field("", "Mã phòng")
+	code_in.max_length = 5
+	code_in.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(code_in)
+	row.add_child(Style.button("Vào phòng", func(): _online({"t": "join", "room": code_in.text.strip_edges().to_upper(), "name": player_name})))
+	box.add_child(row)
+
+
+func _online(hello: Dictionary) -> void:
+	stop_session()
+	var s := OnlineSession.new(server_url, hello)
+	session = s
+	s.failed.connect(_toast)
+	s.room_changed.connect(func(room):
+		if room.started:
+			if not arena and not board:
+				play(s)
+			return
+		_lobby(s, room))
+
+
+func _lobby(s, room: Dictionary) -> void:
+	var box := _page("Phòng " + str(room.room), func(): stop_session(); setup())
+	var info := Label.new()
+	info.text = "Gửi mã phòng cho bạn bè. Chỗ trống sẽ có máy chơi thay."
+	box.add_child(info)
+	for p in room.players:
+		var l := Label.new()
+		l.text = "• " + str(p.name) + (" (chủ phòng)" if p.id == room.host else "")
+		box.add_child(l)
+	if room.host == room.you:
+		box.add_child(Style.button("Bắt đầu", s.start, true))
+		if _smoke >= 0:
+			s.start()
+	else:
+		var w := Label.new()
+		w.text = "Đợi chủ phòng bắt đầu…"
+		box.add_child(w)
+
+
+# ---------- Play ----------
+func play(s) -> void:
+	_clear_play()
+	session = s
+	_shown_result = false
+	me = {}
+	var config: Dictionary = s.room.config if s is OnlineSession else s.g.match.config
+	var root := Control.new()
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_swap(root)
+	var top := HBoxContainer.new()
+	top.position = Vector2(12, 12)
+	top.add_child(Style.button("‹", func(): stop_session(); home()))
+	hud_turn = Style.chip()
+	hud_carry = Style.chip()
+	top.add_child(hud_turn)
+	top.add_child(hud_carry)
+	if Modes.STYLES[config.style].arena:
+		arena = ArenaView.new()
+		add_child(arena)
+		arena.build(config.boardSize)
+		mini = BoardView.new()
+		mini.mini = true
+		mini.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		mini.custom_minimum_size = Vector2(150, 150)
+		mini.position = Vector2(-162, 12)
+		mini.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(mini)
+		stick = Joystick.new()
+		stick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		stick.position = Vector2(24, -154)
+		root.add_child(stick)
+		var actions := HBoxContainer.new()
+		actions.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		actions.position = Vector2(-300, -110)
+		actions.add_child(Style.button("Góc nhìn", func(): arena.first_person = not arena.first_person))
+		var drop := Style.button("Đặt quân", func(): session.place(), true)
+		drop.custom_minimum_size = Vector2(140, 90)
+		actions.add_child(drop)
+		root.add_child(actions)
+	else:
+		board = BoardView.new()
+		board.set_anchors_preset(Control.PRESET_FULL_RECT)
+		board.offset_top = 70
+		board.offset_bottom = -10
+		board.cell_tapped.connect(_classic_tap)
+		root.add_child(board)
+	root.add_child(top)
+
+
+func _classic_tap(cell: int) -> void:
+	var s: Dictionary = session.state()
+	if s.is_empty() or s.over or me.is_empty() or int(s.turn) != int(me.team) or int(s.board[cell]) != 0:
+		return
+	session.place(cell)
+
+
+func _process(dt: float) -> void:
+	if session == null:
+		return
+	session.update(dt)
+	if not arena and not board:
+		return
+	var s: Dictionary = session.state()
+	if s.is_empty():
+		return
+	var first := me.is_empty()
+	for p in s.players:
+		if p.id == session.me:
+			me = p
+	if arena:
+		if first and not me.is_empty():
+			arena.yaw = PI if int(me.team) == 1 else 0.0
+		_steer(dt)
+		arena.draw(s, session.me, dt)
+		mini.show_state(s, session.me)
+	else:
+		board.show_state(s, session.me)
+	_hud(s)
+	session.events()
+	if s.over and not _shown_result:
+		_shown_result = true
+		_result(s)
+	if _smoke >= 0:
+		_smoke += 1
+		if _smoke == 1800 or s.over:
+			var placed := 0
+			for v in s.board: # Array locally, String from the server
+				placed += 1 if int(v) != 0 else 0
+			print("smoke ok: %d moves, over=%s" % [placed, s.over])
+			get_tree().quit(0)
+
+
+func _steer(dt: float) -> void:
+	if Input.is_key_pressed(KEY_Q): arena.yaw += dt * 2.2
+	if Input.is_key_pressed(KEY_E): arena.yaw -= dt * 2.2
+	var fwd: float = (1.0 if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP) else 0.0) - (1.0 if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN) else 0.0) - stick.value.y
+	var side: float = (1.0 if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT) else 0.0) - (1.0 if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT) else 0.0) + stick.value.x
+	var fx := sin(arena.yaw)
+	var fz := cos(arena.yaw) # right = (-fz, fx)
+	session.move(fx * fwd - fz * side, fz * fwd + fx * side)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not arena:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_SPACE: session.place()
+		if event.keycode == KEY_V: arena.first_person = not arena.first_person
+	if event is InputEventScreenDrag:
+		arena.yaw -= event.relative.x * 0.008
+
+
+func _hud(s: Dictionary) -> void:
+	var t := int(s.turn)
+	var mine := not me.is_empty() and int(me.team) == t
+	hud_turn.text = "" if s.over else "Lượt đội %s%s%s" % [Modes.TEAM_NAMES[t], " (bạn)" if mine else "", " · %ds" % ceili(s.turnLeft) if s.turnLeft > 0 else ""]
+	hud_turn.add_theme_color_override("font_color", Modes.TEAM_COLORS[t])
+	if arena and not me.is_empty():
+		hud_carry.text = "Đang cầm: " + Modes.item_name(me.carry) if me.carry != "" else "Đi tìm đồ màu " + Modes.TEAM_NAMES[int(me.team)]
+	hud_carry.visible = arena != null
+
+
+func _result(s: Dictionary) -> void:
+	var w := int(s.winner)
+	var title := "Hòa rồi!" if w == 0 else ("Đội bạn thắng!" if not me.is_empty() and int(me.team) == w else "Đội %s thắng" % Modes.TEAM_NAMES[w])
+	var panel := PanelContainer.new()
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.position = Vector2(-180, -150)
+	panel.custom_minimum_size = Vector2(360, 0)
+	var box := VBoxContainer.new()
+	panel.add_child(box)
+	var h := Label.new()
+	h.text = title
+	h.add_theme_font_size_override("font_size", 28)
+	box.add_child(h)
+	var ps: Array = s.players.duplicate()
+	ps.sort_custom(func(a, b): return a.points > b.points)
+	for p in ps:
+		var l := Label.new()
+		l.text = "%s%s: %d điểm" % [p.name, " (máy)" if p.bot else "", p.points]
+		l.add_theme_color_override("font_color", Modes.TEAM_COLORS[int(p.team)])
+		box.add_child(l)
+	if not (session is OnlineSession):
+		var cfg: Dictionary = session.g.match.config
+		box.add_child(Style.button("Chơi lại", func(): play(LocalSession.new(cfg, player_name)), true))
+	box.add_child(Style.button("Về làng", func(): stop_session(); home()))
+	screen.add_child(panel)
+
+
+func _clear_play() -> void:
+	if arena:
+		arena.queue_free()
+	arena = null
+	board = null
+	mini = null
+
+
+func stop_session() -> void:
+	if session:
+		session.close()
+	session = null
+	_clear_play()
+
+
+func _toast(msg: String) -> void:
+	var l := Style.chip()
+	l.text = msg
+	l.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	l.position = Vector2(-200, -60)
+	ui.add_child(l)
+	get_tree().create_timer(3.5).timeout.connect(l.queue_free)

@@ -46,7 +46,7 @@ func _mesh(mesh: Mesh, m: Material, at: Vector3, parent: Node3D = self) -> MeshI
 
 func _ready() -> void:
 	g = Action.create(game, per_side, level)
-	var env := Environment.new(); var pano := PanoramaSkyMaterial.new(); pano.panorama = load("res://assets/textures/ph/sky.hdr")
+	var env := Environment.new(); var pano := PanoramaSkyMaterial.new(); pano.panorama = load("res://assets/textures/ph/sky.jpg")
 	env.background_mode = Environment.BG_SKY; env.sky = Sky.new(); env.sky.sky_material = pano
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("#b8c8a0"); env.ambient_light_energy = 0.4
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)

@@ -21,6 +21,7 @@ jobs:
           unzip -q -j t.tpz 'templates/web_nothreads_*' 'templates/version.txt' -d ~/.local/share/godot/export_templates/4.3.stable
       - run: ./godot --headless --path . --import || true
       - run: mkdir -p build/web && ./godot --headless --path . --export-release "Web" build/web/index.html
+      - run: mkdir -p build/web/music && cp assets/audio/music/bai-2.mp3 assets/audio/music/bai-4.mp3 build/web/music/ # downloaded when picked
       - name: Publish to the gh-pages branch (GitHub Pages serves it)
         run: |
           cd build/web && touch .nojekyll

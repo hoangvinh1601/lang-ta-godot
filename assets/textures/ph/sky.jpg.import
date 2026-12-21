@@ -2,20 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ux0bkmhgo0nb"
-path="res://.godot/imported/sky.hdr-a80e5ca69f48ba59be60fe3456e64ddf.ctex"
+uid="uid://ctxdp150i8w3"
+path="res://.godot/imported/sky.jpg-8e518189664d6e953db8637987ac3fda.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/ph/sky.hdr"
-dest_files=["res://.godot/imported/sky.hdr-a80e5ca69f48ba59be60fe3456e64ddf.ctex"]
+source_file="res://assets/textures/ph/sky.jpg"
+dest_files=["res://.godot/imported/sky.jpg-8e518189664d6e953db8637987ac3fda.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/hdr_compression=1

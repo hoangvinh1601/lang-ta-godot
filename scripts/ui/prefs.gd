@@ -37,12 +37,26 @@ func apply() -> void:
 	if data.track < 0:
 		_music.stop()
 	elif not _music.playing:
-		var st: AudioStream = load("res://assets/audio/music/%s.mp3" % TRACKS[data.track][0])
-		if st is AudioStreamMP3:
-			st.loop = true
-		_music.stream = st; _music.play()
+		var id: String = TRACKS[data.track][0]; var path := "res://assets/audio/music/%s.mp3" % id
+		if ResourceLoader.exists(path): _play(load(path))
+		else: _fetch(id) # the web build ships only the first song; the others download when picked (a smaller first load)
 	var vp := get_viewport()
 	vp.scaling_3d_scale = 0.7 if data.quality == "thap" else 1.0
+
+
+func _play(st: AudioStream) -> void:
+	if st is AudioStreamMP3: st.loop = true
+	_music.stream = st; _music.play()
+
+
+var _http: HTTPRequest
+func _fetch(id: String) -> void:
+	if _http: _http.cancel_request(); _http.queue_free()
+	_http = HTTPRequest.new(); add_child(_http)
+	_http.request_completed.connect(func(res, code, _h, body: PackedByteArray):
+		if res == HTTPRequest.RESULT_SUCCESS and code == 200 and data.track >= 0 and TRACKS[data.track][0] == id:
+			var st := AudioStreamMP3.new(); st.data = body; _play(st))
+	_http.request("music/%s.mp3" % id)
 
 
 func shadows() -> bool:

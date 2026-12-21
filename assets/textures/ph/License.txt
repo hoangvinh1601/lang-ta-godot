@@ -1,1 +1,1 @@
-Poly Haven (polyhaven.com), CC0: leafy_grass, brown_mud_dry, clay_roof_tiles_02, thatch_roof_angled, clay_plaster, wood_planks, red_brick_03 (1k diffuse, resized and tinted), HDRI kloofendal_48d_partly_cloudy_puresky (1k).
+Poly Haven (polyhaven.com), CC0: leafy_grass, brown_mud_dry, clay_roof_tiles_02, thatch_roof_angled, clay_plaster, wood_planks, red_brick_03 (1k diffuse, resized and tinted), HDRI kloofendal_48d_partly_cloudy_puresky, tone-mapped, warmed toward a peach horizon and saved as a 1k JPG (sky.jpg).

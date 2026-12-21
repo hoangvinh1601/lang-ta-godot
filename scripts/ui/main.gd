@@ -64,6 +64,10 @@ func _ready() -> void:
 			play(LocalSession.new(Modes.make_config(pick), "Smoke", 1))
 		return
 	village()  # open straight into the village; games are found by walking around or from the "Trò chơi" button
+	# load timing for tests: the page can read window.langtaReady (ms since the page opened)
+	if OS.has_feature("web"):
+		await get_tree().process_frame; await get_tree().process_frame
+		JavaScriptBridge.eval("window.langtaReady = Math.round(performance.now())")
 
 
 func _swap(c: Control) -> void:

@@ -62,7 +62,7 @@ func _world() -> void:
 	sky.sky_top_color = Color("#5aa8f0"); sky.sky_horizon_color = Color("#fbe6c0")
 	sky.ground_horizon_color = Color("#d8e8b0"); sky.ground_bottom_color = Color("#8fbf6a")
 	env.background_mode = Environment.BG_SKY
-	var hdri = load("res://assets/textures/ph/sky.hdr") # Poly Haven, kloofendal_48d_partly_cloudy_puresky (CC0)
+	var hdri = load("res://assets/textures/ph/sky.jpg") # Poly Haven kloofendal_48d_partly_cloudy_puresky (CC0), graded warm and shrunk to 32 KB
 	if hdri:
 		var pano := PanoramaSkyMaterial.new(); pano.panorama = hdri; env.sky = Sky.new(); env.sky.sky_material = pano
 	else:

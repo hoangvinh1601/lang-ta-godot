@@ -40,8 +40,9 @@ func update(_dt: float) -> void:
 				me = msg.you
 				room = msg
 				room_changed.emit(msg)
-			"state":
-				_last = msg.s
+			"state": # a full snapshot (s) now and then, otherwise only the fields that changed (d)
+				if msg.has("s"): _last = msg.s
+				elif msg.has("d") and not _last.is_empty(): _last.merge(msg.d, true)
 				_events.append_array(msg.ev)
 			"error":
 				failed.emit(str(msg.msg))

@@ -52,8 +52,8 @@ func _ready() -> void:
 	if not _off("npcs"): _people()
 	else: _people_player_only()
 	if OS.has_feature("web"):
-		var sc := float(str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('scale') || '0'")))
-		if sc > 0.1: get_viewport().scaling_3d_scale = sc
+		var sc := int(str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('shrink') || '0'")))
+		if sc > 0 and frame: frame.stretch_shrink = sc
 	pos = Vector3(data.SPAWN.x, 0, data.SPAWN.z)
 	if OS.has_feature("web") and "front" in str(JavaScriptBridge.eval("location.search")):
 		_front = true; yaw = 0.0
@@ -634,6 +634,7 @@ func toggle_view() -> void:
 	if first: cam.position = pos + Vector3(0, EYE, 0)
 
 
+var frame: SubViewportContainer # set by main: the village's picture; shrink 2 draws it at half size
 var _fps_t := 0.0
 func _process(dt: float) -> void:
 	t += dt
@@ -647,7 +648,8 @@ func _process(dt: float) -> void:
 	if _sun and _sun.shadow_enabled and t > 5.0:
 		_slow = _slow + dt if Engine.get_frames_per_second() < 40 else 0.0
 		if _slow > 3.0:
-			_sun.shadow_enabled = false; get_viewport().scaling_3d_scale = minf(get_viewport().scaling_3d_scale, 0.75)
+			_sun.shadow_enabled = false
+			if frame: frame.stretch_shrink = 2 # half the pixels: the cost on built-in graphics chips is mostly pixels
 	var input: Vector2 = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	for k in [[KEY_A, Vector2.LEFT], [KEY_D, Vector2.RIGHT], [KEY_W, Vector2.UP], [KEY_S, Vector2.DOWN]]:
 		if Input.is_physical_key_pressed(k[0]):

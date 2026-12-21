@@ -882,6 +882,7 @@ func ring(b: Dictionary) -> void:
 
 
 func _use_things(dt: float) -> void:
+	dt = minf(dt, 0.05) # the first frame after loading can be seconds long: a pendulum stepped that far blows up to NaN, and one NaN node hides the whole village
 	for s in swings: # a pendulum: the seat swings and slowly comes to rest unless you keep pumping
 		var on: bool = seated == "swing" and _seat == s
 		s.v += -9.8 / 1.95 * sin(s.a) * dt

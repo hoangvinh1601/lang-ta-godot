@@ -96,7 +96,7 @@ func _world() -> void:
 	var sun := DirectionalLight3D.new(); _sun = sun
 	sun.light_color = Color("#ffe2b4"); sun.light_energy = 1.1 if full else 1.0 # warm mid-afternoon: golden, without dark sides
 	sun.rotation_degrees = Vector3(-42, 50, 0)
-	sun.shadow_enabled = (prefs == null or prefs.shadows()) and not _off("shadow"); sun.directional_shadow_max_distance = 32; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.shadow_enabled = (prefs == null or prefs.shadows()) and not _off("shadow"); sun.directional_shadow_max_distance = 32; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if _t("pssm") else DirectionalLight3D.SHADOW_ORTHOGONAL
 	add_child(sun)
 	cam = Camera3D.new(); cam.fov = 55; cam.far = 400; add_child(cam)
 
@@ -218,7 +218,8 @@ func _batch() -> void:
 	for key in groups:
 		var mid := Vector3(key[1].x * 24.0 + 12.0, 0, key[1].y * 24.0 + 12.0)
 		var out := MeshInstance3D.new(); out.mesh = groups[key].commit(); out.material_override = key[0]; out.position = mid
-		out.visibility_range_end = 110.0; out.visibility_range_end_margin = 10.0; add_child(out)
+		if not _t("novr"): out.visibility_range_end = 110.0; out.visibility_range_end_margin = 10.0
+		add_child(out)
 
 
 func _local_xf(n: Node3D) -> Transform3D:
@@ -461,10 +462,10 @@ func _scatter(parent: Node3D, mesh: Mesh, mat: Material, xf: Array, far := 30.0)
 		cells[key].append(t)
 	for key in cells:
 		var list: Array = cells[key]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = list.size()
-		var mid := Vector3(key.x * 16.0 + 8.0, 0, key.y * 16.0 + 8.0) # the range is measured from the node, so each square sits at its own middle
+		var mid := Vector3.ZERO if _t("nomid") else Vector3(key.x * 16.0 + 8.0, 0, key.y * 16.0 + 8.0) # the range is measured from the node, so each square sits at its own middle
 		for i in list.size(): mm.set_instance_transform(i, Transform3D(list[i].basis, list[i].origin - mid))
 		var mi := MultiMeshInstance3D.new(); mi.position = mid; mi.multimesh = mm; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.visibility_range_end = far; mi.visibility_range_end_margin = 4.0; mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		if not _t("novr"): mi.visibility_range_end = far; mi.visibility_range_end_margin = 4.0; mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		parent.add_child(mi)
 
 
@@ -474,6 +475,12 @@ func _off(part: String) -> bool:
 	if _offs == "" and OS.has_feature("web"): _offs = str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('off') || '-'"))
 	if _offs == "": _offs = ",".join(OS.get_cmdline_user_args()).replace("--off=", "") + ",-"
 	return part in _offs.split(",")
+
+
+var _tflags := "-"
+func _t(flag: String) -> bool: # ?t=novr,nomid: switch single changes off, to find what breaks a graphics chip
+	if _tflags == "-": _tflags = str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('t') || ''")) if OS.has_feature("web") else ""
+	return flag in _tflags.split(",")
 
 
 func _dense() -> float: # plant density: less on the low graphics setting

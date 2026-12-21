@@ -43,13 +43,17 @@ func _ready() -> void:
 	_world()
 	_ground()
 	for p in data.PROPS:
-		_prop(p)
-	_nature()
+		if not _off("props"): _prop(p)
+	if not _off("nature"): _nature()
 	_spots()
-	_batch()
+	if not _off("batch"): _batch()
 	if not _off("plants"): _ground_plants()
 	if not _off("smoke"): _smoke()
-	_people()
+	if not _off("npcs"): _people()
+	else: _people_player_only()
+	if OS.has_feature("web"):
+		var sc := float(str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('scale') || '0'")))
+		if sc > 0.1: get_viewport().scaling_3d_scale = sc
 	pos = Vector3(data.SPAWN.x, 0, data.SPAWN.z)
 	if OS.has_feature("web") and "front" in str(JavaScriptBridge.eval("location.search")):
 		_front = true; yaw = 0.0
@@ -526,10 +530,12 @@ const Avatar := preload("res://scripts/ui/avatar.gd")
 const Look := preload("res://scripts/village/people_look.gd")
 
 
+func _people_player_only() -> void:
+	player = Look.person(Avatar.load_saved()); add_child(player); anim = Look.player_of(player)
+
+
 func _people() -> void:
-	player = Look.person(Avatar.load_saved()) # the look made in the creator (Nhân vật)
-	add_child(player)
-	anim = Look.player_of(player)
+	_people_player_only() # the look made in the creator (Nhân vật)
 	for i in data.NPCS.size():
 		var n: Dictionary = data.NPCS[i]
 		var body := Look.person(n.look, 3.0 * n.look.get("scale", 1.0))

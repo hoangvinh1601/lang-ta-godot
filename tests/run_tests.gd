@@ -13,6 +13,8 @@ const Life := preload("res://scripts/village/life.gd")
 const Action := preload("res://scripts/games/action.gd")
 const Tug := preload("res://scripts/games/tug.gd")
 const Minis := preload("res://scripts/games/minis.gd")
+const Avatar := preload("res://scripts/ui/avatar.gd")
+const Jobs := preload("res://scripts/village/jobs.gd")
 
 var _fails := 0
 var _count := 0
@@ -27,6 +29,7 @@ func _init() -> void:
 		"test_oaq_same_as_web", "test_oaq_bots_finish", "test_ganh_same_as_web", "test_ganh_bots_finish",
 		"test_life_same_goals_as_web", "test_life_garden_and_market", "test_action_games_finish",
 		"test_tug_beat_beats_mashing", "test_tug_minis_random_and_distinct", "test_tug_harder_bots_win_more", "test_minis_can_be_won",
+		"test_avatar_keeps_only_known_values", "test_undecorate_returns_item",
 	]:
 		_count += 1
 		call(t)
@@ -314,3 +317,17 @@ func test_minis_can_be_won() -> void:
 		if n.x > n.zone + 0.02 and n.x < n.zone + n.w - 0.02: Minis.tap(n)
 		Minis.step(n, 0.02)
 	check(n.ok, "thắt nút won by tapping in the band")
+
+
+## A broken or old save never breaks the character: JSON floats, unknown values and long names are cleaned.
+func test_avatar_keeps_only_known_values() -> void:
+	var a := Avatar.normalize({"variant": 3.0, "eyes": "lasers", "blush": false, "skin": 16777216, "shirt": 3080429.0, "name": "Một cái tên rất là dài quá đi mất"})
+	check(a.variant == 3 and a.eyes == "tron" and a.blush == false, "values kept or reset: %s" % [a])
+	check(a.skin == Avatar.DEFAULT.skin and a.shirt == 3080429 and a.name.length() == 16, "colours and name cleaned")
+	check(Avatar.normalize(null) == Avatar.DEFAULT, "nothing saved gives the default look")
+
+
+func test_undecorate_returns_item() -> void:
+	var l := {"bag": {}, "home": {"kind": "rent", "decor": {"giua": "ban-ghe"}}}
+	check(Jobs.undecorate(l, "giua").ok and l.bag.get("ban-ghe") == 1 and not l.home.decor.has("giua"), "Cất puts the table back in the bag")
+	check(not Jobs.undecorate(l, "giua").ok, "nothing to put away twice")

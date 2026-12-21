@@ -30,7 +30,7 @@ func _ready() -> void:
 	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-35, 30, 0); sun.light_color = Color("#ffe6c0"); _stage.add_child(sun)
 	var env := Environment.new(); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("#c8d4e0"); env.ambient_light_energy = 0.7
 	var we := WorldEnvironment.new(); we.environment = env; _stage.add_child(we)
-	var cam := Camera3D.new(); cam.fov = 30; cam.position = Vector3(0, 2.2, 10.0); _stage.add_child(cam); cam.look_at(Vector3(0, 1.5, 0))
+	var cam := Camera3D.new(); cam.fov = 30; cam.position = Vector3(0, 2.0, 8.0); _stage.add_child(cam); cam.look_at(Vector3(0, 1.4, 0))
 	var side := VBoxContainer.new(); side.size_flags_horizontal = Control.SIZE_EXPAND_FILL; side.add_theme_constant_override("separation", 10); row.add_child(side)
 	var t := Label.new(); t.text = "Tạo nhân vật"; t.add_theme_font_size_override("font_size", 30); side.add_child(t)
 	_name = Style.field(av.name, "Tên của bạn"); _name.text_changed.connect(func(v): av.name = v); side.add_child(_name)

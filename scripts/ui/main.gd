@@ -440,10 +440,12 @@ var action_node: Node3D = null
 func action_pick(game: String) -> void:
 	var box := _page(ACTION_NAMES[game], games)
 	var lvs := [1, 2, 3] if game == "keo-co" else [1, 2]
-	for n in [1, 2, 3]:
+	var scroll := ScrollContainer.new(); scroll.custom_minimum_size = Vector2(420, 520); box.add_child(scroll)
+	var col := VBoxContainer.new(); col.size_flags_horizontal = Control.SIZE_EXPAND_FILL; scroll.add_child(col)
+	for n in [1, 2, 3, 4]:
 		for lv in lvs:
 			var label := ("Một chọi một" if n == 1 else "Đội %d người" % n) + (" · Dễ" if lv == 1 else (" · Khó" if lv == lvs.back() else " · Vừa"))
-			box.add_child(Style.button(label, func(): action(game, n, lv), lv == 1))
+			col.add_child(Style.button(label, func(): action(game, n, lv), lv == 1))
 
 
 func action(game: String, per_side: int, level: int) -> void:

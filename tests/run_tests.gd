@@ -7,6 +7,8 @@ const Modes := preload("res://scripts/core/modes.gd")
 const Match := preload("res://scripts/core/match_state.gd")
 const Arena := preload("res://scripts/game/arena_state.gd")
 const LocalSession := preload("res://scripts/game/local_session.gd")
+const Oaq := preload("res://scripts/games/oaq.gd")
+const Ganh := preload("res://scripts/games/ganh.gd")
 
 var _fails := 0
 var _count := 0
@@ -18,6 +20,7 @@ func _init() -> void:
 		"test_team_fill_with_bots", "test_turns", "test_pk_team", "test_pk_solo",
 		"test_items_spawn_off_board", "test_pick_and_place", "test_turn_timeout",
 		"test_bot_matches_finish", "test_classic_session_finishes",
+		"test_oaq_same_as_web", "test_oaq_bots_finish", "test_ganh_same_as_web", "test_ganh_bots_finish",
 	]:
 		_count += 1
 		call(t)
@@ -158,3 +161,35 @@ func test_classic_session_finishes() -> void:
 			s.place(st.board.find(0))
 		s.update(0.7)
 	check(s.state().over and s.state().winner == 2, "classic bot beats naive scan")
+
+
+## Same move, same board as the web build's rules (numbers from node on src/games).
+func test_oaq_same_as_web() -> void:
+	var g := Oaq.initial(); var v := Oaq.sow(g, 1, {"pit": 3, "dir": -1})
+	check(v == 6 and g.c == [1, 6, 0, 0, 6, 6, 1, 6, 6, 0, 6, 6] and g.score[1] == 6, "oaq sow matches web: %s %s" % [v, g.c])
+
+
+func test_oaq_bots_finish() -> void:
+	var g := Oaq.initial(); var turn := 1; var moves := 0
+	while not Oaq.is_over(g) and moves < 400:
+		if not Oaq.refill(g, turn):
+			break
+		Oaq.sow(g, turn, Oaq.ai_move(g, turn, 2)); turn = 3 - turn; moves += 1
+	Oaq.finish(g)
+	check(g.score[1] + g.score[2] == 70 and moves < 400, "oaq ends with every stone counted: %s" % [g.score])
+
+
+func test_ganh_same_as_web() -> void:
+	var g := Ganh.initial(); var m: Dictionary = Ganh.legal(g, 1)[2]
+	Ganh.apply(g, 1, m)
+	check(m.from == 14 and m.to == 8 and g.b == [2,2,2,2,2,2,0,0,1,2,2,0,0,0,0,1,0,0,0,1,1,1,1,1,1], "ganh matches web: %s" % [g.b])
+
+
+func test_ganh_bots_finish() -> void:
+	var g := Ganh.initial(); var turn := 1
+	while not Ganh.is_over(g):
+		var m := Ganh.ai_move(g, turn, 1)
+		if m.is_empty():
+			break
+		Ganh.apply(g, turn, m); turn = 3 - turn
+	check(Ganh.count(g, 1) + Ganh.count(g, 2) == 16, "ganh keeps 16 pieces on the board")

@@ -13,13 +13,15 @@ const Style := preload("res://scripts/ui/style.gd")
 const VillageView := preload("res://scripts/village/village_view.gd")
 const PrefsScript := preload("res://scripts/ui/prefs.gd")
 const Minimap := preload("res://scripts/village/minimap.gd")
+const FolkBoard := preload("res://scripts/render/folk_board.gd")
 const CREDITS := "Mô hình: Kenney, Quaternius (CC0), Polygon World Vietnam. Bề mặt và bầu trời: Poly Haven (CC0). Nhạc: Pixabay. Âm thanh: Kenney RPG Audio (CC0)."
 
 const GAMES := [
 	{"id": "caro", "name": "Caro", "ready": true},
-	{"id": "o-an-quan", "name": "Ô ăn quan"},
+	{"id": "o-an-quan", "name": "Ô ăn quan", "ready": true, "board": true},
+	{"id": "co-ganh", "name": "Cờ gánh", "ready": true, "board": true},
 	{"id": "nhay-day", "name": "Nhảy dây"},
-	{"id": "co-cho", "name": "Cờ chó"},
+	{"id": "keo-co", "name": "Kéo co"},
 ]
 const DEFAULT_SERVER := "ws://localhost:8787"
 
@@ -156,7 +158,8 @@ func games() -> void:
 	var grid := GridContainer.new()
 	grid.columns = 2
 	for g in GAMES:
-		var b := Style.button(g.name if g.get("ready") else g.name + "\nSắp có", setup, true)
+		var id: String = g.id
+		var b := Style.button(g.name if g.get("ready") else g.name + "\nSắp có", (func(): folk_pick(id)) if g.get("board") else setup, true)
 		b.disabled = not g.get("ready", false)
 		b.custom_minimum_size = Vector2(200, 120)
 		grid.add_child(b)
@@ -393,6 +396,31 @@ func _clear_play() -> void:
 	arena = null
 	board = null
 	mini = null
+
+
+## Ô ăn quan, Cờ gánh: one on one with the computer, easy or hard.
+func folk_pick(game: String) -> void:
+	var name := "Ô ăn quan" if game == "o-an-quan" else "Cờ gánh"
+	var box := _page(name, games)
+	var how := Label.new(); how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	how.text = "Chạm một ô của bạn rồi chọn rải sang trái hay phải. Ăn ô trống kế tiếp, quan to được 10 điểm." if game == "o-an-quan" else "Chạm quân xanh của bạn rồi chạm điểm sáng bên cạnh. Đứng giữa hai quân đỏ thì gánh được cả hai; vây kín thì ăn cả nhóm."
+	box.add_child(how)
+	box.add_child(Style.button("Chơi với máy · Dễ", func(): folk(game, 1), true))
+	box.add_child(Style.button("Chơi với máy · Khó", func(): folk(game, 2), true))
+
+
+func folk(game: String, level: int) -> void:
+	var root := Style.background(); _swap(root)
+	var fb := FolkBoard.new(); fb.game = game; fb.level = level
+	var top := HBoxContainer.new(); top.position = Vector2(12, 12)
+	top.add_child(Style.button("‹ Về", func(): folk_pick(game)))
+	var st := Style.chip(); top.add_child(st)
+	fb.status.connect(func(t): st.text = t)
+	fb.done.connect(func(w, t):
+		prefs.sfx("coin" if w == 1 else "drop", 0.6)
+		var again := Style.button("Chơi lại", func(): folk(game, level), true)
+		again.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); again.position = Vector2(-80, -90); root.add_child(again))
+	root.add_child(fb); root.add_child(top)
 
 
 func stop_session() -> void:

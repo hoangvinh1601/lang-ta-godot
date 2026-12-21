@@ -41,7 +41,11 @@ func _world() -> void:
 	sky.sky_top_color = Color("#5aa8f0"); sky.sky_horizon_color = Color("#fbe6c0")
 	sky.ground_horizon_color = Color("#d8e8b0"); sky.ground_bottom_color = Color("#8fbf6a")
 	env.background_mode = Environment.BG_SKY
-	env.sky = Sky.new(); env.sky.sky_material = sky
+	var hdri = load("res://assets/textures/ph/sky.hdr") # Poly Haven, kloofendal_48d_partly_cloudy_puresky (CC0)
+	if hdri:
+		var pano := PanoramaSkyMaterial.new(); pano.panorama = hdri; env.sky = Sky.new(); env.sky.sky_material = pano
+	else:
+		env.sky = Sky.new(); env.sky.sky_material = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#b8c8a0")
 	env.ambient_light_energy = 0.55
@@ -61,7 +65,28 @@ func _world() -> void:
 	cam = Camera3D.new(); cam.fov = 55; cam.far = 400; add_child(cam)
 
 
+# Poly Haven (CC0) surfaces for the flat colours the web build uses: [texture, tint, metres per tile].
+# Grass, thatch and plaster are kept as grey detail and tinted here, so the village stays bright and cartoony.
+const SURFACES := {
+	"#86d06a": ["leafy_grass", "#a8e070", 4.0], "#8fbf6a": ["leafy_grass", "#9ccf6a", 30.0], "#7aae5c": ["leafy_grass", "#86bd5c", 30.0],
+	"#dcb57a": ["brown_mud_dry", "#ffe2b8", 3.0], "#f7e0a3": ["brown_mud_dry", "#fff2d0", 4.0],
+	"#c4522f": ["clay_roof_tiles_02", "#ffffff", 2.0], "#c9a04a": ["thatch_roof_angled", "#e8c264", 1.6], "#e6c15a": ["thatch_roof_angled", "#f0cc6a", 1.4],
+	"#fff0c8": ["clay_plaster", "#fff3d0", 2.5], "#e9dcc0": ["clay_plaster", "#f4e6c8", 2.5],
+	"#8a5a2b": ["wood_planks", "#c8987a", 1.5], "#b7793f": ["wood_planks", "#ffffff", 1.5], "#8a5a33": ["brown_mud_dry", "#9a7050", 1.5], "#9b7a4a": ["brown_mud_dry", "#c8a070", 1.5],
+	"#c9785a": ["red_brick_03", "#ffd8c4", 1.2], "#b8b0a0": ["red_brick_03", "#e8d0c0", 1.0], "#c8bca0": ["red_brick_03", "#f0dcc8", 1.2],
+}
+var _mats := {}
+
 func _mat(c: String) -> StandardMaterial3D:
+	if SURFACES.has(c):
+		if not _mats.has(c):
+			var sdef: Array = SURFACES[c]
+			var tm := StandardMaterial3D.new(); tm.albedo_texture = load("res://assets/textures/ph/%s.jpg" % sdef[0])
+			tm.albedo_color = Color(sdef[1]); tm.roughness = 0.95
+			tm.uv1_triplanar = true; tm.uv1_world_triplanar = sdef[2] > 10.0 # hills are scaled spheres: tile in world space
+			tm.uv1_scale = Vector3.ONE / sdef[2]; tm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			_mats[c] = tm
+		return _mats[c]
 	var m := StandardMaterial3D.new(); m.albedo_color = Color(c); m.roughness = 0.9
 	return m
 
@@ -174,7 +199,8 @@ func _prop(p: Dictionary) -> void:
 		"fruit-tree":
 			g.add_child(_model("res://assets/models/nature/CommonTree_1.glb", 5.5))
 		"haystack":
-			var s := _ball(1.4, "#e6c15a", Vector3(0, 0.9, 0), g); s.scale.y = 0.8
+			_cyl(1.25, 1.0, "#e6c15a", Vector3(0, 0.5, 0), g, 1.35)
+			_cyl(1.35, 1.5, "#e6c15a", Vector3(0, 1.75, 0), g, 0.08)
 		"field":
 			_field(g, p)
 		"well":
@@ -193,6 +219,10 @@ func _house(g: Node3D, thatch: bool) -> void:
 	_box(Vector3(5.5, 0.35, 4.5), "#b8b0a0", Vector3(0, 0.17, 0), g)
 	_box(Vector3(5.2, 3, 4.2), "#fff0c8", Vector3(0, 1.85, 0), g)
 	_box(Vector3(1.15, 2.3, 0.1), "#8a5a2b", Vector3(0, 1.5, 2.12), g)
+	for x in [-1.75, 1.75]: # windows with wooden frames, and porch posts under the eaves
+		_box(Vector3(1.0, 0.95, 0.12), "#b7793f", Vector3(x, 1.95, 2.12), g)
+		_box(Vector3(0.78, 0.74, 0.14), "#3a2a20", Vector3(x, 1.95, 2.13), g)
+		_box(Vector3(0.22, 3.3, 0.22), "#8a5a2b", Vector3(x * 1.6, 1.85, 2.75), g)
 	_roof(g, 6.6, 5.8, 2.1, "#c9a04a" if thatch else "#c4522f", 3.35)
 	# the yard and garden, as in the web build
 	_box(Vector3(6.2, 0.05, 3.2), "#c9785a", Vector3(0, 0.03, 4), g)
@@ -259,8 +289,13 @@ func _nature() -> void:
 
 
 # --- people ------------------------------------------------------------------------------------
+var _anim_lib: AnimationLibrary
+
 func _person(path: String, scale := 3.0) -> Node3D:
 	var root: Node3D = load(path).instantiate()
+	if _anim_lib and root.find_children("*", "AnimationPlayer", true, false).is_empty():
+		root.get_child(0).name = "character-male-a" # the clips address bones through this node name
+		var ap := AnimationPlayer.new(); ap.add_animation_library("", _anim_lib); root.add_child(ap)
 	root.scale = Vector3.ONE * scale
 	_vertex_colours(root)
 	var g := Node3D.new(); g.add_child(root)
@@ -278,12 +313,19 @@ func _people() -> void:
 	var aps := player.find_children("*", "AnimationPlayer", true, false)
 	if aps.size() > 0:
 		anim = aps[0]
+		_anim_lib = anim.get_animation_library("")
+		for k in ["idle", "walk"]:
+			if _anim_lib.has_animation(k): _anim_lib.get_animation(k).loop_mode = Animation.LOOP_LINEAR
 	var looks := ["res://assets/models/people/female-a.glb", "res://assets/models/people/male-f.glb", "res://assets/models/people/female-e.glb", "res://assets/models/people/male-b.glb"]
 	for i in data.NPCS.size():
 		var n: Dictionary = data.NPCS[i]
 		var body := _person(looks[i % looks.size()], 3.0 * n.look.get("scale", 1.0))
 		add_child(body)
-		npcs.append({"n": n, "body": body})
+		var nap: Array = body.find_children("*", "AnimationPlayer", true, false)
+		var e := {"n": n, "body": body, "ap": nap[0] if nap.size() > 0 else null, "last": Vector3.ZERO}
+		if e.ap:
+			e.ap.play("idle" if n.move.type == "still" else "walk"); e.ap.seek(randf() * 1.0, true)
+		npcs.append(e)
 
 
 func _npc_at(m: Dictionary) -> Vector3:
@@ -340,6 +382,9 @@ func _process(dt: float) -> void:
 			anim.play(want, 0.2)
 	for e in npcs:
 		var q := _npc_at(e.n.move)
+		var dq: Vector3 = q - e.body.position
+		if dq.length() > 0.001:
+			e.body.rotation.y = atan2(dq.x, dq.z)
 		e.body.position = q
 	# camera: behind and above, eased
 	var target := pos + Vector3(0, 1.6, 0)

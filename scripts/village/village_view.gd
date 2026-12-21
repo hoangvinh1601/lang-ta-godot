@@ -47,8 +47,8 @@ func _ready() -> void:
 	_nature()
 	_spots()
 	_batch()
-	_ground_plants()
-	_smoke()
+	if not _off("plants"): _ground_plants()
+	if not _off("smoke"): _smoke()
 	_people()
 	pos = Vector3(data.SPAWN.x, 0, data.SPAWN.z)
 	if OS.has_feature("web") and "front" in str(JavaScriptBridge.eval("location.search")):
@@ -75,14 +75,14 @@ func _world() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC if full else Environment.TONE_MAPPER_LINEAR
 	if not full: env.ambient_light_energy = 0.35
 	# hơi sương: warm haze so the far bamboo and hills fade like a humid afternoon in the countryside
-	env.fog_enabled = true; env.fog_light_color = Color("#efdcb8"); env.fog_density = 0.006 if full else 0.0045; env.fog_sky_affect = 0.35
+	env.fog_enabled = not _off("fog"); env.fog_light_color = Color("#efdcb8"); env.fog_density = 0.006 if full else 0.0045; env.fog_sky_affect = 0.35
 	env.ssao_enabled = str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) == "forward_plus" # PCs get soft contact shadows
 	env.glow_enabled = false # the web renderer washes everything out with glow
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	var sun := DirectionalLight3D.new(); _sun = sun
 	sun.light_color = Color("#ffcf8a"); sun.light_energy = 1.0 if full else 0.85 # golden hour, long shadows
 	sun.rotation_degrees = Vector3(-30, 50, 0)
-	sun.shadow_enabled = prefs == null or prefs.shadows(); sun.directional_shadow_max_distance = 90
+	sun.shadow_enabled = (prefs == null or prefs.shadows()) and not _off("shadow"); sun.directional_shadow_max_distance = 60
 	add_child(sun)
 	cam = Camera3D.new(); cam.fov = 55; cam.far = 400; add_child(cam)
 
@@ -303,22 +303,16 @@ func _field(g: Node3D, p: Dictionary) -> void:
 	var rows := int(round(p.d / 6.5)); var step: float = p.d / rows
 	for i in rows + 1:
 		_box(Vector3(p.w, 0.26, 0.5), "#9b7a4a", Vector3(0, 0.13, -p.d / 2 + i * step), g)
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
-	var blade := _plant_mesh("Grass_Wispy_Tall"); mm.mesh = blade[0]
-	var spots: Array = []
-	var x: float = -p.w / 2 + 0.6
+	var blade := _plant_mesh("Grass_Common_Tall") # rice clumps: 326 triangles each (the wispy grass had 622)
+	var xf := []; var gap := 1.15 / sqrt(_dense())
+	var x: float = -p.w / 2 + 0.6; var i := 0
+	var rk: float = 0.8 / maxf(blade[1], 0.01)
 	while x < p.w / 2 - 0.4:
 		var z: float = -p.d / 2 + 0.5
 		while z < p.d / 2:
-			spots.append(Vector3(x, 0.33, z)); z += 1.0
-		x += 0.9
-	mm.instance_count = spots.size()
-	var rk: float = 0.75 / maxf(blade[1], 0.01)
-	for i in spots.size():
-		var b := Basis(Vector3.UP, i * 2.39).scaled(Vector3.ONE * rk * (0.85 + (i % 5) * 0.06))
-		mm.set_instance_transform(i, Transform3D(b, spots[i] - Vector3(0, 0.3, 0)))
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm
-	mi.material_override = _sway_mat(blade[2], "#d9c24a" if p.z < 0 else "#7cc04a", blade[1]); g.add_child(mi)
+			xf.append(Transform3D(Basis(Vector3.UP, i * 2.39).scaled(Vector3.ONE * rk * (0.85 + (i % 5) * 0.06)), Vector3(x, 0.03, z))); z += gap; i += 1
+		x += gap
+	_scatter(g, blade[0], _sway_mat(blade[2], "#d9c24a" if p.z < 0 else "#7cc04a", blade[1]), xf, 40.0)
 	# two bù nhìn (scarecrows): the Tripo3D chibi have no skeleton and stand with arms out, as a scarecrow does
 	for k in 2:
 		var sc := _model("res://assets/models/tripo/%s.glb" % ["langta-chibi-ao-ba-ba", "langta-chibi-nu-ao-ba-ba"][k], 1.9)
@@ -345,16 +339,13 @@ func _nature() -> void:
 		return
 	var mesh: Mesh = (parts[0] as MeshInstance3D).mesh
 	var box := mesh.get_aabb(); var k0: float = 1.0 / max(box.size.y, 0.001)
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh
-	mm.instance_count = bamboo.size() * 6
-	var i := 0
+	var xf := []
 	for n in bamboo:
 		for k in 6:
 			var a: float = k * 1.05 + n.rot; var r := 0.3 + (k % 3) * 0.35; var h: float = (5.5 + (k * 3 % 5) * 0.7) * n.scale
 			var b := Basis().rotated(Vector3.UP, a * 2.3).rotated(Vector3(0, 0, 1), sin(a) * 0.1).scaled(Vector3.ONE * h * k0)
-			mm.set_instance_transform(i, Transform3D(b, Vector3(n.x + cos(a) * r, -box.position.y * h * k0, n.z + sin(a) * r))); i += 1
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; add_child(mi)
-	mi.material_override = _mat("#8cc63f") # the kit's own colour reads blue under this sky
+			xf.append(Transform3D(b, Vector3(n.x + cos(a) * r, -box.position.y * h * k0, n.z + sin(a) * r)))
+	_scatter(self, mesh, _mat("#8cc63f"), xf, 70.0) # the kit's own colour reads blue under this sky; squares culled like the grass
 	src.free()
 
 
@@ -365,6 +356,34 @@ func _plant_mesh(name: String) -> Array: # [mesh, height, texture] from a Quater
 	var mat = mi.get_active_material(0); var tex: Texture2D = mat.albedo_texture if mat is StandardMaterial3D else null
 	var out := [mi.mesh, mi.mesh.get_aabb().size.y, tex]; n.free()
 	return out
+
+
+## Many copies of one small plant, split into 16 m squares that are culled outside the view and
+## past `far` metres. One big MultiMesh of 9,000 tufts made every frame draw ~3 million triangles,
+## which froze laptops with built-in graphics.
+func _scatter(parent: Node3D, mesh: Mesh, mat: Material, xf: Array, far := 30.0) -> void:
+	var cells := {}
+	for t in xf:
+		var key := Vector2i(floori(t.origin.x / 16.0), floori(t.origin.z / 16.0))
+		if not cells.has(key): cells[key] = []
+		cells[key].append(t)
+	for key in cells:
+		var list: Array = cells[key]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = list.size()
+		for i in list.size(): mm.set_instance_transform(i, list[i])
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = far; mi.visibility_range_end_margin = 4.0; mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		parent.add_child(mi)
+
+
+## ?off=plants,smoke,shadow,fog in the page address turns parts off, to find what slows a machine down.
+var _offs := ""
+func _off(part: String) -> bool:
+	if _offs == "" and OS.has_feature("web"): _offs = str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('off') || '-'"))
+	return part in _offs.split(",")
+
+
+func _dense() -> float: # plant density: less on the low graphics setting
+	return 0.45 if prefs and prefs.data.get("quality") == "thap" else 1.0
 
 
 func _sway_mat(tex: Texture2D, tint: String, h: float) -> ShaderMaterial:
@@ -391,20 +410,17 @@ func _free_spot(x: float, z: float) -> bool:
 func _ground_plants() -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 2175
 	var R: float = data.RADIUS
-	for kind in [["Grass_Common_Short", 5200, "#8fcf55", 0.5], ["Grass_Common_Tall", 1200, "#79bd48", 0.9], ["Grass_Wispy_Short", 1400, "#a6d466", 0.45],
-			["Flower_3_Group", 260, "#ffffff", 0.5], ["Flower_4_Group", 260, "#ffffff", 0.5], ["Fern_1", 220, "#6fae44", 0.9], ["Clover_1", 500, "#8acb52", 0.25]]:
+	for kind in [["Grass_Common_Short", 4200, "#8fcf55", 0.5], ["Grass_Common_Tall", 800, "#79bd48", 0.9], ["Grass_Wispy_Short", 500, "#a6d466", 0.45],
+			["Flower_3_Group", 220, "#ffffff", 0.5], ["Flower_4_Group", 70, "#ffffff", 0.5], ["Fern_1", 200, "#6fae44", 0.9], ["Clover_1", 300, "#8acb52", 0.25]]:
 		var pm := _plant_mesh(kind[0]); var spots: Array = []
-		var tries := 0
-		while spots.size() < kind[1] and tries < kind[1] * 4:
+		var tries := 0; var want := int(kind[1] * _dense())
+		while spots.size() < want and tries < want * 4:
 			tries += 1
 			var a := rng.randf() * TAU; var d := sqrt(rng.randf()) * (R - 2.5); var x := cos(a) * d; var z := sin(a) * d
 			if _free_spot(x, z): spots.append(Vector3(x, 0, z))
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = pm[0]; mm.instance_count = spots.size()
-		var k: float = kind[3] / maxf(pm[1], 0.01)
-		for i in spots.size():
-			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * k * rng.randf_range(0.7, 1.3)), spots[i]))
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.material_override = _sway_mat(pm[2], kind[2], pm[1]); add_child(mi)
+		var k: float = kind[3] / maxf(pm[1], 0.01); var xf := []
+		for sp in spots: xf.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * k * rng.randf_range(0.7, 1.3)), sp))
+		_scatter(self, pm[0], _sway_mat(pm[2], kind[2], pm[1]), xf, 32.0 if kind[3] > 0.3 else 22.0)
 
 
 ## Khói bếp: a thin smoke from a few kitchens in the late afternoon.
@@ -612,8 +628,12 @@ func toggle_view() -> void:
 	if first: cam.position = pos + Vector3(0, EYE, 0)
 
 
+var _fps_t := 0.0
 func _process(dt: float) -> void:
 	t += dt
+	_fps_t += dt
+	if _fps_t > 1.0 and OS.has_feature("web"):
+		_fps_t = 0.0; JavaScriptBridge.eval("window.langtaFps = %d" % Engine.get_frames_per_second())
 	# a weak machine: after 3 s under 40 fps, draw at 75% and drop shadows (for this visit only)
 	if _sun and _sun.shadow_enabled and t > 5.0:
 		_slow = _slow + dt if Engine.get_frames_per_second() < 40 else 0.0

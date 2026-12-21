@@ -347,7 +347,7 @@ func _process(dt: float) -> void:
 	while k > 0.25:
 		var q := target.lerp(want_pos, k); var hit := false
 		for c in colliders:
-			if c.r >= 1.5 and q.y < 7.0 and Vector2(q.x - c.x, q.z - c.z).length() < c.r: hit = true; break
+			if c.r >= 1.5 and q.y < 8.0 and Vector2(q.x - c.x, q.z - c.z).length() < c.r + 2.0: hit = true; break
 		if not hit: break
 		k -= 0.1
 	want_pos = target.lerp(want_pos, k)

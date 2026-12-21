@@ -20,6 +20,7 @@ var face := PI
 var stick: Control = null
 var prefs: Node = null
 var _step := 0.0
+var _front := false # test view: ?front in the page address puts the camera low, in front of the player
 var npcs: Array = []
 var t := 0.0
 var _drag := false
@@ -34,6 +35,8 @@ func _ready() -> void:
 	_nature()
 	_people()
 	pos = Vector3(data.SPAWN.x, 0, data.SPAWN.z)
+	if OS.has_feature("web") and "front" in str(JavaScriptBridge.eval("location.search")):
+		_front = true; yaw = 0.0
 
 
 # --- look ------------------------------------------------------------------------------------
@@ -406,7 +409,7 @@ func _process(dt: float) -> void:
 		e.body.position = q
 	# camera: behind and above, eased
 	var target := pos + Vector3(0, 1.6, 0)
-	var want_pos := pos - fwd * 8.5 + Vector3(0, 6.2, 0)
+	var want_pos := pos - fwd * (4.0 if _front else 8.5) + Vector3(0, 1.4 if _front else 6.2, 0)
 	# pull the camera in front of houses and big trees between it and the player, as the web build does
 	var k := 1.0
 	while k > 0.25:

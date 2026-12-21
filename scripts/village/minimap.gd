@@ -16,7 +16,8 @@ func _ready() -> void:
 
 func _place() -> void:
 	var n := 420.0 if big else 150.0
-	set_anchors_preset(Control.PRESET_TOP_RIGHT); size = Vector2(n, n); position = Vector2(-n - 12, 70)
+	anchor_left = 1.0; anchor_right = 1.0; anchor_top = 0.0; anchor_bottom = 0.0
+	offset_left = -n - 12; offset_right = -12; offset_top = 70; offset_bottom = 70 + n
 
 
 func _gui_input(e: InputEvent) -> void:

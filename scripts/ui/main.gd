@@ -14,6 +14,7 @@ const VillageView := preload("res://scripts/village/village_view.gd")
 const PrefsScript := preload("res://scripts/ui/prefs.gd")
 const Minimap := preload("res://scripts/village/minimap.gd")
 const FolkBoard := preload("res://scripts/render/folk_board.gd")
+const ActionView := preload("res://scripts/render/action_view.gd")
 const VillageUI := preload("res://scripts/village/village_ui.gd")
 const Life := preload("res://scripts/village/life.gd")
 const CREDITS := "Mô hình: Kenney, Quaternius (CC0), Polygon World Vietnam. Bề mặt và bầu trời: Poly Haven (CC0). Nhạc: Pixabay. Âm thanh: Kenney RPG Audio (CC0)."
@@ -22,8 +23,9 @@ const GAMES := [
 	{"id": "caro", "name": "Caro", "ready": true},
 	{"id": "o-an-quan", "name": "Ô ăn quan", "ready": true, "board": true},
 	{"id": "co-ganh", "name": "Cờ gánh", "ready": true, "board": true},
-	{"id": "nhay-day", "name": "Nhảy dây"},
-	{"id": "keo-co", "name": "Kéo co"},
+	{"id": "nhay-day", "name": "Nhảy dây", "ready": true, "action": true},
+	{"id": "keo-co", "name": "Kéo co", "ready": true, "action": true},
+	{"id": "nem-con", "name": "Ném còn", "ready": true, "action": true},
 ]
 const DEFAULT_SERVER := "ws://localhost:8787"
 
@@ -156,6 +158,7 @@ func village() -> void:
 	var hud := VillageUI.new(); hud.view = village_node; hud.prefs = prefs; root.add_child(hud)
 	hud.play_game.connect(func(g):
 		if g in ["o-an-quan", "co-ganh"]: village_node.queue_free(); village_node = null; folk(g, 1)
+		elif g in ACTION_NAMES: village_node.queue_free(); village_node = null; action_pick(g)
 		elif g == "caro": village_node.queue_free(); village_node = null; pick.style = "classic"; setup()
 		else: _toast("Trò này sắp có trên bản Godot, bản web đã chơi được"))
 
@@ -166,7 +169,7 @@ func games() -> void:
 	grid.columns = 2
 	for g in GAMES:
 		var id: String = g.id
-		var b := Style.button(g.name if g.get("ready") else g.name + "\nSắp có", (func(): folk_pick(id)) if g.get("board") else setup, true)
+		var b := Style.button(g.name if g.get("ready") else g.name + "\nSắp có", (func(): folk_pick(id)) if g.get("board") else ((func(): action_pick(id)) if g.get("action") else setup), true)
 		b.disabled = not g.get("ready", false)
 		b.custom_minimum_size = Vector2(200, 120)
 		grid.add_child(b)
@@ -414,6 +417,30 @@ func folk_pick(game: String) -> void:
 	box.add_child(how)
 	box.add_child(Style.button("Chơi với máy · Dễ", func(): folk(game, 1), true))
 	box.add_child(Style.button("Chơi với máy · Khó", func(): folk(game, 2), true))
+
+
+## Kéo co, Ném còn, Nhảy dây: you and computer teammates against a computer side.
+const ACTION_NAMES := {"keo-co": "Kéo co", "nem-con": "Ném còn", "nhay-day": "Nhảy dây"}
+var action_node: Node3D = null
+
+func action_pick(game: String) -> void:
+	var box := _page(ACTION_NAMES[game], games)
+	for n in [1, 2, 3]:
+		for lv in [1, 2]:
+			var label := ("Một chọi một" if n == 1 else "Đội %d người" % n) + (" · Dễ" if lv == 1 else " · Khó")
+			box.add_child(Style.button(label, func(): action(game, n, lv), lv == 1))
+
+
+func action(game: String, per_side: int, level: int) -> void:
+	var root := Control.new(); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; _swap(root)
+	if action_node: action_node.queue_free()
+	action_node = ActionView.new(); action_node.game = game; action_node.per_side = per_side; action_node.level = level; action_node.prefs = prefs
+	add_child(action_node)
+	var back := Style.button("‹ Về", func(): action_node.queue_free(); action_node = null; action_pick(game)); back.position = Vector2(12, 12); root.add_child(back)
+	action_node.done.connect(func(w, t):
+		prefs.sfx("coin" if w == 1 else "drop", 0.6); _village_reward(w == 1)
+		var again := Style.button("Chơi lại", func(): action(game, per_side, level), true)
+		again.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); again.position = Vector2(-80, -240); root.add_child(again))
 
 
 func folk(game: String, level: int) -> void:

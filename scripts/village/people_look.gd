@@ -7,6 +7,63 @@ const HEAD_Y := 0.164
 const HEAD_Z := -0.01
 const HEAD_K := 0.42
 const STRAW := "res://assets/textures/ph/thatch_roof_angled.jpg"
+const MALE := ["male-a", "male-c", "male-d", "male-e", "male-f"]
+const BEARD := ["male-b", "male-g"]
+const FEMALE := ["female-a", "female-b", "female-c", "female-d", "female-e", "female-f"]
+static var _lib: AnimationLibrary
+
+
+## The shared clips (idle, walk, sit, interact-right, …) from anims.glb, looping where they should.
+static func anim_lib() -> AnimationLibrary:
+	if _lib == null:
+		var n: Node = load("res://assets/models/people/anims.glb").instantiate()
+		var ap: AnimationPlayer = n.find_children("*", "AnimationPlayer", true, false)[0]
+		_lib = ap.get_animation_library("").duplicate(true)
+		for k in ["idle", "walk", "sprint"]:
+			if _lib.has_animation(k): _lib.get_animation(k).loop_mode = Animation.LOOP_LINEAR
+		n.free()
+	return _lib
+
+
+## The Kenney model for a look, picked the way the web build picks it.
+static func model_for(look: Dictionary) -> String:
+	var female: bool = look.get("body") == "nu" if look.has("body") else (str(look.get("outfit", "")) in ["ao-dai", "tu-than"] or str(look.get("hairStyle", "")) in ["bim", "dai", "bui"])
+	var list: Array = BEARD if look.get("beard") else FEMALE if female else MALE
+	var k: int = int(look.get("variant", absi(str(look).hash())))
+	return "res://assets/models/people/%s.glb" % list[k % list.size()]
+
+
+static func vertex_colours(n: Node) -> void:
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi.mesh and mi.mesh.get_surface_count() > 0 and mi.mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_COLOR:
+			var mat := mi.mesh.surface_get_material(0)
+			if mat is StandardMaterial3D and mat.albedo_texture == null:
+				var v := StandardMaterial3D.new(); v.vertex_color_use_as_albedo = true; v.vertex_color_is_srgb = true; v.roughness = 0.9
+				mi.material_override = v
+
+
+## A dressed, animated villager: model, colours, face and hat; its AnimationPlayer is under it.
+static func person(look: Dictionary, scale := 3.0, path := "") -> Node3D:
+	var root: Node3D = load(path if path != "" else model_for(look)).instantiate()
+	if root.find_children("*", "AnimationPlayer", true, false).is_empty():
+		root.get_child(0).name = "character-male-a" # the clips address bones through this node name
+		var ap := AnimationPlayer.new(); ap.add_animation_library("", anim_lib()); root.add_child(ap)
+	else:
+		var own: AnimationPlayer = root.find_children("*", "AnimationPlayer", true, false)[0]
+		own.remove_animation_library(""); own.add_animation_library("", anim_lib())
+	root.scale = Vector3.ONE * scale
+	vertex_colours(root); recolour(root, look)
+	var g := Node3D.new(); g.add_child(root)
+	var skel := root.find_children("*", "Skeleton3D", true, false)
+	if skel.size() > 0:
+		g.set_meta("hat", dress(skel[0], look))
+	return g
+
+
+static func player_of(g: Node3D) -> AnimationPlayer:
+	var a := g.find_children("*", "AnimationPlayer", true, false)
+	return a[0] if a.size() > 0 else null
 
 
 static func _m(c: Color, tex := "") -> StandardMaterial3D:

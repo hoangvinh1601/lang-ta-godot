@@ -343,51 +343,18 @@ func show_plot(id: String, seed: String, k: float) -> void:
 
 
 # --- people ------------------------------------------------------------------------------------
-var _anim_lib: AnimationLibrary
-
 const Look := preload("res://scripts/village/people_look.gd")
-const MALE := ["male-a", "male-c", "male-d", "male-e", "male-f"]
-const BEARD := ["male-b", "male-g"]
-const FEMALE := ["female-a", "female-b", "female-c", "female-d", "female-e", "female-f"]
-
-## The Kenney model for a look, picked the way the web build picks it.
-func _model_for(look: Dictionary) -> String:
-	var female: bool = look.get("body") == "nu" if look.has("body") else (str(look.get("outfit", "")) in ["ao-dai", "tu-than"] or str(look.get("hairStyle", "")) in ["bim", "dai", "bui"])
-	var list: Array = BEARD if look.get("beard") else FEMALE if female else MALE
-	var k: int = int(look.get("variant", absi(str(look).hash())))
-	return "res://assets/models/people/%s.glb" % list[k % list.size()]
-
-
-func _person(path: String, scale := 3.0, look := {}) -> Node3D:
-	var root: Node3D = load(path).instantiate()
-	if _anim_lib and root.find_children("*", "AnimationPlayer", true, false).is_empty():
-		root.get_child(0).name = "character-male-a" # the clips address bones through this node name
-		var ap := AnimationPlayer.new(); ap.add_animation_library("", _anim_lib); root.add_child(ap)
-	root.scale = Vector3.ONE * scale
-	_vertex_colours(root)
-	Look.recolour(root, look)
-	var g := Node3D.new(); g.add_child(root)
-	var skel := root.find_children("*", "Skeleton3D", true, false)
-	if skel.size() > 0:
-		g.set_meta("hat", Look.dress(skel[0], look))
-	return g
 
 
 func _people() -> void:
-	player = _person("res://assets/models/people/anims.glb", 3.0, {"skin": 0xffdcc0, "shirt": 0xeb4b3d, "hair": 0x3b2a1e, "hat": "la"})
+	player = Look.person({"skin": 0xffdcc0, "shirt": 0xeb4b3d, "hair": 0x3b2a1e, "hat": "la"}, 3.0, "res://assets/models/people/anims.glb")
 	add_child(player)
-	var aps := player.find_children("*", "AnimationPlayer", true, false)
-	if aps.size() > 0:
-		anim = aps[0]
-		_anim_lib = anim.get_animation_library("")
-		for k in ["idle", "walk"]:
-			if _anim_lib.has_animation(k): _anim_lib.get_animation(k).loop_mode = Animation.LOOP_LINEAR
+	anim = Look.player_of(player)
 	for i in data.NPCS.size():
 		var n: Dictionary = data.NPCS[i]
-		var body := _person(_model_for(n.look), 3.0 * n.look.get("scale", 1.0), n.look)
+		var body := Look.person(n.look, 3.0 * n.look.get("scale", 1.0))
 		add_child(body)
-		var nap: Array = body.find_children("*", "AnimationPlayer", true, false)
-		var e := {"n": n, "body": body, "ap": nap[0] if nap.size() > 0 else null, "last": Vector3.ZERO}
+		var e := {"n": n, "body": body, "ap": Look.player_of(body), "last": Vector3.ZERO}
 		if e.ap:
 			e.ap.play("idle" if n.move.type == "still" else "walk"); e.ap.seek(randf() * 1.0, true)
 		npcs.append(e)

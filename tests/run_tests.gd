@@ -10,6 +10,7 @@ const LocalSession := preload("res://scripts/game/local_session.gd")
 const Oaq := preload("res://scripts/games/oaq.gd")
 const Ganh := preload("res://scripts/games/ganh.gd")
 const Life := preload("res://scripts/village/life.gd")
+const Action := preload("res://scripts/games/action.gd")
 
 var _fails := 0
 var _count := 0
@@ -22,7 +23,7 @@ func _init() -> void:
 		"test_items_spawn_off_board", "test_pick_and_place", "test_turn_timeout",
 		"test_bot_matches_finish", "test_classic_session_finishes",
 		"test_oaq_same_as_web", "test_oaq_bots_finish", "test_ganh_same_as_web", "test_ganh_bots_finish",
-		"test_life_same_goals_as_web", "test_life_garden_and_market",
+		"test_life_same_goals_as_web", "test_life_garden_and_market", "test_action_games_finish",
 	]:
 		_count += 1
 		call(t)
@@ -220,3 +221,14 @@ func test_life_garden_and_market() -> void:
 	check(Life.sell(D, l, "rau-muong").ok and l.xu == 13, "sell rau muống for 3 xu")
 	check(Life.buy(D, l, "hat-bi").ok and l.xu == 11, "buy hạt bí for 2 xu")
 	check(not Life.sell(D, l, "soi").ok, "sỏi is not for sale")
+
+
+## Bots on both sides: every real-time game ends, and the còn ring sits where 0.55 power goes through.
+func test_action_games_finish() -> void:
+	check(absf(Action.throw_height(0.55) - Action.H) < 0.55, "a 0.55 throw goes through the ring")
+	for game in ["keo-co", "nem-con", "nhay-day"]:
+		var g := Action.create(game, 2, 1); g.players[0].bot = true
+		var n := 0
+		while not g.over and n < 4000:
+			Action.step(g, 0.05); n += 1
+		check(g.over, "%s finishes (%d steps)" % [game, n])

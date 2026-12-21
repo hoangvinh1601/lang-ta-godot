@@ -5,7 +5,7 @@ func _init():
 	var v = load("res://scripts/render/tug_view.gd").new(); v.per_side = 2; v.level = 2
 	root.add_child(v)
 	for i in 5: await process_frame
-	for p in v.g.players: p.next = 999.0
+	v.g.s.next = 999.0
 	for i in 140:
 		var ph: float = fmod(v.g.s.beat, 1.0)
 		if ph < 0.05 or ph > 0.97: v._pull()

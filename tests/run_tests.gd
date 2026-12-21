@@ -243,7 +243,7 @@ func test_action_games_finish() -> void:
 ## Kéo co: pulling on the beat moves the rope further than mashing, which runs you out of breath.
 func _tug_human(style: String) -> float:
 	var g := Action.create("keo-co", 1, 1); g.players[1].bot = false # nobody on the other side
-	for p in g.players: p.next = 999.0
+	g.s.next = 999.0
 	var me: Dictionary = g.players[0]; var t := 0.0
 	while t < 12.0:
 		var ph: float = fmod(g.s.beat, 1.0)
@@ -258,32 +258,37 @@ func test_tug_beat_beats_mashing() -> void:
 	check(beat > mash, "on the beat %.2f m beats mashing %.2f m" % [beat, mash])
 
 
-## Every player gets mini games at random times; teammates never get the same kind at once.
+## Mini games come at random times for everyone at once; teammates never get the same kind;
+## while they are on, nobody can pull and the rope does not move.
 func test_tug_minis_random_and_distinct() -> void:
-	var seen := {}; var times := {}
+	var seen := {}; var starts := {}
 	for r in 6:
 		var g := Action.create("keo-co", 3, 2); g.players[0].bot = true
 		var roles: Array = g.players.filter(func(p): return p.team == 1).map(func(p): return p.role)
 		check(roles == ["keo", "tru", "ho"], "team roles %s" % [roles])
 		while not g.over:
-			for e in Action.step(g, 0.05):
-				if e.begins_with("mini:"):
-					var k: String = e.split(":")[2]; seen[k] = true; times[snappedf(g.time, 0.5)] = true
-					var p: Dictionary = g.players.filter(func(o): return o.id == e.split(":")[1])[0]
-					var same: Array = g.players.filter(func(o): return o.team == p.team and o.id != p.id and o.mini == k)
-					check(same.is_empty(), "teammates have different mini games")
+			var rope: float = g.s.rope
+			var ev := Action.step(g, 0.05)
+			if Tug.paused(g) and not "freeze" in ev:
+				check(absf(g.s.rope - rope) < 0.0001, "the rope holds still during mini games")
+				check(Action.act(g, g.players[1], {"tap": true}) == "", "nobody can pull during mini games")
+			if "freeze" in ev:
+				starts[snappedf(g.s.pulled, 0.5)] = true
+				for t in [1, 2]:
+					var kinds: Array = g.players.filter(func(p): return p.team == t).map(func(p): return p.mini)
+					check(kinds.size() == 3 and kinds[0] != kinds[1] and kinds[1] != kinds[2] and kinds[0] != kinds[2], "teammates have different mini games %s" % [kinds])
+					for k in kinds: seen[k] = true
 	check(seen.size() == 3, "all three kinds turn up: %s" % [seen.keys()])
-	check(times.size() > 10, "minis come at many different times")
+	check(starts.size() > 4, "pauses come at different times: %s" % [starts.keys()])
 
 
 func test_tug_harder_bots_win_more() -> void:
-	var idle := Action.create("keo-co", 1, 2); idle.players[0].next = 999.0; idle.players[1].next = 999.0
+	var idle := Action.create("keo-co", 1, 2); idle.s.next = 999.0
 	while not idle.over: Action.step(idle, 0.05)
 	check(idle.winner == 2, "standing still loses to the bot")
 	var won := 0
 	for r in 5:
-		var g := Action.create("keo-co", 1, 1); var me: Dictionary = g.players[0]
-		for p in g.players: p.next = 999.0
+		var g := Action.create("keo-co", 1, 1); var me: Dictionary = g.players[0]; g.s.next = 999.0
 		while not g.over:
 			var ph: float = fmod(g.s.beat, 1.0)
 			if ph < 0.03 or ph > 0.985: Action.act(g, me, {"tap": true})

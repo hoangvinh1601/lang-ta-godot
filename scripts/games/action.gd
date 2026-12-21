@@ -89,7 +89,7 @@ static func step(g: Dictionary, dt: float) -> Array:
 	var s: Dictionary = g.s; var w := 0
 	match g.game:
 		"keo-co":
-			if absf(s.rope) >= Tug.WIN - 0.001: w = 1 if s.rope < 0 else 2
+			w = Tug.winner(g) # also ends on time: 45 s of pulling, mini game pauses not counted
 		"nem-con":
 			if not s.ball.is_empty():
 				s.ball.t += dt
@@ -110,7 +110,7 @@ static func step(g: Dictionary, dt: float) -> Array:
 			if not alive.call(1) or not alive.call(2): w = 1 if alive.call(1) else (2 if alive.call(2) else -1)
 	if w != 0:
 		g.over = true; g.winner = maxi(w, 0)
-	elif SECONDS[g.game] > 0 and g.time >= SECONDS[g.game]:
+	elif g.game != "keo-co" and SECONDS[g.game] > 0 and g.time >= SECONDS[g.game]:
 		g.over = true
 		match g.game:
 			"keo-co": g.winner = 0 if absf(s.rope) < 0.05 else (1 if s.rope < 0 else 2)

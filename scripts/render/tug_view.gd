@@ -166,8 +166,7 @@ func _open_mini(kind: String) -> void:
 func _mini_done(ok: bool) -> void:
 	panel.visible = false
 	Action.act(g, me, {"mini": ok})
-	if ok:
-		_say("Thêm sức! " + Tug.BOOST[me.role], Color("#3fae4f")); _sfx("coin", 0.6)
+	_say("Xong! Chờ mọi người làm xong" if ok else "Chưa được, chờ lượt sau", Color("#3fae4f") if ok else Color("#9b7b5a"))
 
 
 func _person(p: Dictionary) -> Node3D:
@@ -184,6 +183,13 @@ func _process(dt: float) -> void:
 	for e in Action.step(g, dt):
 		var bits: PackedStringArray = e.split(":")
 		if bits[0] == "mini" and bits[1] == "me": _open_mini(bits[2])
+		elif e == "freeze":
+			feed.text = "Cả hai đội dừng kéo, giữ chặt dây: ai cũng làm mini game!"; feed.visible = true
+		elif e == "resume":
+			if panel.visible: panel.visible = false # time is up for the cards still open
+			feed.text = "Kéo tiếp!"; get_tree().create_timer(1.5).timeout.connect(func(): feed.visible = false)
+		elif bits[0] == "boost" and bits[1] == "me":
+			_say("Thêm sức! " + Tug.BOOST[me.role], Color("#3fae4f")); _sfx("coin", 0.6)
 		elif bits[0] == "boost" and bits[1] != "me":
 			var p: Dictionary = g.players.filter(func(o): return o.id == bits[1])[0]
 			feed.text = ("Bạn cùng đội" if p.team == 1 else "Đội kia") + " thắng mini game: " + Tug.BOOST[p.role]; feed.visible = true
@@ -215,12 +221,13 @@ func _process(dt: float) -> void:
 	_shake = maxf(0.0, _shake - dt); cam.h_offset = randf_range(-0.04, 0.04) * _shake * 4.0
 	_pop_t -= dt; pop.modulate.a = clampf(_pop_t / 0.3, 0.0, 1.0)
 	breath.value = me.stam; breath.modulate = Color("#eb4b3d") if me.stam < 0.25 else Color.WHITE
-	pull_btn.disabled = me.mini != "" or me.slip > 0
-	pull_btn.text = "Trượt chân…" if me.slip > 0 else ("Kéo!" if not me.brace else "Đang ghì")
+	var hold := Tug.paused(g)
+	pull_btn.disabled = hold or me.slip > 0; brace_btn.disabled = hold
+	pull_btn.text = "Đang giữ dây" if hold else ("Trượt chân…" if me.slip > 0 else ("Kéo!" if not me.brace else "Đang ghì"))
 	meter.queue_redraw(); ring.queue_redraw()
 	if not g.over:
 		var buff := " · đang được tăng sức" if Tug._team_buff(g, 1, "keo") or Tug._team_buff(g, 1, "tru") or Tug._team_buff(g, 1, "ho") else ""
-		status.text = "Còn %ds · dây căng %d%%%s" % [maxi(0, ceili(Tug.SECONDS - g.time)), roundi(ten * 100), buff]
+		status.text = ("Mini game · còn %ds" % maxi(0, ceili(g.s.pause))) if Tug.paused(g) else "Còn %ds · dây căng %d%%%s" % [ceili(Tug.left(g)), roundi(ten * 100), buff]
 	elif not has_meta("ended"):
 		set_meta("ended", true); panel.visible = false
 		var text := "Đội bạn thắng!" if g.winner == 1 else ("Đội kia thắng" if g.winner == 2 else "Hoà")

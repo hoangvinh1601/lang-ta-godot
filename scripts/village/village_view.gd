@@ -639,7 +639,10 @@ func _process(dt: float) -> void:
 	t += dt
 	_fps_t += dt
 	if _fps_t > 1.0 and OS.has_feature("web"):
-		_fps_t = 0.0; JavaScriptBridge.eval("window.langtaFps = %d" % Engine.get_frames_per_second())
+		_fps_t = 0.0
+		var P := Performance
+		JavaScriptBridge.eval("window.langtaFps = %d; window.langtaPerf = %s" % [Engine.get_frames_per_second(), JSON.stringify({"process_ms": P.get_monitor(P.TIME_PROCESS) * 1000.0, "physics_ms": P.get_monitor(P.TIME_PHYSICS_PROCESS) * 1000.0,
+			"draws": P.get_monitor(P.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), "prims": P.get_monitor(P.RENDER_TOTAL_PRIMITIVES_IN_FRAME), "objects": P.get_monitor(P.RENDER_TOTAL_OBJECTS_IN_FRAME), "nodes": P.get_monitor(P.OBJECT_NODE_COUNT)})])
 	# a weak machine: after 3 s under 40 fps, draw at 75% and drop shadows (for this visit only)
 	if _sun and _sun.shadow_enabled and t > 5.0:
 		_slow = _slow + dt if Engine.get_frames_per_second() < 40 else 0.0

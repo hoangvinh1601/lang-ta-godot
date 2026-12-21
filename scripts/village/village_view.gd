@@ -44,13 +44,16 @@ func _world() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#b8c8a0")
 	env.ambient_light_energy = 0.55
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.fog_enabled = true; env.fog_light_color = Color("#e9dcc0"); env.fog_density = 0.0015
+	# The light web renderer lights in sRGB without HDR, so a filmic curve only bleaches it: keep it linear there.
+	var full := str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) == "forward_plus" and not OS.has_feature("web")
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC if full else Environment.TONE_MAPPER_LINEAR
+	if not full: env.ambient_light_energy = 0.35
+	env.fog_enabled = true; env.fog_light_color = Color("#e9dcc0"); env.fog_density = 0.0015 if full else 0.0008
 	env.ssao_enabled = str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) == "forward_plus" # PCs get soft contact shadows
 	env.glow_enabled = false # the web renderer washes everything out with glow
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	var sun := DirectionalLight3D.new()
-	sun.light_color = Color("#ffe2b8"); sun.light_energy = 0.95
+	sun.light_color = Color("#ffe2b8"); sun.light_energy = 0.95 if full else 0.75
 	sun.rotation_degrees = Vector3(-48, 35, 0)
 	sun.shadow_enabled = true; sun.directional_shadow_max_distance = 90
 	add_child(sun)

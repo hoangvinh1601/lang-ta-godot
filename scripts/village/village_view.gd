@@ -123,8 +123,9 @@ func _mat(c: String) -> StandardMaterial3D:
 			tm.uv1_scale = Vector3.ONE / sdef[2]; tm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			_mats[c] = tm
 		return _mats[c]
-	var m := StandardMaterial3D.new(); m.albedo_color = Color(c); m.roughness = 0.9
-	return m
+	if not _mats.has(c): # one material per colour, so the merge joins everything of that colour in a square
+		var m := StandardMaterial3D.new(); m.albedo_color = Color(c); m.roughness = 0.9; _mats[c] = m
+	return _mats[c]
 
 
 func _box(size: Vector3, c: String, at: Vector3, parent: Node3D = self) -> MeshInstance3D:
@@ -187,6 +188,7 @@ func _vertex_colours(n: Node) -> void: # Polygon World and the villagers carry o
 ## Static batching: the web renderer draws each mesh on its own, so a village of separate boxes and
 ## models costs over a thousand draw calls a frame and stutters. Merge every mesh that never moves into
 ## one mesh per material. Things that change (plants, pebble heaps, the gate roof) stay apart.
+const BATCH := 46.0 # metres per merged square: big enough to keep the count of things to draw low, small enough to skip what is behind
 func _batch() -> void:
 	var keep := {}
 	for n in plot_nodes.values() + pile_nodes.values(): keep[n] = true
@@ -207,16 +209,16 @@ func _batch() -> void:
 		for sfc in mi.mesh.get_surface_count():
 			var mat: Material = mi.material_override if mi.material_override else mi.get_active_material(sfc)
 			var arr: Array = mi.mesh.surface_get_arrays(sfc)
-			# merged per 24 m square, so what is behind the camera or far away is still skipped (one island-wide mesh was drawn whole every frame, three times with shadows)
-			var cell := Vector2i(floori(xf.origin.x / 24.0), floori(xf.origin.z / 24.0))
+			# merged per square, so what is behind the camera or far away is still skipped (one island-wide mesh was drawn whole every frame, three times with shadows)
+			var cell := Vector2i(floori(xf.origin.x / BATCH), floori(xf.origin.z / BATCH))
 			var key := [mat, cell, str([arr[Mesh.ARRAY_COLOR] != null, arr[Mesh.ARRAY_TEX_UV] != null, arr[Mesh.ARRAY_TANGENT] != null, arr[Mesh.ARRAY_TEX_UV2] != null])]
 			if not groups.has(key):
 				var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); groups[key] = st
-			groups[key].append_from(mi.mesh, sfc, Transform3D(Basis(), -Vector3(cell.x * 24.0 + 12.0, 0, cell.y * 24.0 + 12.0)) * xf)
+			groups[key].append_from(mi.mesh, sfc, Transform3D(Basis(), -Vector3((cell.x + 0.5) * BATCH, 0, (cell.y + 0.5) * BATCH)) * xf)
 		if mi.get_child_count() > 0: mi.mesh = null # a roof, a swing seat or a bell hangs under it: keep the node
 		else: mi.queue_free()
 	for key in groups:
-		var mid := Vector3(key[1].x * 24.0 + 12.0, 0, key[1].y * 24.0 + 12.0)
+		var mid := Vector3((key[1].x + 0.5) * BATCH, 0, (key[1].y + 0.5) * BATCH)
 		var out := MeshInstance3D.new(); out.mesh = groups[key].commit(); out.material_override = key[0]; out.position = mid
 		if not _t("novr"): out.visibility_range_end = 110.0; out.visibility_range_end_margin = 10.0
 		add_child(out)
@@ -454,15 +456,18 @@ func _plant_mesh(name: String) -> Array: # [mesh, height, texture] from a Quater
 ## Many copies of one small plant, split into 16 m squares that are culled outside the view and
 ## past `far` metres. One big MultiMesh of 9,000 tufts made every frame draw ~3 million triangles,
 ## which froze laptops with built-in graphics.
+## Squares of 32 m: a few hundred MultiMeshes in all. (16 m squares made 700, and past about 1,500 things to draw
+## the web build's culling lost track and drew an empty village on an Intel UHD.)
+const CELL := 32.0
 func _scatter(parent: Node3D, mesh: Mesh, mat: Material, xf: Array, far := 30.0) -> void:
 	var cells := {}
 	for t in xf:
-		var key := Vector2i(floori(t.origin.x / 16.0), floori(t.origin.z / 16.0))
+		var key := Vector2i(floori(t.origin.x / CELL), floori(t.origin.z / CELL))
 		if not cells.has(key): cells[key] = []
 		cells[key].append(t)
 	for key in cells:
 		var list: Array = cells[key]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = list.size()
-		var mid := Vector3.ZERO if _t("nomid") else Vector3(key.x * 16.0 + 8.0, 0, key.y * 16.0 + 8.0) # the range is measured from the node, so each square sits at its own middle
+		var mid := Vector3.ZERO if _t("nomid") else Vector3((key.x + 0.5) * CELL, 0, (key.y + 0.5) * CELL) # the range is measured from the node, so each square sits at its own middle
 		for i in list.size(): mm.set_instance_transform(i, Transform3D(list[i].basis, list[i].origin - mid))
 		var mi := MultiMeshInstance3D.new(); mi.position = mid; mi.multimesh = mm; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if not _t("novr"): mi.visibility_range_end = far; mi.visibility_range_end_margin = 4.0; mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED

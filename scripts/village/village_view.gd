@@ -45,7 +45,7 @@ func _world() -> void:
 	env.ambient_light_energy = 0.9
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.fog_enabled = true; env.fog_light_color = Color("#f4e3c4"); env.fog_density = 0.006
-	env.ssao_enabled = RenderingServer.get_current_rendering_method() == "forward_plus" # PCs get soft contact shadows
+	env.ssao_enabled = str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) == "forward_plus" # PCs get soft contact shadows
 	env.glow_enabled = true
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	var sun := DirectionalLight3D.new()

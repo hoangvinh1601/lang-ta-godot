@@ -308,15 +308,20 @@ func test_minis_can_be_won() -> void:
 				if not m.done and Minis.swap(m, Vector2i(x, y), Vector2i(x + 1, y)) > 0: pass
 				if not m.done and y < Minis.N3 - 1: Minis.swap(m, Vector2i(x, y), Vector2i(x, y + 1))
 	check(m.ok, "ghép ba won by trying swaps")
-	var b := Minis.create("xep"); var placed := true
-	while not b.done and placed:
-		placed = false
-		for i in b.pieces.size():
-			for y in Minis.B:
-				for x in Minis.B:
-					if not placed and Minis.place(b, i, Vector2i(x, y)) >= 0: placed = true
-			if placed: break
-	check(b.ok, "xếp gạch can close a line")
+	for r in 20: # a player who looks for the move that closes a line, else drops a piece anywhere
+		var b := Minis.create("xep"); var n := 0
+		while not b.done and n < 40:
+			n += 1; var best := []
+			for i in b.pieces.size():
+				for y in Minis.B:
+					for x in Minis.B:
+						if not Minis.fits(b, b.pieces[i], Vector2i(x, y)): continue
+						var c := {"mat": b.mat.duplicate(true), "pieces": b.pieces.duplicate(true), "score": 0, "goal": 1, "done": false, "ok": false}
+						var lines := Minis.place(c, i, Vector2i(x, y))
+						if best.is_empty() or lines > best[3]: best = [i, x, y, lines]
+			if best.is_empty(): break
+			Minis.place(b, best[0], Vector2i(best[1], best[2]))
+		check(b.ok, "xếp gạch can close a line")
 	var n := Minis.create("nut")
 	while not n.done:
 		if n.x > n.zone + 0.02 and n.x < n.zone + n.w - 0.02: Minis.tap(n)

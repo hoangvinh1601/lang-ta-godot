@@ -117,6 +117,14 @@ static func fits(m: Dictionary, piece: Array, at: Vector2i) -> bool:
 	return true
 
 
+static func _any_fits(m: Dictionary) -> bool:
+	for pc in m.pieces:
+		for y in B:
+			for x in B:
+				if fits(m, pc, Vector2i(x, y)): return true
+	return false
+
+
 ## Place piece i with its first cell at `at`. Returns lines cleared, or -1 if it does not fit.
 static func place(m: Dictionary, i: int, at: Vector2i) -> int:
 	if m.done or i < 0 or i >= m.pieces.size() or not fits(m, m.pieces[i], at): return -1
@@ -131,7 +139,8 @@ static func place(m: Dictionary, i: int, at: Vector2i) -> int:
 	for c in cols:
 		for y in B: m.mat[y][c] = false
 	m.score += rows.size() + cols.size()
-	if m.pieces.is_empty() and m.score < m.goal: m.pieces = [SHAPES[4].duplicate(), SHAPES[0].duplicate(), SHAPES[1].duplicate()] # never stuck with nothing
+	if m.score < m.goal and (m.pieces.is_empty() or not _any_fits(m)): # never stuck: fresh small pieces
+		m.pieces = [SHAPES[4].duplicate(), SHAPES[0].duplicate(), SHAPES[2].duplicate()]
 	_check(m)
 	return rows.size() + cols.size()
 

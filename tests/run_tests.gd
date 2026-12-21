@@ -9,6 +9,7 @@ const Arena := preload("res://scripts/game/arena_state.gd")
 const LocalSession := preload("res://scripts/game/local_session.gd")
 const Oaq := preload("res://scripts/games/oaq.gd")
 const Ganh := preload("res://scripts/games/ganh.gd")
+const Life := preload("res://scripts/village/life.gd")
 
 var _fails := 0
 var _count := 0
@@ -21,6 +22,7 @@ func _init() -> void:
 		"test_items_spawn_off_board", "test_pick_and_place", "test_turn_timeout",
 		"test_bot_matches_finish", "test_classic_session_finishes",
 		"test_oaq_same_as_web", "test_oaq_bots_finish", "test_ganh_same_as_web", "test_ganh_bots_finish",
+		"test_life_same_goals_as_web", "test_life_garden_and_market",
 	]:
 		_count += 1
 		call(t)
@@ -193,3 +195,28 @@ func test_ganh_bots_finish() -> void:
 			break
 		Ganh.apply(g, turn, m); turn = 3 - turn
 	check(Ganh.count(g, 1) + Ganh.count(g, 2) == 16, "ganh keeps 16 pieces on the board")
+
+
+func _data() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/village.json"))
+
+
+## Same three goals on the same day as the web build (numbers from node on src/game/daily.js).
+func test_life_same_goals_as_web() -> void:
+	var D := _data(); var l := Life.new_life()
+	var a := Life.goals(D, l, "2026-12-21").map(func(g): return g.kind)
+	var b := Life.goals(D, l, "2026-12-22").map(func(g): return g.kind)
+	check(a == ["gift", "harvest", "talk"] and b == ["stones", "harvest", "talk"], "daily goals match web: %s %s" % [a, b])
+	var start: int = l.xu
+	for g in Life.goals(D, l, "2026-12-22"):
+		Life.progress(D, l, g.kind, g.need, "2026-12-22")
+	check(l.xu == start + 20, "three goals pay 20 xu")
+
+
+func test_life_garden_and_market() -> void:
+	var D := _data(); var l := Life.new_life()
+	check(Life.plant(D, l, "plot-0", "hat-rau", 0.0).ok, "plant a seed")
+	check(not Life.harvest(D, l, "plot-0", 10.0).ok and Life.harvest(D, l, "plot-0", 41.0).ok, "rau muống is ripe after 40 s")
+	check(Life.sell(D, l, "rau-muong").ok and l.xu == 13, "sell rau muống for 3 xu")
+	check(Life.buy(D, l, "hat-bi").ok and l.xu == 11, "buy hạt bí for 2 xu")
+	check(not Life.sell(D, l, "soi").ok, "sỏi is not for sale")

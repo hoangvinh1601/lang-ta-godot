@@ -14,6 +14,8 @@ const VillageView := preload("res://scripts/village/village_view.gd")
 const PrefsScript := preload("res://scripts/ui/prefs.gd")
 const Minimap := preload("res://scripts/village/minimap.gd")
 const FolkBoard := preload("res://scripts/render/folk_board.gd")
+const VillageUI := preload("res://scripts/village/village_ui.gd")
+const Life := preload("res://scripts/village/life.gd")
 const CREDITS := "Mô hình: Kenney, Quaternius (CC0), Polygon World Vietnam. Bề mặt và bầu trời: Poly Haven (CC0). Nhạc: Pixabay. Âm thanh: Kenney RPG Audio (CC0)."
 
 const GAMES := [
@@ -151,6 +153,11 @@ func village() -> void:
 	st.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); st.position = Vector2(24, -154)
 	village_node.stick = st
 	var mm := Minimap.new(); mm.view = village_node; root.add_child(mm)
+	var hud := VillageUI.new(); hud.view = village_node; hud.prefs = prefs; root.add_child(hud)
+	hud.play_game.connect(func(g):
+		if g in ["o-an-quan", "co-ganh"]: village_node.queue_free(); village_node = null; folk(g, 1)
+		elif g == "caro": village_node.queue_free(); village_node = null; pick.style = "classic"; setup()
+		else: _toast("Trò này sắp có trên bản Godot, bản web đã chơi được"))
 
 
 func games() -> void:
@@ -418,9 +425,19 @@ func folk(game: String, level: int) -> void:
 	fb.status.connect(func(t): st.text = t)
 	fb.done.connect(func(w, t):
 		prefs.sfx("coin" if w == 1 else "drop", 0.6)
+		_village_reward(w == 1)
 		var again := Style.button("Chơi lại", func(): folk(game, level), true)
 		again.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); again.position = Vector2(-80, -90); root.add_child(again))
 	root.add_child(fb); root.add_child(top)
+
+
+## A finished game counts for today's goals, and a win pays 5 xu, as on the web build.
+func _village_reward(won: bool) -> void:
+	var D = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/village.json"))
+	var l := Life.load_life(D)
+	if won: l.xu += 5
+	Life.progress(D, l, "game")
+	Life.save(l)
 
 
 func stop_session() -> void:

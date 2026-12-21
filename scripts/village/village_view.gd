@@ -20,6 +20,8 @@ var face := PI
 var stick: Control = null
 var prefs: Node = null
 var _step := 0.0
+var plot_nodes := {} # garden plot id -> the plant growing on it
+var pile_nodes := {} # pebble pile id -> its pebbles, hidden while it grows back
 var _front := false # test view: ?front in the page address puts the camera low, in front of the player
 var npcs: Array = []
 var t := 0.0
@@ -33,6 +35,7 @@ func _ready() -> void:
 	for p in data.PROPS:
 		_prop(p)
 	_nature()
+	_spots()
 	_people()
 	pos = Vector3(data.SPAWN.x, 0, data.SPAWN.z)
 	if OS.has_feature("web") and "front" in str(JavaScriptBridge.eval("location.search")):
@@ -294,6 +297,50 @@ func _nature() -> void:
 	src.free()
 
 
+# --- places to do things: garden plots, fishing spots, pebble piles, big stones -------------------
+const READY_KINDS := ["plot", "fish", "pile", "big"]
+
+func _spots() -> void:
+	for sp in data.get("SPOTS", []):
+		var g := Node3D.new(); g.position = Vector3(sp.x, 0, sp.z); add_child(g)
+		match sp.kind:
+			"plot":
+				_box(Vector3(2.2, 0.16, 2.2), "#8a5a33", Vector3(0, 0.08, 0), g)
+				var plant := Node3D.new(); plant.position.y = 0.16; g.add_child(plant); plot_nodes[sp.id] = plant
+			"pile", "big":
+				var heap := Node3D.new(); g.add_child(heap); pile_nodes[sp.id] = heap
+				if sp.kind == "pile":
+					for i in 4:
+						var o := _model("res://assets/models/nature/Pebble_Round_%d.glb" % (i + 1), 0, 0.5)
+						o.position = Vector3(cos(i * 1.7) * 0.35, 0, sin(i * 1.7) * 0.35); heap.add_child(o)
+				else:
+					heap.add_child(_model("res://assets/models/nature/Rock_Medium_1.glb", 0, 0.9))
+				var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.75; tm.outer_radius = 0.85; ring.mesh = tm
+				ring.material_override = _mat("#ffd54a"); ring.position.y = 0.03; ring.scale.y = 0.2; g.add_child(ring)
+			"fish":
+				_box(Vector3(1.4, 0.15, 2.2), "#b7793f", Vector3(0, 0.25, 0), g)
+		var sign := _label(g, 2.0 if sp.kind != "plot" else 1.4, 34)
+		sign.text = str(data.SPOT_NAME.get(sp.kind, sp.kind)) + ("" if sp.kind in READY_KINDS else " · sắp có")
+
+
+## Draw what grows on a plot: k from 0 (just planted) to 1 (ripe).
+func show_plot(id: String, seed: String, k: float) -> void:
+	var p: Node3D = plot_nodes.get(id)
+	if p == null:
+		return
+	for c in p.get_children(): c.queue_free()
+	if seed == "":
+		return
+	var ripe := k >= 1.0; var green := "#5fbf3a" if seed == "hat-rau" else "#4a9a2a"
+	for i in 4:
+		var at := Vector3(-0.5 + (i % 2) * 1.0, 0, -0.5 + (i / 2) * 1.0)
+		if ripe and seed == "hat-bi":
+			_ball(0.32, "#e8862a", at + Vector3(0, 0.25, 0), p)
+		else:
+			var h := 0.15 + 0.55 * clampf(k, 0, 1)
+			_cyl(0.05, h, green, at + Vector3(0, h / 2, 0), p, 0.12 if ripe else 0.03)
+
+
 # --- people ------------------------------------------------------------------------------------
 var _anim_lib: AnimationLibrary
 
@@ -345,16 +392,72 @@ func _people() -> void:
 		npcs.append(e)
 
 
-func _npc_at(m: Dictionary) -> Vector3:
+## Busy villagers finish their work first (the web build's activity()): busy for a while, then free.
+func activity(n: Dictionary) -> Dictionary:
+	var a = n.get("activity")
+	if not a is Dictionary:
+		return {"busy": false, "left": 0.0}
+	var c := fmod(t + float(a.get("offset", 0)), float(a.busy + a.free))
+	return {"busy": true, "left": a.busy - c} if c < a.busy else {"busy": false, "left": 0.0}
+
+
+## Moving villagers only move while busy; on their break they stop where they are (as on the web).
+func _work_time(n: Dictionary) -> float:
+	var a = n.get("activity")
+	if not a is Dictionary:
+		return t
+	var cyc: float = a.busy + a.free; var k := t + float(a.get("offset", 0)); var c := floorf(k / cyc)
+	return c * a.busy + minf(k - c * cyc, a.busy)
+
+
+func _npc_at(n: Dictionary) -> Vector3:
+	var m: Dictionary = n.move; var w := _work_time(n)
 	match m.type:
 		"line":
 			var len := Vector2(m.bx - m.ax, m.bz - m.az).length()
-			var k := fmod(t * m.speed, len * 2.0); var u := k / len if k < len else 2.0 - k / len
+			var k := fmod(w * m.speed, len * 2.0); var u := k / len if k < len else 2.0 - k / len
 			return Vector3(lerp(float(m.ax), float(m.bx), u), 0, lerp(float(m.az), float(m.bz), u))
 		"loop":
-			var a: float = t * m.speed / m.r
+			var a: float = w * m.speed / m.r
 			return Vector3(m.cx + cos(a) * m.r, 0, m.cz + sin(a) * m.r)
 	return Vector3(m.x, 0, m.z)
+
+
+# --- talking: speech bubbles and "busy" tags as text in the 3D world ----------------------------
+func _label(parent: Node3D, y: float, size := 46) -> Label3D:
+	var l := Label3D.new(); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true
+	l.font_size = size; l.outline_size = 14; l.modulate = Color("#3b2412"); l.outline_modulate = Color("#fff8e1")
+	l.width = 520; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.position.y = y; l.pixel_size = 0.004
+	parent.add_child(l)
+	return l
+
+
+## Show a line over a villager (by id) or over the player ("me") for some seconds.
+func say(id: String, text: String, secs := 4.0) -> void:
+	var who: Node3D = player if id == "me" else null
+	for e in npcs:
+		if e.n.id == id: who = e.body
+	if who == null:
+		return
+	if not who.has_meta("bubble"):
+		who.set_meta("bubble", _label(who, 3.4))
+	var b: Label3D = who.get_meta("bubble"); b.text = text; b.visible = true
+	b.set_meta("until", t + secs)
+
+
+## The nearest villager or spot within reach of the player, or {}.
+func near() -> Dictionary:
+	var best := {}; var bd := 2.6
+	for e in npcs:
+		var d: float = Vector2(e.body.position.x - pos.x, e.body.position.z - pos.z).length()
+		if d < bd:
+			bd = d; best = {"npc": e}
+	var sr: float = data.get("SPOT_RANGE", 1.8) + 0.6
+	for sp in data.get("SPOTS", []):
+		var d := Vector2(sp.x - pos.x, sp.z - pos.z).length()
+		if d < minf(bd, sr):
+			bd = d; best = {"spot": sp}
+	return best
 
 
 # --- walking -----------------------------------------------------------------------------------
@@ -402,11 +505,28 @@ func _process(dt: float) -> void:
 		if anim.current_animation != want and anim.has_animation(want):
 			anim.play(want, 0.2)
 	for e in npcs:
-		var q := _npc_at(e.n.move)
+		var q := _npc_at(e.n)
 		var dq: Vector3 = q - e.body.position
-		if dq.length() > 0.001:
+		var walking := dq.length() > 0.001
+		if walking:
 			e.body.rotation.y = atan2(dq.x, dq.z)
+		elif e.n.move.type == "still" and e.n.move.has("face"):
+			e.body.rotation.y = e.n.move.face
 		e.body.position = q
+		var act := activity(e.n)
+		if e.ap:
+			var want := "walk" if walking else ("interact-right" if act.busy else "idle")
+			if e.ap.current_animation != want and e.ap.has_animation(want): e.ap.play(want, 0.25)
+		if e.n.get("activity") is Dictionary: # a small tag: busy for how long, or free to talk
+			if not e.has("tag"): e.tag = _label(e.body, 3.0, 30)
+			var far: bool = Vector2(q.x - pos.x, q.z - pos.z).length() > 16
+			var bub = e.body.get_meta("bubble") if e.body.has_meta("bubble") else null
+			e.tag.visible = not far and not (bub and bub.visible)
+			e.tag.text = ("Đang %s · %ds" % [e.n.activity.name, ceili(act.left)]) if act.busy else "%s rảnh, lại nói chuyện" % e.n.name
+	for who in [player] + npcs.map(func(x): return x.body):
+		if who.has_meta("bubble"):
+			var b: Label3D = who.get_meta("bubble")
+			if b.visible and t > float(b.get_meta("until", 0.0)): b.visible = false
 	# camera: behind and above, eased
 	var target := pos + Vector3(0, 1.6, 0)
 	var want_pos := pos - fwd * (4.0 if _front else 8.5) + Vector3(0, 1.4 if _front else 6.2, 0)

@@ -1,10 +1,22 @@
 extends SceneTree
+## Headless: build the village with its HUD, walk to a garden plot and a pebble pile, use them.
 func _init():
-	var V = load("res://scripts/village/village_view.gd")
-	var v = V.new()
+	var v = load("res://scripts/village/village_view.gd").new()
+	var P = load("res://scripts/ui/prefs.gd").new(); root.add_child(P)
+	v.prefs = P
 	root.add_child(v)
-	await process_frame
+	var ui = load("res://scripts/village/village_ui.gd").new(); ui.view = v; ui.prefs = P; root.add_child(ui)
 	for i in 30:
 		await process_frame
 	print("village ok: colliders ", v.colliders.size(), " npcs ", v.npcs.size(), " anim ", v.anim != null, " player at ", v.pos)
+	var xu0: int = ui.life.xu
+	for id in ["plot-0", "pile-0"]:
+		var sp = v.data.SPOTS.filter(func(s): return s.id == id)[0]
+		v.pos = Vector3(sp.x + 0.5, 0, sp.z); await process_frame; await process_frame
+		var label: String = ui.act.text
+		ui.do_act()
+		print(id, ": ", label, " -> bag ", ui.life.bag)
+	var n = v.npcs[1]
+	v.pos = n.body.position + Vector3(1, 0, 0); await process_frame; await process_frame
+	print("near npc: ", ui.act.text)
 	quit()

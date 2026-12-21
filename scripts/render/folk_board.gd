@@ -30,7 +30,7 @@ var _arrows: Array = []
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	s = Oaq.initial() if game == "o-an-quan" else Ganh.initial()
 	if game == "o-an-quan":
 		for d in [-1, 1]:

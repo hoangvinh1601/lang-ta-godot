@@ -28,6 +28,7 @@ static func theme() -> Theme:
 	t.set_stylebox("hover", "Button", _box(Color("#fff3c4")))
 	t.set_stylebox("pressed", "Button", _box(SUN))
 	t.set_stylebox("disabled", "Button", _box(Color(1, 1, 1, 0.5)))
+	t.set_color("font_disabled_color", "Button", Color(INK, 0.55))
 	t.set_stylebox("normal", "LineEdit", _box(Color.WHITE, 12))
 	t.set_stylebox("panel", "PanelContainer", _box(PAPER))
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:

@@ -96,6 +96,7 @@ func _world() -> void:
 	sun.light_color = Color("#ffe2b4"); sun.light_energy = 1.1 if full else 0.24 # warm mid-afternoon: golden, without dark sides
 	sun.rotation_degrees = Vector3(-42, 50, 0)
 	sun.shadow_enabled = (prefs == null or prefs.shadows()) and not _off("shadow"); sun.directional_shadow_max_distance = 32; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if _t("pssm") else DirectionalLight3D.SHADOW_ORTHOGONAL
+	if not sun.shadow_enabled: sun.light_energy = 0.62 # the web renderer lights a shadowless sun far more weakly: same look either way
 	add_child(sun)
 	cam = Camera3D.new(); cam.fov = 55; cam.near = 0.15; cam.far = 260; add_child(cam) # near 0.15: no walls cut open close to the lens
 
@@ -755,11 +756,6 @@ func _process(dt: float) -> void:
 		JavaScriptBridge.eval("window.langtaFps = %d; window.langtaPerf = %s" % [Engine.get_frames_per_second(), JSON.stringify({"process_ms": P.get_monitor(P.TIME_PROCESS) * 1000.0, "physics_ms": P.get_monitor(P.TIME_PHYSICS_PROCESS) * 1000.0,
 			"draws": P.get_monitor(P.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), "prims": P.get_monitor(P.RENDER_TOTAL_PRIMITIVES_IN_FRAME), "objects": P.get_monitor(P.RENDER_TOTAL_OBJECTS_IN_FRAME), "nodes": P.get_monitor(P.OBJECT_NODE_COUNT),
 			"pos": str(pos.snapped(Vector3.ONE * 0.1)), "cam": str(cam.global_position.snapped(Vector3.ONE * 0.1)), "props": walled.size(), "first": first, "seen": find_children("*", "GeometryInstance3D", true, false).filter(func(x): return x.is_visible_in_tree()).size(), "pv": player.is_visible_in_tree(), "ppos": str(player.global_position.snapped(Vector3.ONE * 0.1)), "vp": str(get_viewport().size), "cams": get_viewport().find_children("*", "Camera3D", true, false).size(), "nan": _bad_nodes(), "mine": get_viewport().get_camera_3d() == cam, "near": cam.near, "far": cam.far, "env": str(get_viewport().world_3d.environment != null) if get_viewport().world_3d else "-"})])
-	# a weak machine: after 3 s under 40 fps, draw at 75% and drop shadows (for this visit only)
-	if _sun and _sun.shadow_enabled and t > 5.0:
-		_slow = _slow + dt if Engine.get_frames_per_second() < 40 else 0.0
-		if _slow > 3.0:
-			_sun.shadow_enabled = false
 	var input: Vector2 = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	for k in [[KEY_A, Vector2.LEFT], [KEY_D, Vector2.RIGHT], [KEY_W, Vector2.UP], [KEY_S, Vector2.DOWN]]:
 		if Input.is_physical_key_pressed(k[0]):

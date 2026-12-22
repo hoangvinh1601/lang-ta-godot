@@ -23,11 +23,16 @@ def mat(name, tex=None, col=(1, 1, 1), rough=0.9):
 def new_obj(name, parts):
     """parts: list of (bmesh builder fn, material, uv metres). Each builder adds geometry to a bmesh."""
     me = bpy.data.meshes.new(name); ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob)
-    bm = bmesh.new(); uv = bm.loops.layers.uv.new('UVMap'); slots = []
+    bm = bmesh.new(); uv = bm.loops.layers.uv.new('UVMap'); slots = []; chunky_faces = set()
     for build, m, s in parts:
         if m not in slots: slots.append(m)
         before = set(bm.faces)
         build(bm)
+        new = [f for f in bm.faces if f not in before]
+        vs = {v for f in new for v in f.verts}
+        if vs:
+            lo = Vector([min(v.co[i] for v in vs) for i in range(3)]); hi = Vector([max(v.co[i] for v in vs) for i in range(3)])
+            if min(hi - lo) > 0.25: chunky_faces.update(new)
         for f in bm.faces:
             if f in before: continue
             f.material_index = slots.index(m)
@@ -37,9 +42,17 @@ def new_obj(name, parts):
             for l in f.loops:
                 p = l.vert.co
                 l[uv].uv = (p.dot(ua) / s, p.dot(va) / s)
+    bm.normal_update(); bm.faces.index_update(); chunky = {f.index for f in chunky_faces}
+    # toy / clay look: round the square corners of every chunky piece, so each catches a highlight like a painted
+    # wooden toy. Thin bars, cords and round posts stay as they are: they would only add faces the eye never sees.
+    hard = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > 1.3 and all(f.index in chunky for f in e.link_faces)]
+    if hard: bmesh.ops.bevel(bm, geom=hard, offset=BEVEL, offset_type='OFFSET', segments=1, profile=0.5, affect='EDGES', clamp_overlap=True)
+    for f in bm.faces: f.smooth = True
     bm.normal_update(); bm.to_mesh(me); bm.free()
     for m in slots: me.materials.append(m)
+    wn = ob.modifiers.new('wn', 'WEIGHTED_NORMAL'); wn.keep_sharp = True; wn.weight = 100; wn.mode = 'FACE_AREA' # big faces stay flat, the rounded edges shade smooth
     return ob
+BEVEL = 0.045 # metres: a soft rounded edge, about a finger's width on a house
 
 def cube(c, size, rot=0.0):
     def b(bm):
@@ -111,6 +124,18 @@ def walls(w, d, h, t, z0, door=1.6, door_h=2.2, windows=(), back_window=False):
     p.append(cube(((x + hw) / 2, -hd + t / 2, z0 + h / 2), (hw - x, t, h)))
     return p
 
+def window_glow(xs, hd, z0, top=1.9, low=1.0):  # a warm lit pane behind each window, seen from outside only
+    return [(poly([(x - 0.45, -hd + 0.14, z0 + low), (x + 0.45, -hd + 0.14, z0 + low), (x + 0.45, -hd + 0.14, z0 + top), (x - 0.45, -hd + 0.14, z0 + top)]), GLOW, 1.0) for x in xs]
+
+def lantern(x, y, z_hook, drop=0.45):  # đèn lồng: a red paper lantern on a cord, gold caps top and bottom
+    zc = z_hook - drop - 0.2
+    return [(cyl((x, y, z_hook - drop / 2), 0.012, drop, 4), DARK, 1.0), (cyl((x, y, zc), 0.2, 0.36, 10), LANTERN, 1.0),
+            (cyl((x, y, zc + 0.2), 0.1, 0.05, 8), GOLD, 1.0), (cyl((x, y, zc - 0.2), 0.1, 0.05, 8), GOLD, 1.0), (cyl((x, y, zc - 0.3), 0.015, 0.15, 4), LANTERN, 1.0)]
+
+def flower_pot(x, y, z, k=0):  # chậu hoa: a clay pot, a round green bush, a few bright flowers
+    return [(cyl((x, y, z + 0.2), 0.24, 0.4, 10, 0.18), JAR, 1.0), (cyl((x, y, z + 0.5), 0.28, 0.2, 10, 0.34), LEAF, 1.0), (cyl((x, y, z + 0.72), 0.34, 0.26, 10, 0.12), LEAF, 1.0)] + \
+           [(cyl((x + 0.17 * math.cos(a), y + 0.17 * math.sin(a), z + 0.82), 0.1, 0.1, 6), FRUIT[(k + j) % 3], 1.0) for j, a in enumerate((0.3, 2.4, 4.4))]
+
 def window_bars(xs, hd, z0, wood):  # wooden bars (song cửa) in each window
     p = []
     for x in xs:
@@ -135,6 +160,7 @@ WALL = mat('vach-voi', 'vach-voi'); MUD = mat('vach-dat', 'vach-dat'); TILE = ma
 WOOD = mat('go', 'go'); PLANK = mat('van', 'van'); BAMBOO = mat('tre', 'tre'); FLOOR = mat('gach', 'gach'); BRICK = mat('gach-the', 'gach-the')
 DIRT = mat('dat', 'dat'); RED = mat('son-do', None, (0.75, 0.13, 0.08), 0.6); GOLD = mat('vang', None, (0.95, 0.72, 0.2), 0.4)
 CLOTH = [mat('vai-%d' % i, None, c, 0.95) for i, c in enumerate([(0.9, 0.3, 0.25), (0.2, 0.55, 0.85), (0.95, 0.75, 0.2), (0.35, 0.65, 0.3)])]
+GLOW = mat('den-cua', None, (1.0, 0.78, 0.42), 0.6); LANTERN = mat('den-long', None, (0.95, 0.25, 0.12), 0.5)  # lit windows, red lanterns: the game makes them glow
 DARK = mat('toi', None, (0.18, 0.12, 0.08), 0.9); JAR = mat('sanh', None, (0.55, 0.3, 0.18), 0.5)
 FRUIT = [mat('qua-%d' % i, None, c, 0.6) for i, c in enumerate([(0.95, 0.55, 0.1), (0.85, 0.15, 0.1), (0.95, 0.85, 0.2), (0.4, 0.7, 0.2)])]
 LEAF = mat('la', None, (0.3, 0.62, 0.22), 0.9)
@@ -147,7 +173,9 @@ def house(name, thatch):
     body = [(cube((0, 0, Z0 / 2), (W + 1.0, D + 2.4, Z0)), FLOOR, 1.2)]  # nền: plinth with the porch (hiên) in front
     body += [(cube((0, -D / 2 - 1.1 - 0.35, 0.09), (2.2, 0.6, 0.18)), BRICK, 1.0)]  # a step up to the porch
     body += [(b, wall, 2.5) for b in walls(W, D, H, T, Z0, windows=(-1.9, 1.9))]
-    body += window_bars((-1.9, 1.9), D / 2, Z0, WOOD)
+    body += window_bars((-1.9, 1.9), D / 2, Z0, WOOD) + window_glow((-1.9, 1.9), D / 2, Z0)
+    for x in (-1.6, 1.6): body += lantern(x, -D / 2 - 1.0, Z0 + 2.77)
+    body += flower_pot(-W / 2 - 0.05, -D / 2 - 1.6, Z0, 0) + flower_pot(W / 2 - 0.4, -D / 2 - 1.55, Z0, 1)
     for x in (-W / 2 - 0.2, -1.0, 1.0, W / 2 + 0.2):  # porch posts
         body.append((cyl((x, -D / 2 - 1.0, Z0 + 1.45), 0.12, 2.9 if not thatch else 2.7, 8), BAMBOO if thatch else WOOD, 1.0))
     body.append((cube((0, -D / 2 - 1.0, Z0 + 2.85), (W + 0.8, 0.16, 0.16)), BAMBOO if thatch else WOOD, 1.0))  # beam under the eave
@@ -186,6 +214,9 @@ def dinh():
     for x in [-w / 2 - 0.3 + i * (w + 0.6) / 5 for i in range(6)]:
         p.append((cyl((x, -d / 2 - 0.8, 2.3), 0.2, 3.2, 10), RED, 1.0))
     p.append((cube((0, -d / 2 - 0.8, 3.95), (w + 1.2, 0.3, 0.3)), RED, 1.0))
+    p += window_glow((-3.6, 3.6), d / 2, 0.73)
+    for x in (-3.3, -1.1, 1.1, 3.3): p += lantern(x, -d / 2 - 0.8, 3.8, 0.55)
+    for sx in (-1, 1): p += flower_pot(sx * 2.6, -d / 2 - 1.5, 0.0, 1 + sx)  # potted kumquats by the steps, as at Tết
     p.append((cube((0, -d / 2 - 0.05, 3.55), (3.0, 0.12, 0.7)), RED, 1.0))  # board over the door (bức hoành)
     p.append((cube((0, -d / 2 - 0.12, 3.55), (2.6, 0.04, 0.5)), GOLD, 1.0))
     body = new_obj('dinh', p)
@@ -256,7 +287,7 @@ stage = [(cube((0, 0, 0.5), (7.0, 5.0, 1.0)), PLANK, 1.5)] + [(cyl((sx * 3.3, sy
 sb = new_obj('san-khau', stage); sr = new_obj('roof', [(b, TILE, 2.0) for b in gable_roof(7.0, 5.0, 4.4, 1.6, 0.6, 0.12, curl=0.4)]); sr.parent = sb
 export('san-khau', [sb, sr])
 sw, sd = 12.0, 5.0
-school = [(cube((0, 0, 0.25), (sw + 1.0, sd + 2.6, 0.5)), FLOOR, 1.2)] + [(b, WALL, 2.5) for b in walls(sw, sd, 3.0, 0.2, 0.5, door=1.8, windows=(-4.2, -2.4, 2.4, 4.2))] + window_bars((-4.2, -2.4, 2.4, 4.2), sd / 2, 0.5, WOOD)
+school = [(cube((0, 0, 0.25), (sw + 1.0, sd + 2.6, 0.5)), FLOOR, 1.2)] + [(b, WALL, 2.5) for b in walls(sw, sd, 3.0, 0.2, 0.5, door=1.8, windows=(-4.2, -2.4, 2.4, 4.2))] + window_bars((-4.2, -2.4, 2.4, 4.2), sd / 2, 0.5, WOOD) + window_glow((-4.2, -2.4, 2.4, 4.2), sd / 2, 0.5)
 school += [(cyl((x, -sd / 2 - 1.1, 1.85), 0.13, 2.7, 8), WOOD, 1.0) for x in (-5.9, -2.9, 0, 2.9, 5.9)]
 school += [(cube((0, sd / 2 - 0.15, 1.9), (3.0, 0.05, 1.2)), mat('bang', None, (0.12, 0.25, 0.18), 0.8), 1.0)] + [(cube((x, y, 0.95), (1.2, 0.5, 0.9)), PLANK, 1.0) for x in (-3, 0, 3) for y in (-0.4, 0.8)]
 scb = new_obj('truong', school); scr = new_obj('roof', [(b, TILE, 2.0) for b in gable_roof(sw, sd, 3.5, 1.8, 1.3, 0.12)] + [(g, WALL, 2.5) for g in gable_ends(sw, sd, 3.5, 1.8)]); scr.parent = scb

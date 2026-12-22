@@ -104,8 +104,8 @@ func _hud() -> void:
 	role = Style.chip(); role.add_theme_font_size_override("font_size", 15); left.add_child(role)
 	var bl := Label.new(); bl.text = "Hơi sức"; left.add_child(bl)
 	breath = ProgressBar.new(); breath.max_value = 1.0; breath.show_percentage = false; breath.custom_minimum_size = Vector2(220, 18); left.add_child(breath)
-	var fill := Style._box(Color("#3fae4f"), 8); fill.set_border_width_all(0); fill.shadow_offset = Vector2.ZERO; breath.add_theme_stylebox_override("fill", fill)
-	var bg := Style._box(Color.WHITE, 8); bg.shadow_offset = Vector2.ZERO; bg.set_border_width_all(2); breath.add_theme_stylebox_override("background", bg)
+	var fill := Style._box(Color("#3fae4f"), 8); fill.set_border_width_all(0); fill.shadow_offset = Vector2.ZERO; fill.shadow_size = 0; breath.add_theme_stylebox_override("fill", fill)
+	var bg := Style._box(Color.WHITE, 8); bg.shadow_offset = Vector2.ZERO; bg.shadow_size = 0; bg.set_border_width_all(2); breath.add_theme_stylebox_override("background", bg)
 	pop = Label.new(); pop.add_theme_font_size_override("font_size", 40); pop.set_anchors_preset(Control.PRESET_CENTER); pop.position = Vector2(-120, -160)
 	pop.add_theme_color_override("font_outline_color", Color.WHITE); pop.add_theme_constant_override("outline_size", 10); hud.add_child(pop)
 	feed = Style.chip(); feed.add_theme_font_size_override("font_size", 15); feed.visible = false

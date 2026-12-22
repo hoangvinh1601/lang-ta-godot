@@ -153,7 +153,7 @@ func _world() -> void:
 	sky.ground_horizon_color = Color("#fde9c8"); sky.ground_bottom_color = Color("#bfe0a0"); sky.sun_angle_max = 20.0
 	env.sky = Sky.new(); env.sky.sky_material = sky; env.sky.process_mode = Sky.PROCESS_MODE_QUALITY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#ece6dc") # soft sky fill: shaded sides stay bright and clean, as in a low-poly diorama
+	env.ambient_light_color = Color("#dfe3f2") # cool sky fill against a warm sun: the warm/cool split that makes a toy diorama glow
 	env.ambient_light_energy = 0.7
 	# The light web renderer lights in sRGB without HDR, so a filmic curve only bleaches it: keep it linear there.
 	# full = the PC build on Forward+ (Vulkan/D3D12): the browser build runs the light OpenGL renderer instead
@@ -163,7 +163,7 @@ func _world() -> void:
 	if not full: env.ambient_light_energy = 0.56 # soft, low-contrast diorama light: shadows stay coloured, never black
 	else: env.ambient_light_energy = 0.38; env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_exposure = 0.82 # linear HDR light: less fill, a film curve for depth
 	# hơi sương: warm haze so the far bamboo and hills fade like a humid afternoon in the countryside
-	env.fog_enabled = not _off("fog"); env.fog_light_color = Color("#efdcb8"); env.fog_density = 0.006 if full else 0.0045; env.fog_sky_affect = 0.35
+	env.fog_enabled = not _off("fog"); env.fog_light_color = Color("#efdcb8"); env.fog_density = 0.0028 if full else 0.0045; env.fog_sky_affect = 0.35
 	env.glow_enabled = false # the web renderer washes everything out with glow
 	if full: # the PC build: soft contact shadows, bounced light, a little bloom on sunlit walls and water, richer colour
 		env.ssao_enabled = true; env.ssao_radius = 1.2; env.ssao_intensity = 1.6; env.ssao_light_affect = 0.15
@@ -173,12 +173,12 @@ func _world() -> void:
 		env.sdfgi_enabled = false
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	if full: # far fields and hills go gently soft, like a photo of a diorama
-		var ca := CameraAttributesPractical.new(); ca.dof_blur_far_enabled = true; ca.dof_blur_far_distance = 55.0; ca.dof_blur_far_transition = 45.0; ca.dof_blur_amount = 0.05
+		var ca := CameraAttributesPractical.new(); ca.dof_blur_far_enabled = true; ca.dof_blur_far_distance = 70.0; ca.dof_blur_far_transition = 50.0; ca.dof_blur_amount = 0.035
 		we.camera_attributes = ca
 		get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA; get_viewport().use_taa = false
 	var sun := DirectionalLight3D.new(); _sun = sun
-	sun.light_color = Color("#ffe2b4"); sun.light_energy = 0.9 if full else 0.24 # warm mid-afternoon: golden, without dark sides
-	sun.rotation_degrees = Vector3(-42, 50, 0)
+	sun.light_color = Color("#ffcf92"); sun.light_energy = 0.95 if full else 0.3 # warm mid-afternoon: golden, without dark sides
+	sun.rotation_degrees = Vector3(-36, 50, 0)
 	sun.shadow_enabled = (prefs == null or prefs.shadows()) and not _off("shadow"); sun.directional_shadow_max_distance = 32; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if _t("pssm") else DirectionalLight3D.SHADOW_ORTHOGONAL
 	if not sun.shadow_enabled: sun.light_energy = 0.62 # the web renderer lights a shadowless sun far more weakly: same look either way
 	add_child(sun)
@@ -198,14 +198,25 @@ func _mat(c: String) -> StandardMaterial3D:
 
 
 ## Matte, no texture, no shine: smooth clean surfaces that read clearly from far away.
+## The village's one surface: a painted-clay toy finish. Soft broad sheen on the rounded edges, and a warm rim of
+## light round every silhouette so houses and people stand out from the ground like a diorama.
 func _flat(col: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new(); m.albedo_color = col; m.roughness = 1.0; m.metallic_specular = 0.15
+	var m := StandardMaterial3D.new(); m.albedo_color = col; m.roughness = 0.72; m.metallic_specular = 0.32
+	m.rim_enabled = true; m.rim = 0.35; m.rim_tint = 0.55
+	return m
+
+
+## Lit windows and paper lanterns: they glow warm by day and stand out bright at dusk (bloom on PCs).
+func _glow(col: Color, energy: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new(); m.albedo_color = col; m.emission_enabled = true; m.emission = col; m.emission_energy_multiplier = energy
+	m.roughness = 0.5
 	return m
 
 
 # the village kit's materials (by name) as flat colours: terracotta tiles, cream lime walls, golden thatch, warm wood
 const KIT_FLAT := {"ngoi": "#d0623f", "vach-voi": "#efdcb6", "vach-dat": "#c99f72", "tranh": "#d6a548", "go": "#8f5e36", "van": "#b98352",
-	"tre": "#c9a856", "gach": "#c97a58", "gach-the": "#b8644a", "dat": "#c49564"}
+	"tre": "#c9a856", "gach": "#c97a58", "gach-the": "#b8644a", "dat": "#c49564",
+	"la": "#3f9a3c", "sanh": "#a5532e", "qua-0": "#ffb02e", "qua-1": "#ef3b3b", "qua-2": "#ffe14d", "son-do": "#d23a24", "vang": "#f2b632"}
 var _kit_mats := {}
 func _flatten(n: Node) -> void:
 	for mi in n.find_children("*", "MeshInstance3D", true, false) + ([n] if n is MeshInstance3D else []):
@@ -215,6 +226,9 @@ func _flatten(n: Node) -> void:
 			var m := mesh.surface_get_material(i)
 			if m == null: continue
 			var key := str(m.resource_name); var col: Color
+			if key == "den-cua" or key == "den-long":
+				if not _kit_mats.has(key): _kit_mats[key] = _glow(Color("#ffc46b") if key == "den-cua" else Color("#ee4b2b"), 0.45 if _full else 0.8)
+				mi.set_surface_override_material(i, _kit_mats[key]); continue
 			if KIT_FLAT.has(key): col = Color(KIT_FLAT[key])
 			elif m is BaseMaterial3D and m.albedo_texture == null: col = m.albedo_color; key = col.to_html() # plain colours: one shared material per colour, so they merge
 			else: continue
@@ -781,7 +795,7 @@ func _npc_at(n: Dictionary) -> Vector3:
 # --- talking: speech bubbles and "busy" tags as text in the 3D world ----------------------------
 func _label(parent: Node3D, y: float, size := 46) -> Label3D:
 	var l := Label3D.new(); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true
-	l.font_size = size; l.outline_size = 14; l.modulate = Color("#3b2412"); l.outline_modulate = Color("#fff8e1")
+	l.font = preload("res://scripts/ui/style.gd").font(800); l.font_size = size; l.outline_size = 14; l.modulate = Color("#3b2412"); l.outline_modulate = Color("#fff8e1")
 	l.width = 520; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.position.y = y; l.pixel_size = 0.004
 	parent.add_child(l)
 	return l

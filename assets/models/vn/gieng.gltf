@@ -145,7 +145,7 @@
 		{
 			"bufferView":0,
 			"componentType":5126,
-			"count":84,
+			"count":139,
 			"max":[
 				0.8774350881576538,
 				0.8999999761581421,
@@ -161,19 +161,19 @@
 		{
 			"bufferView":1,
 			"componentType":5126,
-			"count":84,
+			"count":139,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":2,
 			"componentType":5126,
-			"count":84,
+			"count":139,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":3,
 			"componentType":5123,
-			"count":156,
+			"count":324,
 			"type":"SCALAR"
 		},
 		{
@@ -282,98 +282,98 @@
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":1008,
+			"byteLength":1668,
 			"byteOffset":0,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":1008,
-			"byteOffset":1008,
+			"byteLength":1668,
+			"byteOffset":1668,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":672,
-			"byteOffset":2016,
+			"byteLength":1112,
+			"byteOffset":3336,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":312,
-			"byteOffset":2688,
+			"byteLength":648,
+			"byteOffset":4448,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":1008,
-			"byteOffset":3000,
+			"byteOffset":5096,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":1008,
-			"byteOffset":4008,
+			"byteOffset":6104,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":672,
-			"byteOffset":5016,
+			"byteOffset":7112,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":312,
-			"byteOffset":5688,
+			"byteOffset":7784,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":1008,
-			"byteOffset":6000,
+			"byteOffset":8096,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":1008,
-			"byteOffset":7008,
+			"byteOffset":9104,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":672,
-			"byteOffset":8016,
+			"byteOffset":10112,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":264,
-			"byteOffset":8688,
+			"byteOffset":10784,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":576,
-			"byteOffset":8952,
+			"byteOffset":11048,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":576,
-			"byteOffset":9528,
+			"byteOffset":11624,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":384,
-			"byteOffset":10104,
+			"byteOffset":12200,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":168,
-			"byteOffset":10488,
+			"byteOffset":12584,
 			"target":34963
 		}
 	],
@@ -385,7 +385,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":10656,
+			"byteLength":12752,
 			"uri":"gieng.bin"
 		}
 	]

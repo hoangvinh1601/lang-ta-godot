@@ -93,35 +93,35 @@
 		{
 			"bufferView":0,
 			"componentType":5126,
-			"count":144,
+			"count":202,
 			"max":[
-				1.149999976158142,
+				1.1444156169891357,
 				2.799999952316284,
-				1.149999976158142
+				1.1444156169891357
 			],
 			"min":[
-				-1.149999976158142,
+				-1.1444156169891357,
 				0,
-				-1.149999976158142
+				-1.1444156169891357
 			],
 			"type":"VEC3"
 		},
 		{
 			"bufferView":1,
 			"componentType":5126,
-			"count":144,
+			"count":202,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":2,
 			"componentType":5126,
-			"count":144,
+			"count":202,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":3,
 			"componentType":5123,
-			"count":264,
+			"count":480,
 			"type":"SCALAR"
 		},
 		{
@@ -162,50 +162,50 @@
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":1728,
+			"byteLength":2424,
 			"byteOffset":0,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":1728,
-			"byteOffset":1728,
+			"byteLength":2424,
+			"byteOffset":2424,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":1152,
-			"byteOffset":3456,
+			"byteLength":1616,
+			"byteOffset":4848,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":528,
-			"byteOffset":4608,
+			"byteLength":960,
+			"byteOffset":6464,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":360,
-			"byteOffset":5136,
+			"byteOffset":7424,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":360,
-			"byteOffset":5496,
+			"byteOffset":7784,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":240,
-			"byteOffset":5856,
+			"byteOffset":8144,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":96,
-			"byteOffset":6096,
+			"byteOffset":8384,
 			"target":34963
 		}
 	],
@@ -217,7 +217,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":6192,
+			"byteLength":8480,
 			"uri":"cay-rom.bin"
 		}
 	]

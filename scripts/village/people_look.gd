@@ -71,7 +71,7 @@ void fragment() {
 	float dh = abs(fract(h.x - from_hue + 0.5) - 0.5);
 	float m = amount * (1.0 - smoothstep(0.05, 0.09, dh)) * smoothstep(0.18, 0.32, h.y); // only the shirt's own colour
 	vec3 shaded = to_col * clamp(h.z / 0.85, 0.35, 1.15);
-	ALBEDO = mix(c, shaded, m); ROUGHNESS = 0.85;
+	ALBEDO = mix(c, shaded, m); ROUGHNESS = 0.85; RIM = 0.45; RIM_TINT = 0.5; // a soft warm edge of light, like a lit toy
 }"""
 	var m := ShaderMaterial.new(); m.shader = _shirt_shader
 	m.set_shader_parameter("tex", tex); m.set_shader_parameter("from_hue", from_hue); m.set_shader_parameter("to_col", to); m.set_shader_parameter("amount", 1.0)

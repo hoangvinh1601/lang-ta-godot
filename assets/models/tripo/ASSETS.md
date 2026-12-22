@@ -35,3 +35,6 @@ Hai chibi được gắn bộ xương 22 xương bằng tools/rig_ual.py (Blende
 
 ## Animals
 - `assets/models/animals/cho.glb`: Shiba Inu by Quaternius (CC0), from the Quaternius animal packs. Walk, Gallop and Idle cycles.
+
+## Font
+- `assets/fonts/Nunito.ttf`: Nunito by Vernon Adams and contributors, SIL Open Font License 1.1 (see `assets/fonts/OFL.txt`), from github.com/google/fonts.

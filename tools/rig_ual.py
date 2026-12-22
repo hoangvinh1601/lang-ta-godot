@@ -7,7 +7,8 @@
 import bpy, sys, math
 from mathutils import Vector, Matrix, Quaternion
 from mathutils.kdtree import KDTree
-src, ual, ual2, dst = sys.argv[-4], sys.argv[-3], sys.argv[-2], sys.argv[-1]
+args = [a for a in sys.argv if a != '--blocky']
+src, ual, ual2, dst = args[-4], args[-3], args[-2], args[-1]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=src)
 mesh = [o for o in bpy.context.scene.objects if o.type == 'MESH'][0]
@@ -98,7 +99,49 @@ for i, v in enumerate(vs):
     if len(cand) == 1 or cand[1][0] > cand[0][0] * 2.5: groups[cand[0][1]].add([i], 1.0, 'REPLACE'); continue
     w0 = 1 / (cand[0][0] + 1e-3) ** 3; w1 = 1 / (cand[1][0] + 1e-3) ** 3
     groups[cand[0][1]].add([i], w0 / (w0 + w1), 'REPLACE'); groups[cand[1][1]].add([i], w1 / (w0 + w1), 'REPLACE')
-mesh.parent = rig; mod = mesh.modifiers.new('rig', 'ARMATURE'); mod.object = rig
+# smooth skin: Blender's automatic (heat) weights bend elbows and knees softly; the hand-made weights above are the fallback
+auto_ok = False
+if '--blocky' not in sys.argv:
+    keep = {g.name: g for g in mesh.vertex_groups}
+    for g in list(mesh.vertex_groups): mesh.vertex_groups.remove(g)
+    bpy.ops.object.select_all(action='DESELECT'); mesh.select_set(True); rig.select_set(True); bpy.context.view_layer.objects.active = rig
+    def heat():
+        bpy.ops.object.select_all(action='DESELECT'); mesh.select_set(True); rig.select_set(True); bpy.context.view_layer.objects.active = rig
+        bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+        return sum(1 for v in mesh.data.vertices if any(g.weight > 0.01 for g in v.groups))
+    try:
+        if heat() < len(mesh.data.vertices) * 0.95: # heat weighting fails on split seams: weld them and try again
+            mesh.parent = None
+            for g in list(mesh.vertex_groups): mesh.vertex_groups.remove(g)
+            for m in list(mesh.modifiers): mesh.modifiers.remove(m)
+            bpy.context.view_layer.objects.active = mesh; bpy.ops.object.select_all(action='DESELECT'); mesh.select_set(True)
+            bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=H * 0.002); bpy.ops.object.mode_set(mode='OBJECT')
+            heat()
+        has = [any(g.weight > 0.01 for g in v.groups) for v in mesh.data.vertices]
+        weighted = sum(has); auto_ok = weighted > len(has) * 0.95
+        print("auto weights", weighted, "/", len(has))
+        if auto_ok and weighted < len(has): # a few loose vertices (buttons, hair tips): copy the nearest weighted vertex's weights
+            kd2 = KDTree(weighted)
+            for i, v in enumerate(mesh.data.vertices):
+                if has[i]: kd2.insert(v.co, i)
+            kd2.balance()
+            for i, v in enumerate(mesh.data.vertices):
+                if has[i]: continue
+                _, j, _ = kd2.find(v.co)
+                for g in mesh.data.vertices[j].groups: mesh.vertex_groups[g.group].add([i], g.weight, 'REPLACE')
+    except Exception as e: print("auto weights failed", e)
+if auto_ok: # heat weights bleed across gaps (a hat brim near the hands): above the shoulders only head and neck pull a vertex
+    names = {g.index: g.name for g in mesh.vertex_groups}; top = arm_z + H * 0.1
+    for v in mesh.data.vertices:
+        if v.co.z <= top: continue
+        bad = [g.group for g in v.groups if not names[g.group] in ('head', 'neck', 'chest2')]
+        for gi in bad: mesh.vertex_groups[gi].remove([v.index])
+        if not any(g.weight > 0.001 for g in v.groups): mesh.vertex_groups['head'].add([v.index], 1.0, 'REPLACE')
+if not auto_ok:
+    print("using hand weights")
+    if '--blocky' not in sys.argv:
+        raise SystemExit("auto weights failed; run with --blocky")
+    mesh.parent = rig; mod = mesh.modifiers.new('rig', 'ARMATURE'); mod.object = rig
 
 # ---- the motion libraries ----
 UE = {'hips': 'pelvis', 'spine': 'spine_01', 'chest': 'spine_02', 'chest2': 'spine_03', 'neck': 'neck_01', 'head': 'Head'}

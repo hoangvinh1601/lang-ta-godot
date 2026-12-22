@@ -32,3 +32,6 @@ Dựng bằng code trong Blender (tools/village_kit.py), ảnh bề mặt Poly H
 
 ## Động tác (vòng 14)
 Hai chibi được gắn bộ xương 22 xương bằng tools/rig_ual.py (Blender chạy không giao diện). Động tác lấy từ Quaternius Universal Animation Library 1 và 2 (CC0, bản glTF/FBX trên GitHub), chuyển sang chibi theo góc xoay từng xương so với tư thế chữ T: idle, walk, run, sprint, jump, sit, talk, interact-right, pickup, kneel-work, push, dance, swim, crouch, fish, plant, harvest, water, carry, hoe, throw, fold-arms, yes, eat; thêm pull, holding-both, wave, climb đặt tay.
+
+## Animals
+- `assets/models/animals/cho.glb`: Shiba Inu by Quaternius (CC0), from the Quaternius animal packs. Walk, Gallop and Idle cycles.

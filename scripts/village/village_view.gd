@@ -656,6 +656,12 @@ func _people() -> void:
 		var e := {"n": n, "body": body, "ap": Look.player_of(body), "last": Vector3.ZERO}
 		if e.ap:
 			e.ap.play("idle" if n.move.type == "still" else "walk"); e.ap.seek(randf() * 1.0, true)
+		if n.get("dogChase", false): # Tũn's dog: Quaternius Shiba Inu (CC0) with real walk, gallop and idle cycles
+			var d: Node3D = load("res://assets/models/animals/cho.glb").instantiate()
+			d.scale = Vector3.ONE * 0.25; add_child(d) # the model is about 4 m nose to tail
+			e.dog = d; e.dog_ap = d.find_children("*", "AnimationPlayer", true, false)[0]
+			for a in ["Gallop", "Idle", "Walk"]: e.dog_ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+			_flatten(d)
 		npcs.append(e)
 
 
@@ -812,6 +818,13 @@ func _process(dt: float) -> void:
 			e.body.rotation.y = e.n.move.face
 		e.body.position = Vector3(q.x, ground_y(q.x, q.z), q.z)
 		var act := activity(e.n)
+		if e.has("dog"): # runs a step behind and to the side of Tũn, galloping while he runs
+			var dp: Vector3 = e.body.position + e.body.basis * Vector3(-1.2, 0, -1.2)
+			var dd: Vector3 = dp - e.dog.position
+			if dd.length() > 0.01: e.dog.rotation.y = lerp_angle(e.dog.rotation.y, atan2(dd.x, dd.z), minf(1.0, dt * 8))
+			e.dog.position = Vector3(dp.x, ground_y(dp.x, dp.z), dp.z)
+			var dw := "Gallop" if walking else "Idle"
+			if e.dog_ap.current_animation != dw: e.dog_ap.play(dw, 0.25)
 		if e.ap:
 			e.ap.active = Vector2(q.x - pos.x, q.z - pos.z).length() < 38.0 # far villagers hold their pose: the skeletons cost the most per frame
 			var want := _npc_move(e.n, walking, act.busy)
@@ -879,7 +892,7 @@ func _process(dt: float) -> void:
 ## What each villager's body does (same as the web build's npcMove): walk, carry a pole, fish, kneel at the wheel, chat…
 func _npc_move(n: Dictionary, walking: bool, busy: bool) -> String:
 	if n.get("bicycle"): return "sit"
-	if walking: return "carry" if n.get("carryPole") else ("run" if float(n.move.get("speed", 1.0)) > 2.0 else "walk")
+	if walking: return "carry" if n.get("carryPole") else ("push" if n.get("buffalo") else ("run" if float(n.move.get("speed", 1.0)) > 2.0 else "walk"))
 	if n.get("paper"): return "sit"
 	if n.get("fishing") or n.get("kite"): return "fish"
 	if n.get("craft"): return ("kneel-work" if n.craft == "pottery" else "interact-right") if busy else "idle"

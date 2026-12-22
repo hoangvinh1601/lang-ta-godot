@@ -188,6 +188,9 @@ def retarget(name, L, src_name, step=1):
             p = B[n][2]; pb = rig.pose.bones[n]
             if p: basis = (restCq[n].inverted() @ restCq[p]) @ pose[p].inverted() @ pose[n]
             else: basis = restCq[n].inverted() @ pose[n]
+            k = AMP.get(name, 1.0) if n.startswith(('thigh', 'shin')) else 1.0
+            if k != 1.0: # chibi legs are short: swing them wider so the stride covers the ground a village walk needs
+                ax, ang = basis.to_axis_angle(); basis = Quaternion(ax, ang * (k if n.startswith('thigh') else 1 + (k - 1) * 0.6))
             pb.rotation_quaternion = basis
             if n == 'hips':
                 move = tq @ ((W @ sr.pose.bones[L['names']['hips']].head) - L['hip0'])
@@ -195,6 +198,7 @@ def retarget(name, L, src_name, step=1):
             else: pb.location = (0, 0, 0)
             pb.keyframe_insert('rotation_quaternion', frame=f - f0 + 1); pb.keyframe_insert('location', frame=f - f0 + 1)
     add_track(name, a); rig.animation_data.action = None
+AMP = {'walk': 1.4, 'run': 1.35, 'sprint': 1.3, 'carry': 1.3}
 MOVES = {'idle': (L1, 'Idle_Loop'), 'walk': (L1, 'Walk_Loop'), 'run': (L1, 'Jog_Fwd_Loop'), 'sprint': (L1, 'Sprint_Loop'), 'jump': (L1, 'Jump_Start'),
          'sit': (L1, 'Sitting_Idle_Loop'), 'talk': (L1, 'Idle_Talking_Loop'), 'interact-right': (L1, 'Interact'), 'pickup': (L1, 'PickUp_Table'),
          'kneel-work': (L1, 'Fixing_Kneeling'), 'push': (L1, 'Push_Loop'), 'dance': (L1, 'Dance_Loop'), 'swim': (L1, 'Swim_Fwd_Loop'), 'crouch': (L1, 'Crouch_Idle_Loop'),

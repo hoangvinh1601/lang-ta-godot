@@ -6,7 +6,11 @@ extends Node3D
 
 const DATA := "res://assets/data/village.json"
 const HAT := 1.0      # nón lá brim: keep it clear of trunks and walls (same as the web build)
-const SPEED := 6.0
+const SPEED := 4.2 # a chibi's jog: the run clip at 2.6x keeps the feet planted (tests/_stride.gd)
+const SPRINT := 5.8 # Shift
+const RUN_CLIP_SPEED := 1.6 # metres a second the run clip covers at 1x
+var vel := Vector3.ZERO
+var _cam_off := Vector3.ZERO
 
 var data := {}
 var colliders: Array = []
@@ -51,6 +55,7 @@ func _ready() -> void:
 		if not _grid.has(k): _grid[k] = []
 		_grid[k].append(c)
 	_world()
+	if not _off("life"): _sky_life()
 	_ground()
 	for p in data.PROPS:
 		if not _off("props") and not _t("k-" + str(p.kind)) and not (_t("k-kit") and str(p.kind) in ["house", "dinh", "school", "gate", "stall", "well", "haystack", "bench", "chong", "stage", "kiln", "mieu", "swing", "bell", "fence"]): _prop(p)
@@ -70,6 +75,73 @@ func _ready() -> void:
 
 
 # --- look ------------------------------------------------------------------------------------
+const WATER := preload("res://assets/shaders/water.gdshader")
+## Moving water (ripples, glints, depth colour) on a pond, river or canal: the web build's water is a flat colour.
+func _water(m: MeshInstance3D, flow := Vector2.ZERO) -> void:
+	var mat := ShaderMaterial.new(); mat.shader = WATER; mat.set_shader_parameter("flow", flow)
+	if _full: mat.set_shader_parameter("shallow", Color("#2fa6cf")); mat.set_shader_parameter("deep", Color("#155fb5")) # the film curve lifts it: start deeper
+	m.material_override = mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	live.append(m) # keep it out of the merged meshes: its own material
+
+
+## What only the Godot build has overhead and in the air: slow clouds that drift round the village, a few
+## swallows wheeling over the fields and butterflies round you. One draw call each.
+var _clouds: Node3D; var _birds: MultiMeshInstance3D; var _bird_paths: Array = []
+func _sky_life() -> void:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new(); rng.seed = 7
+	var puff := SphereMesh.new(); puff.radial_segments = 10; puff.rings = 6
+	var arr := puff.get_mesh_arrays()
+	for c in 14: # a cloud is four to six flattened puffs side by side
+		var a := TAU * c / 14.0 + rng.randf() * 0.3; var r := rng.randf_range(70, 150)
+		var base := Vector3(cos(a) * r, rng.randf_range(42, 60), sin(a) * r)
+		for k in rng.randi_range(4, 6):
+			var sz := rng.randf_range(4.0, 7.5)
+			var x := Transform3D(Basis().scaled(Vector3(sz * 1.5, sz * 0.7, sz)), base + Vector3(k * 4.5 - 10 + rng.randf() * 2, rng.randf() * 2.5, rng.randf_range(-3, 3)))
+			for i in arr[Mesh.ARRAY_INDEX]:
+				st.set_normal(x.basis * Vector3(arr[Mesh.ARRAY_NORMAL][i]))
+				st.add_vertex(x * Vector3(arr[Mesh.ARRAY_VERTEX][i]))
+	var cm := StandardMaterial3D.new(); cm.albedo_color = Color("#ffffff"); cm.roughness = 1.0
+	cm.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX; cm.disable_receive_shadows = true; cm.disable_fog = true
+	var m := MeshInstance3D.new(); m.mesh = st.commit(); m.material_override = cm; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_clouds = Node3D.new(); _clouds.add_child(m); add_child(_clouds)
+	# swallows: a flat V with a wing beat in the vertex shader, moved along circles in _process
+	var bm := ArrayMesh.new(); var v := PackedVector3Array([Vector3(0, 0, 0.25), Vector3(-0.9, 0.15, -0.2), Vector3(0, 0, -0.15), Vector3(0, 0, 0.25), Vector3(0, 0, -0.15), Vector3(0.9, 0.15, -0.2)])
+	var ba := []; ba.resize(Mesh.ARRAY_MAX); ba[Mesh.ARRAY_VERTEX] = v; bm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ba)
+	var sh := Shader.new(); sh.code = "shader_type spatial; render_mode unshaded, cull_disabled; void vertex() { float s = sin(TIME * 14.0 + float(INSTANCE_ID) * 1.7); VERTEX.y += abs(VERTEX.x) * s * 0.6; } void fragment() { ALBEDO = vec3(0.16, 0.17, 0.22); }"
+	var bmat := ShaderMaterial.new(); bmat.shader = sh
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = bm; mm.instance_count = 9
+	_birds = MultiMeshInstance3D.new(); _birds.multimesh = mm; _birds.material_override = bmat; _birds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_birds)
+	for i in 9: _bird_paths.append({"c": Vector3([-44, 10, 50][i % 3], 0, [-6, 30, -20][i % 3]), "r": rng.randf_range(10, 22), "h": rng.randf_range(11, 17), "w": rng.randf_range(0.35, 0.6) * (1 if i % 2 else -1), "a": rng.randf() * TAU})
+	# butterflies: small bright wings that flutter round you wherever you walk
+	var fly := CPUParticles3D.new(); var q := ArrayMesh.new() # two wings that beat in the shader, tinted per butterfly
+	var wa := []; wa.resize(Mesh.ARRAY_MAX)
+	wa[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(0, 0, 0.05), Vector3(-0.13, 0, 0.08), Vector3(-0.11, 0, -0.07), Vector3(0, 0, 0.05), Vector3(0.11, 0, -0.07), Vector3(0.13, 0, 0.08), Vector3(0, 0, -0.05), Vector3(0, 0, 0.05), Vector3(-0.11, 0, -0.07), Vector3(0, 0, -0.05), Vector3(0.11, 0, -0.07), Vector3(0, 0, 0.05)])
+	q.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, wa)
+	var fsh := Shader.new(); fsh.code = "shader_type spatial; render_mode unshaded, cull_disabled; void vertex() { VERTEX.y += abs(VERTEX.x) * sin(TIME * 22.0 + float(INSTANCE_ID) * 2.3) * 1.4; } void fragment() { ALBEDO = COLOR.rgb; }"
+	var fm := ShaderMaterial.new(); fm.shader = fsh
+	fly.mesh = q; fly.material_override = fm; fly.amount = 10; fly.lifetime = 7.0; fly.preprocess = 7.0; fly.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	fly.emission_box_extents = Vector3(9, 0.6, 9); fly.gravity = Vector3.ZERO; fly.direction = Vector3(1, 0.3, 0); fly.spread = 180
+	fly.initial_velocity_min = 0.4; fly.initial_velocity_max = 1.1; fly.local_coords = false
+	fly.scale_amount_curve = Curve.new(); fly.scale_amount_curve.add_point(Vector2(0, 0)); fly.scale_amount_curve.add_point(Vector2(0.1, 1)); fly.scale_amount_curve.add_point(Vector2(0.9, 1)); fly.scale_amount_curve.add_point(Vector2(1, 0))
+	var g := Gradient.new(); g.set_color(0, Color("#ffd54a")); g.set_color(1, Color("#ff8fb1")); g.add_point(0.5, Color("#ffffff"))
+	fly.color_initial_ramp = g; fly.particle_flag_align_y = false
+	fly.position = Vector3(0, 1.0, 0); fly.name = "butterflies"; _butterflies = fly; add_child(fly)
+var _butterflies: CPUParticles3D
+var _full := false
+
+
+func _tick_sky_life(dt: float) -> void:
+	if _clouds == null: return
+	_clouds.rotation.y += dt * 0.004 # the whole sky turns slowly round the village
+	_butterflies.position = pos + Vector3(0, 1.0, 0)
+	for i in _bird_paths.size():
+		var b: Dictionary = _bird_paths[i]; b.a += dt * b.w
+		var at: Vector3 = b.c + Vector3(cos(b.a) * b.r, b.h + sin(b.a * 3.0) * 1.2, sin(b.a) * b.r)
+		var tangent := Vector3(-sin(b.a), 0, cos(b.a)) * signf(b.w)
+		_birds.multimesh.set_instance_transform(i, Transform3D(Basis.looking_at(-tangent, Vector3.UP), at))
+
+
 func _world() -> void:
 	var env := Environment.new()
 	var sky := ProceduralSkyMaterial.new()
@@ -84,16 +156,28 @@ func _world() -> void:
 	env.ambient_light_color = Color("#ece6dc") # soft sky fill: shaded sides stay bright and clean, as in a low-poly diorama
 	env.ambient_light_energy = 0.7
 	# The light web renderer lights in sRGB without HDR, so a filmic curve only bleaches it: keep it linear there.
-	var full := str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) == "forward_plus" and not OS.has_feature("web")
+	# full = the PC build on Forward+ (Vulkan/D3D12): the browser build runs the light OpenGL renderer instead
+	var full := str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) == "forward_plus" and RenderingServer.get_rendering_device() != null and not OS.has_feature("web")
+	_full = full
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC if full else Environment.TONE_MAPPER_LINEAR
 	if not full: env.ambient_light_energy = 0.56 # soft, low-contrast diorama light: shadows stay coloured, never black
+	else: env.ambient_light_energy = 0.38; env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_exposure = 0.82 # linear HDR light: less fill, a film curve for depth
 	# hơi sương: warm haze so the far bamboo and hills fade like a humid afternoon in the countryside
 	env.fog_enabled = not _off("fog"); env.fog_light_color = Color("#efdcb8"); env.fog_density = 0.006 if full else 0.0045; env.fog_sky_affect = 0.35
-	env.ssao_enabled = str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) == "forward_plus" # PCs get soft contact shadows
 	env.glow_enabled = false # the web renderer washes everything out with glow
+	if full: # the PC build: soft contact shadows, bounced light, a little bloom on sunlit walls and water, richer colour
+		env.ssao_enabled = true; env.ssao_radius = 1.2; env.ssao_intensity = 1.6; env.ssao_light_affect = 0.15
+		env.ssil_enabled = true; env.ssil_radius = 4.0; env.ssil_intensity = 0.8
+		env.glow_enabled = true; env.glow_intensity = 0.35; env.glow_bloom = 0.04; env.glow_hdr_threshold = 1.1; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+		env.adjustment_enabled = true; env.adjustment_saturation = 1.18; env.adjustment_contrast = 1.04
+		env.sdfgi_enabled = false
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
+	if full: # far fields and hills go gently soft, like a photo of a diorama
+		var ca := CameraAttributesPractical.new(); ca.dof_blur_far_enabled = true; ca.dof_blur_far_distance = 55.0; ca.dof_blur_far_transition = 45.0; ca.dof_blur_amount = 0.05
+		we.camera_attributes = ca
+		get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA; get_viewport().use_taa = false
 	var sun := DirectionalLight3D.new(); _sun = sun
-	sun.light_color = Color("#ffe2b4"); sun.light_energy = 1.1 if full else 0.24 # warm mid-afternoon: golden, without dark sides
+	sun.light_color = Color("#ffe2b4"); sun.light_energy = 0.9 if full else 0.24 # warm mid-afternoon: golden, without dark sides
 	sun.rotation_degrees = Vector3(-42, 50, 0)
 	sun.shadow_enabled = (prefs == null or prefs.shadows()) and not _off("shadow"); sun.directional_shadow_max_distance = 32; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if _t("pssm") else DirectionalLight3D.SHADOW_ORTHOGONAL
 	if not sun.shadow_enabled: sun.light_energy = 0.62 # the web renderer lights a shadowless sun far more weakly: same look either way
@@ -253,8 +337,7 @@ func _ground() -> void:
 		var road := _box(Vector3(r[4], 0.06, len), "#dcb57a", (a + b) / 2 + Vector3(0, 0.03, 0))
 		road.rotation.y = atan2(b.x - a.x, b.z - a.z)
 	var rv: Dictionary = data.RIVER
-	var w := _box(Vector3(rv.x1 - rv.x0, 0.05, R * 2.2), "#4fb7e3", Vector3((rv.x0 + rv.x1) / 2, 0.04, 0))
-	w.material_override.metallic = 0.2; w.material_override.roughness = 0.15
+	var w := _box(Vector3(rv.x1 - rv.x0, 0.05, R * 2.2), "#4fb7e3", Vector3((rv.x0 + rv.x1) / 2, 0.04, 0)); _water(w, Vector2(0, 0.35))
 	_box(Vector3(rv.x1 - rv.x0 + 3, 0.25, rv.bridge * 2), "#b7793f", Vector3((rv.x0 + rv.x1) / 2, 0.35, 0))
 	# distant hills, so the view ends in country
 	for i in 26:
@@ -280,12 +363,12 @@ func _prop(p: Dictionary) -> void:
 			name_board.billboard = BaseMaterial3D.BILLBOARD_DISABLED; name_board.modulate = Color("#ffe9a8"); name_board.outline_size = 0
 		"chua":
 			g.add_child(_model("res://assets/models/pw/chua-mot-cot.glb", 9.3, 0, true))
-			var pond := _cyl(4.6, 0.06, "#4fb7e3", Vector3(0, 0.04, 0), g); pond.material_override.roughness = 0.15
+			var pond := _cyl(4.6, 0.06, "#4fb7e3", Vector3(0, 0.04, 0), g); _water(pond)
 			_cyl(5.5, 0.05, "#d9c08a", Vector3(0, 0.02, 0), g)
 		"terrace":
 			g.add_child(_model("res://assets/models/pw/ruong-bac-thang.glb", 0, 17))
 		"pond":
-			var w := _cyl(p.get("water", p.r), 0.06, "#4fb7e3", Vector3(0, 0.04, 0), g); w.material_override.roughness = 0.15
+			var w := _cyl(p.get("water", p.r), 0.06, "#4fb7e3", Vector3(0, 0.04, 0), g); _water(w)
 			_cyl(p.get("water", p.r) + 0.8, 0.05, "#d9c08a", Vector3(0, 0.02, 0), g)
 		"banyan":
 			g.add_child(_model("res://assets/models/pw/tree-round.glb", 11))
@@ -424,8 +507,7 @@ func _field(g: Node3D, p: Dictionary) -> void:
 		var sc := _model("res://assets/models/rig/%s.glb" % ["chibi-nam", "chibi-nu"][k], 1.9) # the 4,000-triangle rigged chibi, standing in its T-pose
 		sc.position = Vector3(-p.w * 0.2 + k * p.w * 0.4, 0.35, -p.d * 0.25 + k * p.d * 0.5); sc.rotation.y = PI * 0.15 * (1 - 2 * k)
 		_cyl(0.05, 0.6, "#8a5a2b", Vector3(sc.position.x, 0.3, sc.position.z), g); g.add_child(sc)
-	var canal := _box(Vector3(1.8, 0.05, p.d + 2), "#4fb7e3", Vector3(-p.w / 2 - 1.8, 0.04, 0), g)
-	canal.material_override.roughness = 0.15
+	var canal := _box(Vector3(1.8, 0.05, p.d + 2), "#4fb7e3", Vector3(-p.w / 2 - 1.8, 0.04, 0), g); _water(canal, Vector2(0, 0.25))
 
 
 # --- nature: palms, bushes, rocks, and the bamboo groves as one MultiMesh ------------------------
@@ -773,15 +855,17 @@ func _process(dt: float) -> void:
 	input = input.limit_length(1.0)
 	# move relative to the camera
 	var fwd := Vector3(sin(yaw), 0, cos(yaw)); var right := Vector3(-cos(yaw), 0, sin(yaw))
-	var move := (fwd * -input.y + right * input.x) * SPEED * dt * (0.55 if wading else 1.0)
-	if seated != "": move = Vector3.ZERO # sitting on a bed or a swing: E gets up
-	var moving := move.length() > 0.001
-	if riding:
-		move *= 1.6
+	var top := (SPRINT if Input.is_physical_key_pressed(KEY_SHIFT) else SPEED) * (0.55 if wading else 1.0) * (1.5 if riding else 1.0)
+	var want_vel := (fwd * -input.y + right * input.x) * top
+	if seated != "": want_vel = Vector3.ZERO; vel = Vector3.ZERO # sitting on a bed or a swing: E gets up
+	vel = vel.lerp(want_vel, 1.0 - exp(-dt * (14.0 if want_vel.length() > 0.1 else 18.0))) # quick to start, quicker to stop, never a jolt
+	if vel.length() < 0.05 and want_vel == Vector3.ZERO: vel = Vector3.ZERO
+	var move := vel * dt
+	var moving := vel.length() > 0.3
 	if first:
 		face = yaw
-	elif moving:
-		face = atan2(move.x, move.z)
+	elif want_vel.length() > 0.1:
+		face = atan2(want_vel.x, want_vel.z)
 	pos += move
 	if moving and prefs:
 		_step -= dt
@@ -804,10 +888,12 @@ func _process(dt: float) -> void:
 	player.position = pos + Vector3(0, seat_y, 0)
 	player.rotation.y = lerp_angle(player.rotation.y, face, min(1.0, dt * 12))
 	_use_things(dt)
+	_tick_sky_life(dt)
 	if anim:
-		var want := "sit" if riding else (action_anim if action_anim != "" else ("walk" if moving else "idle"))
+		var want := "sit" if riding else (action_anim if action_anim != "" else ("run" if moving else "idle"))
 		if anim.current_animation != want and anim.has_animation(want):
-			anim.play(want, 0.2)
+			anim.play(want, 0.15)
+		anim.speed_scale = clampf(vel.length() / RUN_CLIP_SPEED, 0.8, 3.0) if want == "run" else 1.0 # legs keep pace with the ground
 	for e in npcs:
 		var q := _npc_at(e.n)
 		var dq: Vector3 = q - e.body.position
@@ -829,6 +915,8 @@ func _process(dt: float) -> void:
 			e.ap.active = Vector2(q.x - pos.x, q.z - pos.z).length() < 38.0 # far villagers hold their pose: the skeletons cost the most per frame
 			var want := _npc_move(e.n, walking, act.busy)
 			if e.ap.current_animation != want and e.ap.has_animation(want): e.ap.play(want, 0.25)
+			var sp := float(e.n.move.get("speed", 1.0))
+			e.ap.speed_scale = clampf(sp / {"run": RUN_CLIP_SPEED, "walk": 0.45, "carry": 0.43}[want], 0.7, 3.0) if walking and want in ["run", "walk", "carry"] else 1.0
 		if e.n.get("activity") is Dictionary: # a small tag: busy for how long, or free to talk
 			if not e.has("tag"): e.tag = _label(e.body, 3.0, 30)
 			var far: bool = Vector2(q.x - pos.x, q.z - pos.z).length() > 16
@@ -842,7 +930,7 @@ func _process(dt: float) -> void:
 			if b.visible and t > float(b.get_meta("until", 0.0)): b.visible = false
 	if first: # eyes at head height, looking where you face; roofs stay on (you may be indoors)
 		for b in cam_blocks: b.node.visible = true
-		cam.position = cam.position.lerp(pos + Vector3(0, EYE + (0.6 if riding else 0.0), 0), min(1.0, dt * 14))
+		cam.position = pos + Vector3(0, EYE + (0.6 if riding else 0.0), 0) # fixed to the eyes: easing here makes the view swim
 		cam.look_at(cam.position + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)), Vector3.UP)
 		return
 	# indoors: the roof lifts away and the camera looks down into the room
@@ -886,7 +974,10 @@ func _process(dt: float) -> void:
 		if _cam_roof and _cam_roof != inside.get("roof"): _cam_roof.visible = true
 		_cam_roof = over.get("roof")
 		if _cam_roof: _cam_roof.visible = false
-	cam.position = cam.position.lerp(want_pos, min(1.0, dt * 6))
+	# the camera rides with the player and only eases its offset (turns, pull-ins, porches), so the player never
+	# smears or jitters on screen when the frame rate wobbles
+	_cam_off = _cam_off.lerp(want_pos - pos, 1.0 - exp(-dt * 7.0))
+	cam.position = pos + _cam_off
 	cam.look_at(target, Vector3.UP)
 
 ## What each villager's body does (same as the web build's npcMove): walk, carry a pole, fish, kneel at the wheel, chat…

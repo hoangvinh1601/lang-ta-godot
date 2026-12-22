@@ -76,56 +76,63 @@ func _world() -> void:
 	sky.sky_top_color = Color("#5aa8f0"); sky.sky_horizon_color = Color("#fbe6c0")
 	sky.ground_horizon_color = Color("#d8e8b0"); sky.ground_bottom_color = Color("#8fbf6a")
 	env.background_mode = Environment.BG_SKY
-	var hdri = load("res://assets/textures/ph/sky.jpg") # Poly Haven kloofendal_48d_partly_cloudy_puresky (CC0), graded warm and shrunk to 32 KB
-	if hdri:
-		var pano := PanoramaSkyMaterial.new(); pano.panorama = hdri; env.sky = Sky.new(); env.sky.sky_material = pano
-	else:
-		env.sky = Sky.new(); env.sky.sky_material = sky
+	# a clean painted sky (no photo): clear blue overhead fading to a warm horizon, as in the art references
+	sky.sky_top_color = Color("#6fb6f2"); sky.sky_horizon_color = Color("#fde9c8"); sky.sky_curve = 0.18
+	sky.ground_horizon_color = Color("#fde9c8"); sky.ground_bottom_color = Color("#bfe0a0"); sky.sun_angle_max = 20.0
+	env.sky = Sky.new(); env.sky.sky_material = sky; env.sky.process_mode = Sky.PROCESS_MODE_QUALITY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#c4ccd0") # soft sky fill: shaded walls stay bright, as in a cartoon
+	env.ambient_light_color = Color("#ece6dc") # soft sky fill: shaded sides stay bright and clean, as in a low-poly diorama
 	env.ambient_light_energy = 0.7
 	# The light web renderer lights in sRGB without HDR, so a filmic curve only bleaches it: keep it linear there.
 	var full := str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) == "forward_plus" and not OS.has_feature("web")
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC if full else Environment.TONE_MAPPER_LINEAR
-	if not full: env.ambient_light_energy = 0.55
+	if not full: env.ambient_light_energy = 0.56 # soft, low-contrast diorama light: shadows stay coloured, never black
 	# hơi sương: warm haze so the far bamboo and hills fade like a humid afternoon in the countryside
 	env.fog_enabled = not _off("fog"); env.fog_light_color = Color("#efdcb8"); env.fog_density = 0.006 if full else 0.0045; env.fog_sky_affect = 0.35
 	env.ssao_enabled = str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) == "forward_plus" # PCs get soft contact shadows
 	env.glow_enabled = false # the web renderer washes everything out with glow
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	var sun := DirectionalLight3D.new(); _sun = sun
-	sun.light_color = Color("#ffe2b4"); sun.light_energy = 1.1 if full else 1.0 # warm mid-afternoon: golden, without dark sides
+	sun.light_color = Color("#ffe2b4"); sun.light_energy = 1.1 if full else 0.24 # warm mid-afternoon: golden, without dark sides
 	sun.rotation_degrees = Vector3(-42, 50, 0)
 	sun.shadow_enabled = (prefs == null or prefs.shadows()) and not _off("shadow"); sun.directional_shadow_max_distance = 32; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if _t("pssm") else DirectionalLight3D.SHADOW_ORTHOGONAL
 	add_child(sun)
 	cam = Camera3D.new(); cam.fov = 55; cam.far = 400; add_child(cam)
 
 
-# Poly Haven (CC0) surfaces for the flat colours the web build uses: [texture, tint, metres per tile].
-# Grass, thatch and plaster are kept as grey detail and tinted here, so the village stays bright and cartoony.
-const SURFACES := {
-	"#86d06a": ["leafy_grass", "#a8e070", 4.0], "#8fbf6a": ["leafy_grass", "#9ccf6a", 30.0], "#7aae5c": ["leafy_grass", "#86bd5c", 30.0],
-	"#dcb57a": ["brown_mud_dry", "#ffe2b8", 3.0], "#f7e0a3": ["brown_mud_dry", "#fff2d0", 4.0],
-	"#c4522f": ["clay_roof_tiles_02", "#ffffff", 2.0], "#c9a04a": ["thatch_roof_angled", "#e8c264", 1.6], "#e6c15a": ["thatch_roof_angled", "#f0cc6a", 1.4],
-	"#fff0c8": ["clay_plaster", "#fff3d0", 2.5], "#e9dcc0": ["clay_plaster", "#f4e6c8", 2.5],
-	"#8a5a2b": ["wood_planks", "#c8987a", 1.5], "#b7793f": ["wood_planks", "#ffffff", 1.5], "#8a5a33": ["brown_mud_dry", "#9a7050", 1.5], "#9b7a4a": ["brown_mud_dry", "#c8a070", 1.5],
-	"#c9785a": ["red_brick_03", "#ffd8c4", 1.2], "#b8b0a0": ["red_brick_03", "#e8d0c0", 1.0], "#c8bca0": ["red_brick_03", "#f0dcc8", 1.2],
-}
 var _mats := {}
+# the web build's colours, as the clean flat tones this build draws them in (grass, dirt roads, roof tiles, thatch, lime walls, wood, brick)
+const FLAT := {"#86d06a": "#a4c95a", "#8fbf6a": "#98bf58", "#7aae5c": "#86ae4e", "#dcb57a": "#d2a46c", "#f7e0a3": "#ecd39a", "#c4522f": "#d0623f",
+	"#c9a04a": "#d6a548", "#e6c15a": "#dcae52", "#fff0c8": "#f1dfbb", "#e9dcc0": "#e6d4b2", "#8a5a2b": "#8f5e36", "#b7793f": "#b98352",
+	"#8a5a33": "#8a5f3c", "#9b7a4a": "#a5815a", "#c9785a": "#c97a58", "#b8b0a0": "#bdb5a6", "#c8bca0": "#cfc3a8"}
 
 func _mat(c: String) -> StandardMaterial3D:
-	if SURFACES.has(c):
-		if not _mats.has(c):
-			var sdef: Array = SURFACES[c]
-			var tm := StandardMaterial3D.new(); tm.albedo_texture = load("res://assets/textures/ph/%s.jpg" % sdef[0])
-			tm.albedo_color = Color(sdef[1]); tm.roughness = 0.95
-			tm.uv1_triplanar = true; tm.uv1_world_triplanar = sdef[2] > 10.0 # hills are scaled spheres: tile in world space
-			tm.uv1_scale = Vector3.ONE / sdef[2]; tm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-			_mats[c] = tm
-		return _mats[c]
-	if not _mats.has(c): # one material per colour, so the merge joins everything of that colour in a square
-		var m := StandardMaterial3D.new(); m.albedo_color = Color(c); m.roughness = 0.9; _mats[c] = m
+	if not _mats.has(c): # one flat matte material per colour (clean low-poly look), so the merge joins everything of that colour in a square
+		_mats[c] = _flat(Color(FLAT.get(c, c)))
 	return _mats[c]
+
+
+## Matte, no texture, no shine: smooth clean surfaces that read clearly from far away.
+func _flat(col: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new(); m.albedo_color = col; m.roughness = 1.0; m.metallic_specular = 0.15
+	return m
+
+
+# the village kit's materials (by name) as flat colours: terracotta tiles, cream lime walls, golden thatch, warm wood
+const KIT_FLAT := {"ngoi": "#d0623f", "vach-voi": "#efdcb6", "vach-dat": "#c99f72", "tranh": "#d6a548", "go": "#8f5e36", "van": "#b98352",
+	"tre": "#c9a856", "gach": "#c97a58", "gach-the": "#b8644a", "dat": "#c49564"}
+var _kit_mats := {}
+func _flatten(n: Node) -> void:
+	for mi in n.find_children("*", "MeshInstance3D", true, false) + ([n] if n is MeshInstance3D else []):
+		var mesh: Mesh = mi.mesh
+		if mesh == null: continue
+		for i in mesh.get_surface_count():
+			var m := mesh.surface_get_material(i)
+			if m == null: continue
+			var key := str(m.resource_name)
+			if not KIT_FLAT.has(key): continue
+			if not _kit_mats.has(key): _kit_mats[key] = _flat(Color(KIT_FLAT[key]))
+			mi.set_surface_override_material(i, _kit_mats[key])
 
 
 func _box(size: Vector3, c: String, at: Vector3, parent: Node3D = self) -> MeshInstance3D:
@@ -335,7 +342,7 @@ func near_colliders(x: float, z: float) -> Array:
 
 
 func _kit(name: String, parent: Node3D) -> Node3D:
-	var n: Node3D = load(KIT % name).instantiate(); parent.add_child(n)
+	var n: Node3D = load(KIT % name).instantiate(); parent.add_child(n); _flatten(n)
 	return n
 
 
@@ -517,8 +524,8 @@ func _free_spot(x: float, z: float) -> bool:
 func _ground_plants() -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 2175
 	var R: float = data.RADIUS
-	for kind in [["Grass_Common_Short", 4200, "#8fcf55", 0.5], ["Grass_Common_Tall", 800, "#79bd48", 0.9], ["Grass_Wispy_Short", 500, "#a6d466", 0.45],
-			["Flower_3_Group", 220, "#ffffff", 0.5], ["Flower_4_Group", 70, "#ffffff", 0.5], ["Fern_1", 200, "#6fae44", 0.9], ["Clover_1", 300, "#8acb52", 0.25]]:
+	for kind in [["Grass_Common_Short", 900, "#8fcf55", 0.5], ["Grass_Common_Tall", 160, "#79bd48", 0.9],
+			["Flower_3_Group", 320, "#ffffff", 0.5], ["Flower_4_Group", 140, "#ffffff", 0.5], ["Fern_1", 90, "#6fae44", 0.9], ["Clover_1", 120, "#8acb52", 0.25]]: # sparse and clean: a few tufts and lots of flowers, not a noisy carpet
 		var pm := _plant_mesh(kind[0]); var spots: Array = []
 		var tries := 0; var want := int(kind[1] * _dense())
 		while spots.size() < want and tries < want * 4:
@@ -753,7 +760,6 @@ func _process(dt: float) -> void:
 		_slow = _slow + dt if Engine.get_frames_per_second() < 40 else 0.0
 		if _slow > 3.0:
 			_sun.shadow_enabled = false
-			if frame: frame.stretch_shrink = 2 # half the pixels: the cost on built-in graphics chips is mostly pixels
 	var input: Vector2 = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	for k in [[KEY_A, Vector2.LEFT], [KEY_D, Vector2.RIGHT], [KEY_W, Vector2.UP], [KEY_S, Vector2.DOWN]]:
 		if Input.is_physical_key_pressed(k[0]):
@@ -809,7 +815,7 @@ func _process(dt: float) -> void:
 		e.body.position = Vector3(q.x, ground_y(q.x, q.z), q.z)
 		var act := activity(e.n)
 		if e.ap:
-			var want := "walk" if walking else ("interact-right" if act.busy else "idle")
+			var want := _npc_move(e.n, walking, act.busy)
 			if e.ap.current_animation != want and e.ap.has_animation(want): e.ap.play(want, 0.25)
 		if e.n.get("activity") is Dictionary: # a small tag: busy for how long, or free to talk
 			if not e.has("tag"): e.tag = _label(e.body, 3.0, 30)
@@ -855,16 +861,29 @@ func _process(dt: float) -> void:
 	for b in cam_blocks:
 		b.node.visible = Vector2(cam.position.x - b.x, cam.position.z - b.z).length() > b.r
 	# right against a wall the camera cannot get out from over the roof: lift that roof away instead
+	# only a roof the camera itself is inside lifts away, whole (gable ends too): a roof merely between camera
+	# and player stays, and the pull-in above moves the camera in front of it instead
 	var over := {}
-	for i in 6: # any roof between the camera and the player
-		var q := cam.position.lerp(target, i / 6.0); var b := _building_at(q, 1.6)
-		if not b.is_empty() and b != inside and q.y < 6.5: over = b; break
+	var hit_b := _building_at(cam.position, 0.3)
+	if not hit_b.is_empty() and hit_b != inside and cam.position.y < 6.5: over = hit_b
 	if over.get("roof") != _cam_roof:
 		if _cam_roof and _cam_roof != inside.get("roof"): _cam_roof.visible = true
 		_cam_roof = over.get("roof")
 		if _cam_roof: _cam_roof.visible = false
 	cam.position = cam.position.lerp(want_pos, min(1.0, dt * 6))
 	cam.look_at(target, Vector3.UP)
+
+## What each villager's body does (same as the web build's npcMove): walk, carry a pole, fish, kneel at the wheel, chat…
+func _npc_move(n: Dictionary, walking: bool, busy: bool) -> String:
+	if n.get("bicycle"): return "sit"
+	if walking: return "carry" if n.get("carryPole") else ("run" if float(n.move.get("speed", 1.0)) > 2.0 else "walk")
+	if n.get("paper"): return "sit"
+	if n.get("fishing") or n.get("kite"): return "fish"
+	if n.get("craft"): return ("kneel-work" if n.craft == "pottery" else "interact-right") if busy else "idle"
+	if n.get("cooking"): return "interact-right" if busy else "idle"
+	if n.get("singing") or n.get("shop"): return "talk"
+	return "fold-arms" if n.get("look", {}).get("old") else "idle"
+
 
 # --- things to use: beds, the swing, the bell, the garden gate, the pond -------------------------------------
 func _in_water(x: float, z: float) -> bool:

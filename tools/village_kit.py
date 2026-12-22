@@ -148,7 +148,6 @@ def house(name, thatch):
     body += [(cube((0, -D / 2 - 1.1 - 0.35, 0.09), (2.2, 0.6, 0.18)), BRICK, 1.0)]  # a step up to the porch
     body += [(b, wall, 2.5) for b in walls(W, D, H, T, Z0, windows=(-1.9, 1.9))]
     body += window_bars((-1.9, 1.9), D / 2, Z0, WOOD)
-    body += [(b, wall, 2.5) for b in gable_ends(W, D, Z0 + H, 1.9)]
     for x in (-W / 2 - 0.2, -1.0, 1.0, W / 2 + 0.2):  # porch posts
         body.append((cyl((x, -D / 2 - 1.0, Z0 + 1.45), 0.12, 2.9 if not thatch else 2.7, 8), BAMBOO if thatch else WOOD, 1.0))
     body.append((cube((0, -D / 2 - 1.0, Z0 + 2.85), (W + 0.8, 0.16, 0.16)), BAMBOO if thatch else WOOD, 1.0))  # beam under the eave
@@ -172,7 +171,7 @@ def house(name, thatch):
     roof_parts = [(b, roof_m, 2.0) for b in roof]
     ridge = [(cyl((0, 0, Z0 + H + 1.95), 0.12, W + 2.0, 6, axis='X'), roof_m if thatch else TILE, 1.0)]
     porch = slab([(-W / 2 - 0.9, -D / 2 - 1.5, Z0 + 2.55), (W / 2 + 0.9, -D / 2 - 1.5, Z0 + 2.55), (W / 2 + 0.9, -D / 2 - 0.4, Z0 + H + 0.2), (-W / 2 - 0.9, -D / 2 - 0.4, Z0 + H + 0.2)], 0.1 if not thatch else 0.25)
-    b = new_obj(name, body); r = new_obj('roof', roof_parts + ridge + [(porch, roof_m, 2.0)]); r.parent = b
+    b = new_obj(name, body); r = new_obj('roof', roof_parts + ridge + [(porch, roof_m, 2.0)] + [(g, wall, 2.5) for g in gable_ends(W, D, Z0 + H, 1.9)]); r.parent = b  # the gable ends lift away with the roof
     export(name, [b, r])
 
 house('nha-ngoi', False)
@@ -189,12 +188,12 @@ def dinh():
     p.append((cube((0, -d / 2 - 0.8, 3.95), (w + 1.2, 0.3, 0.3)), RED, 1.0))
     p.append((cube((0, -d / 2 - 0.05, 3.55), (3.0, 0.12, 0.7)), RED, 1.0))  # board over the door (bức hoành)
     p.append((cube((0, -d / 2 - 0.12, 3.55), (2.6, 0.04, 0.5)), GOLD, 1.0))
-    p += [(b, WALL, 2.5) for b in gable_ends(w, d, 3.93, 2.4)]
     body = new_obj('dinh', p)
     roof = [(b, TILE, 2.0) for b in gable_roof(w, d, 3.93, 2.4, 1.6, 0.18, curl=0.7)]
     roof.append((cyl((0, 0, 6.38), 0.2, w + 3.0, 8, axis='X'), TILE, 1.0))
     for sx in (-1, 1):  # dragons' tails at each end of the ridge, as a simple curl
         roof.append((cyl((sx * (w / 2 + 1.5), 0, 6.65), 0.16, 0.7, 6, 0.06), GOLD, 1.0))
+    roof += [(g, WALL, 2.5) for g in gable_ends(w, d, 3.93, 2.4)]
     roof.append((cyl((0, 0, 6.6), 0.3, 0.3, 10, 0.05), GOLD, 1.0))  # the pearl in the middle of the ridge
     r = new_obj('roof', roof); r.parent = body
     export('dinh', [body, r])
@@ -257,8 +256,8 @@ stage = [(cube((0, 0, 0.5), (7.0, 5.0, 1.0)), PLANK, 1.5)] + [(cyl((sx * 3.3, sy
 sb = new_obj('san-khau', stage); sr = new_obj('roof', [(b, TILE, 2.0) for b in gable_roof(7.0, 5.0, 4.4, 1.6, 0.6, 0.12, curl=0.4)]); sr.parent = sb
 export('san-khau', [sb, sr])
 sw, sd = 12.0, 5.0
-school = [(cube((0, 0, 0.25), (sw + 1.0, sd + 2.6, 0.5)), FLOOR, 1.2)] + [(b, WALL, 2.5) for b in walls(sw, sd, 3.0, 0.2, 0.5, door=1.8, windows=(-4.2, -2.4, 2.4, 4.2))] + window_bars((-4.2, -2.4, 2.4, 4.2), sd / 2, 0.5, WOOD) + [(b, WALL, 2.5) for b in gable_ends(sw, sd, 3.5, 1.8)]
+school = [(cube((0, 0, 0.25), (sw + 1.0, sd + 2.6, 0.5)), FLOOR, 1.2)] + [(b, WALL, 2.5) for b in walls(sw, sd, 3.0, 0.2, 0.5, door=1.8, windows=(-4.2, -2.4, 2.4, 4.2))] + window_bars((-4.2, -2.4, 2.4, 4.2), sd / 2, 0.5, WOOD)
 school += [(cyl((x, -sd / 2 - 1.1, 1.85), 0.13, 2.7, 8), WOOD, 1.0) for x in (-5.9, -2.9, 0, 2.9, 5.9)]
 school += [(cube((0, sd / 2 - 0.15, 1.9), (3.0, 0.05, 1.2)), mat('bang', None, (0.12, 0.25, 0.18), 0.8), 1.0)] + [(cube((x, y, 0.95), (1.2, 0.5, 0.9)), PLANK, 1.0) for x in (-3, 0, 3) for y in (-0.4, 0.8)]
-scb = new_obj('truong', school); scr = new_obj('roof', [(b, TILE, 2.0) for b in gable_roof(sw, sd, 3.5, 1.8, 1.3, 0.12)]); scr.parent = scb
+scb = new_obj('truong', school); scr = new_obj('roof', [(b, TILE, 2.0) for b in gable_roof(sw, sd, 3.5, 1.8, 1.3, 0.12)] + [(g, WALL, 2.5) for g in gable_ends(sw, sd, 3.5, 1.8)]); scr.parent = scb
 export('truong', [scb, scr])

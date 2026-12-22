@@ -148,7 +148,7 @@ func village() -> void:
 	village_node = VillageView.new(); village_node.prefs = prefs
 	# the village draws into its own picture, which can be drawn at half size on weak graphics chips
 	var svc := SubViewportContainer.new(); svc.stretch = true; svc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var sv := SubViewport.new(); sv.handle_input_locally = false; sv.msaa_3d = Viewport.MSAA_2X; # smooth clean edges, no blur svc.add_child(sv); root.add_child(svc)
+	var sv := SubViewport.new(); sv.handle_input_locally = false; sv.msaa_3d = Viewport.MSAA_2X; svc.add_child(sv); root.add_child(svc)
 	village_node.frame = svc; sv.add_child(village_node)
 	var back := Style.button("Trò chơi", func(): village_node.queue_free(); village_node = null; home())
 	var bar := HBoxContainer.new(); bar.position = Vector2(12, 12); root.add_child(bar)

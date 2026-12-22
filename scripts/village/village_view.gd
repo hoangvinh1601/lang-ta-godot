@@ -6,15 +6,18 @@ extends Node3D
 
 const DATA := "res://assets/data/village.json"
 const HAT := 1.0      # nón lá brim: keep it clear of trunks and walls (same as the web build)
-const SPEED := 4.2 # a chibi's jog: the run clip at 2.6x keeps the feet planted (tests/_stride.gd)
+const SPEED := 4.2 # a chibi's jog: the run clip at 2.1x keeps the feet planted (tests/_stride.gd)
 const SPRINT := 5.8 # Shift
 const RUN_CLIP_SPEED := 2.0 # metres a second the run clip covers at 1x
 var vel := Vector3.ZERO
-var _cam_off := Vector3.ZERO
 
 var data := {}
 var colliders: Array = []
-var cam_blocks: Array = [] # roofs the player walks under: hidden while the camera is right over them
+const Follow := preload("res://scripts/village/follow_cam.gd")
+const Veil := preload("res://scripts/village/veil.gd")
+var follow: Follow   # where the camera stands
+var veil: Veil       # the kit's buildings, and how they fade when they are in its way
+var _warm := 4       # frames that draw one building through the veil's shader at the start, so its first use never stutters
 var player: Node3D
 var anim: AnimationPlayer
 var cam: Camera3D
@@ -43,7 +46,7 @@ var npcs: Array = []
 var t := 0.0
 var _drag := false
 var _vc_mat: StandardMaterial3D = null
-var _slow := 0.0 # seconds spent under 40 frames a second
+var _smooth := 0 # seconds in a row at 45 frames or more (browser): after six, the finer shadow map
 var _sun: DirectionalLight3D
 
 
@@ -54,10 +57,13 @@ func _ready() -> void:
 		var k := Vector2i(floori(c.x / 12.0), floori(c.z / 12.0))
 		if not _grid.has(k): _grid[k] = []
 		_grid[k].append(c)
+	follow = Follow.new(data)
 	_world()
+	veil = Veil.new(); add_child(veil); veil.setup(0.45 if _full else 0.8)
 	if not _off("life"): _sky_life()
 	_ground()
-	for p in data.PROPS:
+	for i in data.PROPS.size():
+		var p: Dictionary = data.PROPS[i]; _id = i
 		if not _off("props") and not _t("k-" + str(p.kind)) and not (_t("k-kit") and str(p.kind) in ["house", "dinh", "school", "gate", "stall", "well", "haystack", "bench", "chong", "stage", "kiln", "mieu", "swing", "bell", "fence"]): _prop(p)
 	if not _off("nature"): _nature()
 	_spots()
@@ -73,8 +79,8 @@ func _ready() -> void:
 	# the village appears in a quick build-in over about two seconds: each new kind of surface makes the graphics
 	# driver compile a shader, and doing them all in the first frame could stall a laptop's GPU long enough for
 	# Windows to reset it (the whole screen flashes black). A few pieces a frame keeps every frame short.
-	for c in get_children():
-		if (c is VisualInstance3D or (c is Node3D and c.get_child_count() > 0)) and not c is Camera3D and not c is Light3D and c != player and c.visible and not c is WorldEnvironment:
+	for c in get_children() + veil.get_children():
+		if c != veil and (c is VisualInstance3D or (c is Node3D and c.get_child_count() > 0)) and not c is Camera3D and not c is Light3D and c != player and c.visible and not c is WorldEnvironment:
 			c.visible = false; _reveal.append(c)
 	var at := pos
 	_reveal.sort_custom(func(a, b): return a.global_position.distance_squared_to(at) > b.global_position.distance_squared_to(at))
@@ -310,9 +316,8 @@ func _vertex_colours(n: Node) -> void: # Polygon World and the villagers carry o
 ## one mesh per material. Things that change (plants, pebble heaps, the gate roof) stay apart.
 const BATCH := 46.0 # metres per merged square: big enough to keep the count of things to draw low, small enough to skip what is behind
 func _batch() -> void:
-	var keep := {}
+	var keep := {veil: true}
 	for n in plot_nodes.values() + pile_nodes.values(): keep[n] = true
-	for b in cam_blocks: keep[b.node] = true
 	for n in live: keep[n] = true
 	var groups := {}
 	for m in find_children("*", "MeshInstance3D", true, false):
@@ -384,9 +389,9 @@ func _prop(p: Dictionary) -> void:
 			_walled(p, _kit("truong", g))
 		"gate":
 			var k := _kit("cong-lang", g)
-			cam_blocks.append({"x": p.x, "z": p.z, "r": 4.0, "node": k}); live.append(k) # the whole gate fades when the camera passes through it
 			var name_board := _label(g, 4.6, 64); name_board.text = "LÀNG TA"; name_board.position = Vector3(0, 4.6, 0.72)
-			name_board.billboard = BaseMaterial3D.BILLBOARD_DISABLED; name_board.modulate = Color("#ffe9a8"); name_board.outline_size = 0
+			name_board.billboard = BaseMaterial3D.BILLBOARD_DISABLED; name_board.modulate = Color("#ffe9a8"); name_board.outline_size = 0; name_board.double_sided = false # no mirror writing from behind
+			_building(p, k, null, [], name_board)
 		"chua":
 			g.add_child(_model("res://assets/models/pw/chua-mot-cot.glb", 9.3, 0, true))
 			var pond := _cyl(4.6, 0.06, "#4fb7e3", Vector3(0, 0.04, 0), g); _water(pond)
@@ -397,9 +402,9 @@ func _prop(p: Dictionary) -> void:
 			var w := _cyl(p.get("water", p.r), 0.06, "#4fb7e3", Vector3(0, 0.04, 0), g); _water(w)
 			_cyl(p.get("water", p.r) + 0.8, 0.05, "#d9c08a", Vector3(0, 0.02, 0), g)
 		"banyan":
-			g.add_child(_model("res://assets/models/pw/tree-round.glb", 11))
+			g.add_child(_model("res://assets/models/pw/tree-round.glb", 11)); veil.see_through(g)
 		"fruit-tree":
-			g.add_child(_model("res://assets/models/nature/CommonTree_1.glb", 5.5))
+			g.add_child(_model("res://assets/models/nature/CommonTree_1.glb", 5.5)); veil.see_through(g)
 			for i in 7: # ripe fruit you can pick
 				var a := i * 2.4; _ball(0.16, "#ff9f1a" if i % 2 else "#e8452c", Vector3(cos(a) * (1.1 + (i % 3) * 0.35), 3.0 + (i % 3) * 0.5, sin(a) * (1.1 + (i % 3) * 0.35)), g)
 		"haystack":
@@ -411,19 +416,19 @@ func _prop(p: Dictionary) -> void:
 		"bench", "chong":
 			_kit("chong-tre", g)
 		"stall", "calligraphy", "code-stall", "hat-rack", "painting-stall":
-			_kit("sap-cho-%d" % (_stalls % 4), g); _stalls += 1
+			_building(p, _kit("sap-cho-%d" % (_stalls % 4), g)); _stalls += 1
 		"stage":
-			_kit("san-khau", g)
+			_building(p, _kit("san-khau", g))
 		"kiln":
 			_kit("lo-gom", g)
 		"mieu":
-			_kit("mieu", g)
+			_building(p, _kit("mieu", g))
 		"swing":
 			var sw := _kit("xich-du", g); var seat: Node3D = sw.find_child("seat", true, false)
 			live.append(seat); swings.append({"p": p, "seat": seat, "a": 0.0, "v": 0.0})
 		"bell":
 			var bt := _kit("gac-chuong", g); var bell: Node3D = bt.find_child("bell", true, false)
-			live.append(bell); bells.append({"p": p, "node": bell, "a": 0.0, "v": 0.0})
+			live.append(bell); bells.append({"p": p, "node": bell, "a": 0.0, "v": 0.0}); _building(p, bt, null, [bell])
 		"fence":
 			_fence(g, p)
 		"boat":
@@ -434,14 +439,14 @@ func _prop(p: Dictionary) -> void:
 const KIT := "res://assets/models/vn/%s.gltf"
 const FLOOR_Y := {"house": 0.35, "dinh": 0.73, "school": 0.5} # plinth tops: you step up onto them
 var live: Array = []    # nodes that move or hide, kept out of the merged meshes
-var walled: Array = []  # {p, roof}: buildings you can walk into
+var walled: Array = []  # {p, id}: buildings you can walk into
 var swings: Array = []
 var bells: Array = []
 var gates: Array = []
 var _stalls := 0
 var inside := {}        # the building the player is in, or {}
 var _grid := {}
-var _cam_roof: Node3D = null
+var _id := 0             # the place in data.PROPS of the prop being built
 
 
 ## Solid things within reach of (x, z): the 3 x 3 squares around it (nothing pushes further than 12 m).
@@ -459,9 +464,13 @@ func _kit(name: String, parent: Node3D) -> Node3D:
 
 
 func _walled(p: Dictionary, n: Node3D) -> void:
-	var roof: Node3D = n.find_child("roof", true, false)
-	if roof: live.append(roof)
-	walled.append({"p": p, "roof": roof})
+	walled.append({"p": p, "id": _id}); _building(p, n, n.find_child("roof", true, false))
+
+
+## One mesh for the whole building; keep: parts of it that move on their own.
+func _building(p: Dictionary, n: Node3D, roof: Node3D = null, keep: Array = [], board: Node3D = null) -> void:
+	var W: Dictionary = data.WALLED.get(p.kind, {}); var cover = data.CAMERA.COVER.get(p.kind)
+	veil.add(_id, n, roof, keep, cover[3] if cover else 0.02, Vector3(W.w / 2 - 0.3, W.d / 2 - 0.3, W.d / 2 - 0.3) if W else Vector3(99, 99, 99), board)
 
 
 ## The bamboo fence round the vegetable garden, with a little gate that swings open as you come near.
@@ -481,20 +490,6 @@ func inside_of(x: float, z: float) -> Dictionary:
 		var p: Dictionary = w.p; var W: Dictionary = data.WALLED[p.kind]
 		var c := cos(p.get("rot", 0.0)); var s := sin(p.get("rot", 0.0)); var dx: float = x - p.x; var dz: float = z - p.z
 		if absf(dx * c - dz * s) < W.w / 2 - 0.25 and absf(dx * s + dz * c) < W.d / 2 - 0.25: return w
-	return {}
-
-
-## Is a camera point inside a building's walls and roof (grown by m metres)?
-func _over_building(q: Vector3, m: float) -> bool:
-	return not _building_at(q, m).is_empty()
-
-
-func _building_at(q: Vector3, m: float) -> Dictionary:
-	for w in walled:
-		var p: Dictionary = w.p; var W: Dictionary = data.WALLED[p.kind]
-		if q.y > (9.0 if p.kind == "dinh" else 6.5): continue
-		var c := cos(p.get("rot", 0.0)); var s := sin(p.get("rot", 0.0)); var dx: float = q.x - p.x; var dz: float = q.z - p.z
-		if absf(dx * c - dz * s) < W.w / 2 + m and absf(dx * s + dz * c) < W.d / 2 + m + 1.0: return w
 	return {}
 
 
@@ -545,6 +540,7 @@ func _nature() -> void:
 		var path: String = {"palm": "res://assets/models/pw/palm.glb", "bush": "res://assets/models/nature/Bush_Common.glb", "rock": "res://assets/models/nature/Rock_Medium_1.glb"}[n.kind]
 		var o := _model(path, 6.5 * n.scale) if n.kind == "palm" else _model(path, 0, 2.0 * n.scale)
 		o.position = Vector3(n.x, 0, n.z); o.rotation.y = n.rot; add_child(o)
+		if n.kind != "rock": veil.see_through(o)
 	# lũy tre: Kenney's bamboo (CC0), 6 stems a clump, every stem one instance of one MultiMesh, as in the web build
 	var src: Node = load("res://assets/models/kenney/crops_bambooStageB.glb").instantiate()
 	var parts := src.find_children("*", "MeshInstance3D", true, false)
@@ -558,7 +554,7 @@ func _nature() -> void:
 			var a: float = k * 1.05 + n.rot; var r := 0.3 + (k % 3) * 0.35; var h: float = (5.5 + (k * 3 % 5) * 0.7) * n.scale
 			var b := Basis().rotated(Vector3.UP, a * 2.3).rotated(Vector3(0, 0, 1), sin(a) * 0.1).scaled(Vector3.ONE * h * k0)
 			xf.append(Transform3D(b, Vector3(n.x + cos(a) * r, -box.position.y * h * k0, n.z + sin(a) * r)))
-	_scatter(self, mesh, _mat("#8cc63f"), xf, 70.0) # the kit's own colour reads blue under this sky; squares culled like the grass
+	_scatter(self, mesh, veil.leaf(_mat("#8cc63f")), xf, 70.0) # the kit's own colour reads blue under this sky; squares culled like the grass
 	src.free()
 
 
@@ -653,6 +649,8 @@ func _smoke() -> void:
 	var houses: Array = data.PROPS.filter(func(p): return p.kind == "house")
 	var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.92, 0.9, 0.86, 0.35); mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var puff := GradientTexture2D.new(); puff.width = 64; puff.height = 64; puff.fill = GradientTexture2D.FILL_RADIAL; puff.fill_from = Vector2(0.5, 0.5); puff.fill_to = Vector2(1.0, 0.5)
+	puff.gradient = Gradient.new(); puff.gradient.offsets = [0.0, 0.55, 1.0]; puff.gradient.colors = [Color.WHITE, Color(1, 1, 1, 0.75), Color(1, 1, 1, 0)]; mat.albedo_texture = puff # round soft puffs, not squares
 	var q := QuadMesh.new(); q.size = Vector2(1.2, 1.2); q.material = mat
 	for i in range(0, houses.size(), 3):
 		var h: Dictionary = houses[i]
@@ -664,8 +662,6 @@ func _smoke() -> void:
 
 
 # --- places to do things: garden plots, fishing spots, pebble piles, big stones -------------------
-const READY_KINDS := ["plot", "fish", "pile", "big"]
-
 func _spots() -> void:
 	for sp in data.get("SPOTS", []):
 		var g := Node3D.new(); g.position = Vector3(sp.x, 0, sp.z); add_child(g)
@@ -686,7 +682,7 @@ func _spots() -> void:
 			"fish":
 				_box(Vector3(1.4, 0.15, 2.2), "#b7793f", Vector3(0, 0.25, 0), g)
 		var sign := _label(g, 2.0 if sp.kind != "plot" else 1.4, 34)
-		sign.text = str(data.SPOT_NAME.get(sp.kind, sp.kind)) + ("" if sp.kind in READY_KINDS else " · sắp có")
+		sign.text = str(data.SPOT_NAME.get(sp.kind, sp.kind))
 
 
 ## Ride the buffalo: you sit on its back and go a bit faster.
@@ -872,6 +868,8 @@ func _process(dt: float) -> void:
 	_fps_t += dt
 	if _fps_t > 1.0 and OS.has_feature("web"):
 		_fps_t = 0.0
+		_smooth = _smooth + 1 if Engine.get_frames_per_second() >= 45 or _smooth > 6 else 0
+		if _smooth == 6: RenderingServer.directional_shadow_atlas_set_size(2048, true)
 		var P := Performance
 		JavaScriptBridge.eval("window.langtaFps = %d; window.langtaPerf = %s" % [Engine.get_frames_per_second(), JSON.stringify({"process_ms": P.get_monitor(P.TIME_PROCESS) * 1000.0, "physics_ms": P.get_monitor(P.TIME_PHYSICS_PROCESS) * 1000.0,
 			"draws": P.get_monitor(P.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), "prims": P.get_monitor(P.RENDER_TOTAL_PRIMITIVES_IN_FRAME), "objects": P.get_monitor(P.RENDER_TOTAL_OBJECTS_IN_FRAME), "nodes": P.get_monitor(P.OBJECT_NODE_COUNT),
@@ -959,56 +957,23 @@ func _process(dt: float) -> void:
 			var b: Label3D = who.get_meta("bubble")
 			if b.visible and t > float(b.get_meta("until", 0.0)): b.visible = false
 	if first: # eyes at head height, looking where you face; roofs stay on (you may be indoors)
-		for b in cam_blocks: b.node.visible = true
+		veil.show_veils({}); veil.open_leaves(Vector3.ZERO, Vector3.ZERO, false)
 		cam.position = pos + Vector3(0, EYE + (0.6 if riding else 0.0), 0) # fixed to the eyes: easing here makes the view swim
 		cam.look_at(cam.position + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)), Vector3.UP)
 		return
-	# indoors: the roof lifts away and the camera looks down into the room
 	var w := inside_of(pos.x, pos.z)
-	if not (w.is_empty() and inside.is_empty()) and w.get("p") != inside.get("p"):
-		if inside.get("roof"): inside.roof.visible = true
+	if w.get("id", -1) != inside.get("id", -1):
 		inside = w
-		if inside.get("roof"): inside.roof.visible = false
 		if prefs: prefs.sfx("door", 0.25)
-	# camera: behind and above, eased
-	var target := pos + Vector3(0, 1.6, 0)
-	var want_pos := pos - fwd * (4.0 if _front else 8.5) + Vector3(0, 1.4 if _front else 6.2, 0)
-	# under a roof's eaves (porch) as well as indoors: that whole roof lifts away and the camera looks down from above
-	var under: Dictionary = {} if not inside.is_empty() else _building_at(pos, 1.0)
-	if not inside.is_empty():
-		target = pos + Vector3(0, 0.9, 0); want_pos = pos - fwd * 3.4 + Vector3(0, 5.2, 0)
-	elif not under.is_empty(): # nearly overhead, so the walls never come between camera and player
-		target = pos + Vector3(0, 0.9, 0); want_pos = pos - fwd * 1.6 + Vector3(0, 7.0, 0)
-	# pull the camera in front of houses and big trees between it and the player, as the web build does
-	var k := 1.0; var by_house := false
-	while k > 0.25 and inside.is_empty() and under.is_empty(): # spring arm: come in towards the player rather than sit inside a house
-		var q := target.lerp(want_pos, k); var hit := false
-		for i in range(1, 5): # a house anywhere between the player and this camera spot
-			var r := target.lerp(q, i / 4.0)
-			if r.y < 6.5 and _over_building(r, 1.2): hit = true; by_house = true; break
-		for c in near_colliders(q.x, q.z):
-			if c.r >= 1.5 and q.y < 8.0 and Vector2(q.x - c.x, q.z - c.z).length() < c.r + 2.0: hit = true; break
-		if not hit: break
-		k -= 0.1
-	want_pos = target.lerp(want_pos, k)
-	for b in cam_blocks:
-		b.node.visible = Vector2(cam.position.x - b.x, cam.position.z - b.z).length() > b.r
-	# right against a wall the camera cannot get out from over the roof: lift that roof away instead
-	# only a roof the camera itself is inside lifts away, whole (gable ends too): a roof merely between camera
-	# and player stays, and the pull-in above moves the camera in front of it instead
-	var over := {}
-	var hit_b := _building_at(cam.position, 0.3)
-	if not under.is_empty(): over = under
-	elif not hit_b.is_empty() and hit_b != inside and cam.position.y < 6.5: over = hit_b
-	if over.get("roof") != _cam_roof:
-		if _cam_roof and _cam_roof != inside.get("roof"): _cam_roof.visible = true
-		_cam_roof = over.get("roof")
-		if _cam_roof: _cam_roof.visible = false
-	# the camera rides with the player and only eases its offset (turns, pull-ins, porches), so the player never
-	# smears or jitters on screen when the frame rate wobbles
-	_cam_off = _cam_off.lerp(want_pos - pos, 1.0 - exp(-dt * 7.0))
-	cam.position = pos + _cam_off
-	cam.look_at(target, Vector3.UP)
+	if _front: # the test view
+		cam.position = pos - fwd * 4.0 + Vector3(0, 1.4, 0); cam.look_at(pos + Vector3(0, 1.6, 0), Vector3.UP)
+		return
+	follow.follow(Vector3(pos.x, maxf(0.0, pos.y), pos.z), yaw, dt, inside.get("id", -1))
+	cam.position = follow.spot; cam.look_at(follow.look, Vector3.UP)
+	veil.open_leaves(follow.spot, pos + Vector3(0, 0.9, 0))
+	if _reveal.is_empty() and _warm > 0: _warm -= 1
+	veil.show_veils(follow.veils, walled[0].id if _reveal.is_empty() and _warm > 0 and not walled.is_empty() else -1)
+
 
 ## What each villager's body does (same as the web build's npcMove): walk, carry a pole, fish, kneel at the wheel, chat…
 func _npc_move(n: Dictionary, walking: bool, busy: bool) -> String:

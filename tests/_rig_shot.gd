@@ -6,7 +6,7 @@ func _init():
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.environment.ambient_light_color = Color(0.8, 0.8, 0.8); root.add_child(env)
 	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-45, 30, 0); root.add_child(sun)
 	var cam := Camera3D.new(); cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = 2.6; cam.position = Vector3(4.2, 1.0, 6); root.add_child(cam)
-	var names := ["walk", "run", "sprint", "carry", "walk", "run", "sprint", "carry"]
+	var names := ["idle", "run", "fish", "carry", "idle", "run", "talk", "kneel-work"]
 	for i in names.size():
 		for k in 2:
 			var n: Node3D = load(path).instantiate(); root.add_child(n)

@@ -16,7 +16,7 @@ for o in list(bpy.context.scene.objects):
     if o != mesh: bpy.data.objects.remove(o)
 bpy.context.view_layer.objects.active = mesh; mesh.select_set(True)
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-dec = mesh.modifiers.new('dec', 'DECIMATE'); dec.ratio = 5000 / max(1, len(mesh.data.polygons))
+dec = mesh.modifiers.new('dec', 'DECIMATE'); dec.ratio = 3200 / max(1, len(mesh.data.polygons)) # 21 villagers drawn twice (shadows): every face counts in the browser
 if dec.ratio < 1: bpy.ops.object.modifier_apply(modifier='dec')
 else: mesh.modifiers.remove(dec)
 vs = [v.co.copy() for v in mesh.data.vertices]

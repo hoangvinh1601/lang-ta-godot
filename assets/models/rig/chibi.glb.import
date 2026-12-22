@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://8v30xjlvnfqh"
-path="res://.godot/imported/female-b.glb-f8e3bd7aa3da8b6c426337bab8ed673f.scn"
+uid="uid://bev18ho4d2yl3"
+path="res://.godot/imported/chibi.glb-d8c98d66f75e26a23e3bcbd74721601d.scn"
 
 [deps]
 
-source_file="res://assets/models/people/female-b.glb"
-dest_files=["res://.godot/imported/female-b.glb-f8e3bd7aa3da8b6c426337bab8ed673f.scn"]
+source_file="res://assets/models/rig/chibi.glb"
+dest_files=["res://.godot/imported/chibi.glb-d8c98d66f75e26a23e3bcbd74721601d.scn"]
 
 [params]
 
@@ -18,9 +18,9 @@ nodes/root_name=""
 nodes/apply_root_scale=true
 nodes/root_scale=1.0
 nodes/import_as_skeleton_bones=false
-meshes/ensure_tangents=true
-meshes/generate_lods=true
-meshes/create_shadow_meshes=true
+meshes/ensure_tangents=false
+meshes/generate_lods=false
+meshes/create_shadow_meshes=false
 meshes/light_baking=1
 meshes/lightmap_texel_size=0.2
 meshes/force_disable_compression=false

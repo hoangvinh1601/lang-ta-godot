@@ -3,7 +3,7 @@ extends RefCounted
 
 const OPTIONS := {
 	"body": [["nam", "Dáng nam"], ["nu", "Dáng nữ"]],
-	"variant": [[0, "Kiểu 1"], [1, "Kiểu 2"], [2, "Kiểu 3"], [3, "Kiểu 4"], [4, "Kiểu 5"], [5, "Kiểu 6"]],
+	"variant": [[0, "Quần nâu"], [1, "Quần đen"], [2, "Quần chàm"], [3, "Quần trắng"], [4, "Quần xám"], [5, "Quần be"]],
 	"height": [["vua", "Cao vừa"], ["thap", "Thấp"], ["cao", "Cao"]],
 	"build": [["vua", "Người vừa"], ["gay", "Gầy"], ["tron", "Tròn trịa"]],
 	"face": [["tron", "Tròn"], ["trai-xoan", "Trái xoan"], ["vuong", "Vuông"]],
@@ -22,10 +22,10 @@ const COLORS := {
 	"lips": [0x8a2f2f, 0xd9364a, 0xff6b8a, 0xc2185b],
 }
 const COLOR_LABEL := {"skin": "Màu da", "hair": "Màu tóc", "lips": "Màu môi", "shirt": "Màu áo"}
-const TABS := [["Dáng người", ["body", "variant", "height", "build"], ["skin"]], ["Khuôn mặt", ["face", "eyes", "brows", "mouth"], []],
-	["Tóc", ["hairStyle"], ["hair"]], ["Trang điểm", ["blush"], ["lips"]], ["Trang phục", ["outfit", "hat"], ["shirt"]]]
+const TABS := [["Dáng người", ["body", "height", "build"], ["skin"]], ["Khuôn mặt", ["face", "eyes", "brows", "mouth"], []],
+	["Tóc", ["hairStyle"], ["hair"]], ["Trang điểm", ["blush"], ["lips"]], ["Trang phục", ["outfit", "variant", "hat"], ["shirt"]]]
 const DEFAULT := {"name": "Bạn", "body": "nam", "variant": 0, "height": "vua", "build": "vua", "face": "tron", "eyes": "tron", "brows": "cong",
-	"mouth": "cuoi", "hairStyle": "ngan", "outfit": "ba-ba", "hat": "la", "blush": true, "skin": 0xffdcc0, "hair": 0x3b2a1e, "shirt": 0xeb4b3d, "lips": 0x8a2f2f}
+	"mouth": "cuoi", "hairStyle": "ngan", "outfit": "ba-ba", "hat": "la", "blush": true, "skin": 0xffd2a8, "hair": 0x3b2a1e, "shirt": 0xeb4b3d, "lips": 0x8a2f2f}
 const PATH := "user://avatar.json"
 
 

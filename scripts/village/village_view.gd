@@ -8,7 +8,7 @@ const DATA := "res://assets/data/village.json"
 const HAT := 1.0      # nón lá brim: keep it clear of trunks and walls (same as the web build)
 const SPEED := 4.2 # a chibi's jog: the run clip at 2.6x keeps the feet planted (tests/_stride.gd)
 const SPRINT := 5.8 # Shift
-const RUN_CLIP_SPEED := 1.6 # metres a second the run clip covers at 1x
+const RUN_CLIP_SPEED := 2.0 # metres a second the run clip covers at 1x
 var vel := Vector3.ZERO
 var _cam_off := Vector3.ZERO
 
@@ -528,9 +528,9 @@ func _field(g: Node3D, p: Dictionary) -> void:
 			xf.append(Transform3D(Basis(Vector3.UP, i * 2.39).scaled(Vector3.ONE * rk * (0.85 + (i % 5) * 0.06)), Vector3(x, 0.03, z))); z += gap; i += 1
 		x += gap
 	_scatter(g, blade[0], _sway_mat(blade[2], "#d9c24a" if p.z < 0 else "#7cc04a", blade[1]), xf, 40.0)
-	# two bù nhìn (scarecrows): the Tripo3D chibi have no skeleton and stand with arms out, as a scarecrow does
+	# two bù nhìn (scarecrows): villagers' clothes on a pole, arms out
 	for k in 2:
-		var sc := _model("res://assets/models/rig/%s.glb" % ["chibi-nam", "chibi-nu"][k], 1.9) # the 4,000-triangle rigged chibi, standing in its T-pose
+		var sc := Look.person([{"shirt": 0x8a6a3a, "hat": "la"}, {"body": "nu", "shirt": 0x7a5a8a, "hat": "la"}][k]) # without a move playing it stands with its arms out
 		sc.position = Vector3(-p.w * 0.2 + k * p.w * 0.4, 0.35, -p.d * 0.25 + k * p.d * 0.5); sc.rotation.y = PI * 0.15 * (1 - 2 * k)
 		_cyl(0.05, 0.6, "#8a5a2b", Vector3(sc.position.x, 0.3, sc.position.z), g); g.add_child(sc)
 	var canal := _box(Vector3(1.8, 0.05, p.d + 2), "#4fb7e3", Vector3(-p.w / 2 - 1.8, 0.04, 0), g); _water(canal, Vector2(0, 0.25))
@@ -946,7 +946,7 @@ func _process(dt: float) -> void:
 			var want := _npc_move(e.n, walking, act.busy)
 			if e.ap.current_animation != want and e.ap.has_animation(want): e.ap.play(want, 0.25)
 			var sp := float(e.n.move.get("speed", 1.0))
-			e.ap.speed_scale = clampf(sp / {"run": RUN_CLIP_SPEED, "walk": 0.45, "carry": 0.43}[want], 0.7, 3.0) if walking and want in ["run", "walk", "carry"] else 1.0
+			e.ap.speed_scale = clampf(sp / {"run": RUN_CLIP_SPEED, "walk": 0.5, "carry": 0.56}[want], 0.7, 3.0) if walking and want in ["run", "walk", "carry"] else 1.0
 		if e.n.get("activity") is Dictionary: # a small tag: busy for how long, or free to talk
 			if not e.has("tag"): e.tag = _label(e.body, 3.0, 30)
 			var far: bool = Vector2(q.x - pos.x, q.z - pos.z).length() > 16

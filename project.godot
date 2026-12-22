@@ -9,6 +9,7 @@ config/description="Trò chơi dân gian Việt Nam. Caro đối kháng: đi tì
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.3", "Mobile")
 config/icon="res://icon.svg"
+boot_splash/bg_color=Color(0.56, 0.85, 1, 1)
 
 [debug]
 
@@ -30,6 +31,8 @@ pointing/emulate_touch_from_mouse=true
 
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
 lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/size.web=1024
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.web=1
 
 renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="mobile"

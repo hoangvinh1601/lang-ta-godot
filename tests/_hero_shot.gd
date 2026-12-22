@@ -4,7 +4,9 @@ func _init():
 	var v = load("res://scripts/village/village_view.gd").new(); root.add_child(v)
 	for i in 30: await process_frame
 	var imgs := []
+	await process_frame; print("reveal ", v._reveal.size(), " step ", v._reveal_step)
 	v.pos = Vector3(-2, 0, 30); for i in 40: await process_frame
+	while not v._reveal.is_empty(): await process_frame
 	v.set_process(false)
 	# fixed showcase cameras: the thatched house at (-6, 40) from its porch side, the đình from its yard
 	for sp in [[Vector3(-1.5, 3.2, 47.5), Vector3(-6, 1.8, 40)], [Vector3(6, 4.5, -10), Vector3(0, 2.5, -26)]]:

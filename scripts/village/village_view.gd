@@ -70,6 +70,15 @@ func _ready() -> void:
 		var sc := int(str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('shrink') || '0'")))
 		if sc > 0 and frame: frame.stretch_shrink = sc
 	pos = Vector3(data.SPAWN.x, 0, data.SPAWN.z)
+	# the village appears in a quick build-in over about two seconds: each new kind of surface makes the graphics
+	# driver compile a shader, and doing them all in the first frame could stall a laptop's GPU long enough for
+	# Windows to reset it (the whole screen flashes black). A few pieces a frame keeps every frame short.
+	for c in get_children():
+		if (c is VisualInstance3D or (c is Node3D and c.get_child_count() > 0)) and not c is Camera3D and not c is Light3D and c != player and c.visible and not c is WorldEnvironment:
+			c.visible = false; _reveal.append(c)
+	var at := pos
+	_reveal.sort_custom(func(a, b): return a.global_position.distance_squared_to(at) > b.global_position.distance_squared_to(at))
+	_reveal_step = maxi(2, ceili(_reveal.size() / 50.0)) # all in by about 50 frames
 	if OS.has_feature("web") and "front" in str(JavaScriptBridge.eval("location.search")):
 		_front = true; yaw = 0.0
 
@@ -151,7 +160,10 @@ func _world() -> void:
 	# a clean painted sky (no photo): clear blue overhead fading to a warm horizon, as in the art references
 	sky.sky_top_color = Color("#6fb6f2"); sky.sky_horizon_color = Color("#fde9c8"); sky.sky_curve = 0.18
 	sky.ground_horizon_color = Color("#fde9c8"); sky.ground_bottom_color = Color("#bfe0a0"); sky.sun_angle_max = 20.0
-	env.sky = Sky.new(); env.sky.sky_material = sky; env.sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	env.sky = Sky.new(); env.sky.sky_material = sky
+	# PCs filter the sky into reflections at full quality; the browser does it once, small, so it never stalls the GPU
+	env.sky.process_mode = Sky.PROCESS_MODE_QUALITY if not OS.has_feature("web") else Sky.PROCESS_MODE_INCREMENTAL
+	if OS.has_feature("web"): env.sky.radiance_size = Sky.RADIANCE_SIZE_32
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#dfe3f2") # cool sky fill against a warm sun: the warm/cool split that makes a toy diorama glow
 	env.ambient_light_energy = 0.7
@@ -851,8 +863,12 @@ func toggle_view() -> void:
 
 var frame: SubViewportContainer # set by main: the village's picture; shrink 2 draws it at half size
 var _fps_t := 0.0
+var _reveal: Array = []
+var _reveal_step := 4
 func _process(dt: float) -> void:
 	t += dt
+	for i in mini(_reveal_step, _reveal.size()): # the build-in: nearest pieces first
+		var n = _reveal.pop_back(); if is_instance_valid(n): n.visible = true
 	_fps_t += dt
 	if _fps_t > 1.0 and OS.has_feature("web"):
 		_fps_t = 0.0

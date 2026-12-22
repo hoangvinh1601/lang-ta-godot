@@ -176,7 +176,7 @@ func _mini_done(ok: bool) -> void:
 
 func _person(p: Dictionary) -> Node3D:
 	if not people.has(p.id):
-		var look := Avatar.load_saved() if p.id == "me" else {"outfit": "ba-lo", "shirt": SHIRT[p.team], "hat": "none", "variant": p.id.hash()}
+		var look := Avatar.load_saved() if p.id == "me" else {"outfit": "ba-ba", "shirt": SHIRT[p.team], "hat": "none", "variant": p.id.hash()}
 		var c := Look.person(look); add_child(c); people[p.id] = c
 		var ap := Look.player_of(c); if ap and ap.has_animation("holding-both"): ap.play("holding-both")
 		if p.id == "me":
@@ -207,13 +207,13 @@ func _process(dt: float) -> void:
 		var k: int = side[p.team]; side[p.team] += 1; var dir := -1.0 if p.team == 1 else 1.0; var c := _person(p)
 		var lean := 0.12 + ten * 0.4 + (0.25 if p.brace else 0.0) + (0.6 if p.slip > 0 else 0.0)
 		c.position = Vector3(s.rope + dir * (1.7 + k * 1.25), -0.25 if p.slip > 0 else (-0.08 if p.brace else 0.0), 0.0)
-		c.rotation = Vector3(lean, PI / 2 if dir > 0 else -PI / 2, 0)
+		c.rotation = Vector3(-lean, -PI / 2 * dir, 0) # face the other team, lean away from it
 		if k == 0: hands[p.team] = c.position.x - dir * 0.35
 	# the rope: tight between the two front pullers, sagging when nobody heaves
 	var a: float = hands.get(1, s.rope - 1.4); var b: float = hands.get(2, s.rope + 1.4)
 	var sag := lerpf(0.45, 0.04, ten); var pts := []
 	for i in SEGS + 1:
-		var u := float(i) / SEGS; var x := lerpf(a - 6.0, b + 6.0, u); var y := 0.95
+		var u := float(i) / SEGS; var x := lerpf(a - 6.0, b + 6.0, u); var y := 0.76 # hand height
 		if x > a and x < b:
 			var v := (x - a) / (b - a); y -= sag * 4.0 * v * (1.0 - v)
 		pts.append(Vector3(x, y, 0))
@@ -222,7 +222,7 @@ func _process(dt: float) -> void:
 		n.position = (p0 + p1) / 2.0; n.scale = Vector3(1, p0.distance_to(p1), 1)
 		n.look_at_from_position(n.position, p1, Vector3.FORWARD if absf((p1 - p0).normalized().y) > 0.99 else Vector3.UP); n.rotate_object_local(Vector3.RIGHT, PI / 2)
 	var mid: float = s.rope; var mv := clampf((mid - a) / maxf(0.01, b - a), 0.0, 1.0)
-	ribbon.position = Vector3(mid, 0.95 - sag * 4.0 * mv * (1.0 - mv) - 0.25, 0)
+	ribbon.position = Vector3(mid, 0.76 - sag * 4.0 * mv * (1.0 - mv) - 0.25, 0)
 	_shake = maxf(0.0, _shake - dt); cam.h_offset = randf_range(-0.04, 0.04) * _shake * 4.0
 	_pop_t -= dt; pop.modulate.a = clampf(_pop_t / 0.3, 0.0, 1.0)
 	breath.value = me.stam; breath.modulate = Color("#eb4b3d") if me.stam < 0.25 else Color.WHITE

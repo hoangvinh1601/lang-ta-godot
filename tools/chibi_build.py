@@ -85,7 +85,7 @@ def shirt(P, hem, cuff, r0=0.056, r1=0.060, prof=TORSO, neck=0.060, vneck=0.0, k
     return d
 def baba(P): 
     d = shirt(P, 0.232, 0.272)
-    slit = box(mir(P), V(0.15, 0.225, 0), (0.05, 0.045, 0.006), 0.004)
+    slit = box(mir(P), V(0.15, 0.205, 0), (0.05, 0.043, 0.006), 0.004)
     return smax(d, -slit, 0.006)
 def collar(P, r=0.062, y0=0.522, y1=0.552, t=0.009):  # a small standing collar ring
     rr = np.hypot(P[:, 0], P[:, 2] - 0.002); return smax(np.abs(rr - r) - t, np.abs(P[:, 1] - (y0 + y1) / 2) - (y1 - y0) / 2, 0.008)
@@ -116,9 +116,9 @@ def vest(P):  # the chest grown by a finger's width, open at the neck and the ar
     d = smax(d, -smax(lobe(P, 0, [(0.20, 0.116, 0.090), (0.30, 0.112, 0.086)], 0.8), P[:, 1] - 0.25, 0.01), 0.008)
     d = smax(d, -cone(M, (0.128, ARM + 0.006, 0), (0.24, ARM + 0.006, 0), 0.054, 0.058), 0.010)
     return smax(d, -ell(P, V(0, 0.565, 0.018), V(0.062, 0.078, 0.090)), 0.012)
-def pants(P, hem, r0, r1, waist=0.31):
+def pants(P, hem, r0, r1, waist=0.250):  # ends just inside the hem of the shirt: nothing further up to push through it when a leg swings
     M = mir(P); leg = cone(M, (LEG * 0.95, HIP - 0.005, 0), (LEG + 0.004, hem - 0.03, 0), r0, r1)
-    hip = smax(lobe(P, 0, [(0.2, 0.106, 0.080), (0.27, 0.111, 0.085), (0.33, 0.092, 0.074)], 0.8), P[:, 1] - waist, 0.02)
+    hip = smax(lobe(P, 0, [(0.2, 0.102, 0.076), (0.27, 0.100, 0.073), (0.33, 0.086, 0.066)], 0.8), P[:, 1] - waist, 0.02)
     hip = smax(hip, 0.205 - P[:, 1], 0.05)
     d = smin(leg, hip, 0.03); d = smax(d, hem - P[:, 1], 0.012)
     return smax(d, -cone(M, (LEG + 0.004, hem + 0.012, 0), (LEG + 0.004, hem - 0.08, 0), r1 - 0.012, r1 - 0.006), 0.008)
@@ -189,7 +189,15 @@ def khan(P):  # khăn rằn / khăn vấn: a rolled scarf round the head
 def grad(f, P, e=1e-4):
     return np.column_stack([(f(P + V(*d)) - f(P - V(*d))) / (2 * e) for d in ((e, 0, 0), (0, e, 0), (0, 0, e))])
 def unit(n): return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
-def sculpt(f, lo, hi, faces, h=0.005):
+def denser(v, t, below, step=0.05): # no edge longer than step where the cloth bends over the hips and knees: a flat stretch would cut the corner there and let the trousers out
+    me = bpy.data.meshes.new('m'); me.from_pydata(v.tolist(), [], t.tolist()); bm = bmesh.new(); bm.from_mesh(me)
+    for _ in range(3):
+        long = [e for e in bm.edges if e.calc_length() > step and min(q.co.y for q in e.verts) < below]
+        if not long: break
+        bmesh.ops.subdivide_edges(bm, edges=long, cuts=1); bmesh.ops.triangulate(bm, faces=bm.faces)
+    bm.verts.index_update(); v = np.array([q.co for q in bm.verts], float); t = np.array([[q.index for q in g.verts] for g in bm.faces]); bm.free(); bpy.data.meshes.remove(me)
+    return v, t
+def sculpt(f, lo, hi, faces, h=0.005, below=None):
     lo, hi = V(*lo) - h * V(0.37, 0.41, 0.29), V(*hi); n = np.ceil((hi - lo) / h).astype(int) + 1
     ax = [lo[i] + h * np.arange(n[i]) for i in range(3)]; G = np.stack(np.meshgrid(*ax, indexing='ij'), -1).reshape(-1, 3)
     D = np.concatenate([f(c) for c in np.array_split(G, max(1, len(G) // 400000))]).reshape(n)
@@ -207,6 +215,7 @@ def sculpt(f, lo, hi, faces, h=0.005):
         if (np.unique(np.sort(np.vstack([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1), axis=0, return_counts=True)[1] == 2).all(): break
     else: raise SystemExit('no clean closed skin found')
     if np.abs(np.ptp(v, axis=0) - size).max() > 3 * h: raise SystemExit(f'decimation ate part of the shape: {np.ptp(v, axis=0)} instead of {size}')
+    if below: v, t = denser(v, t, below)
     for _ in range(3): # back onto the shape, then its own normals
         g = grad(f, v); v -= np.clip(f(v), -h, h)[:, None] * g / np.maximum((g * g).sum(1), 0.3)[:, None]
     c = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
@@ -285,26 +294,28 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 add('dau', 'skin', 'neck', sculpt(head, (-0.29, 0.43, -0.25), (0.29, 1.01, 0.26), 760))
 add('tay', 'skin', 'body', sculpt(hands, (-0.40, 0.42, -0.07), (0.40, 0.58, 0.10), 280, 0.004))
 add('canh-tay', 'skin', 'body', sculpt(arms, (-0.40, 0.42, -0.07), (0.40, 0.58, 0.10), 460, 0.004))
-add('ban-chan', 'skin', 'leg', sculpt(lambda P: feet(P, 0.165), (-0.14, -0.02, -0.09), (0.14, 0.34, 0.13), 260, 0.004))
-add('cang-chan', 'skin', 'leg', sculpt(lambda P: feet(P, 0.245), (-0.14, -0.02, -0.09), (0.14, 0.34, 0.13), 340, 0.004))
-add('than', 'skin', 'body', sculpt(lambda P: smin(bust(P), arms(P), 0.03), (-0.40, 0.20, -0.12), (0.40, 0.60, 0.12), 640, 0.004)) # chest and bare arms in one
+# feet belong to the trousers: skin stops a little way up inside the hem, so no knee can show through the cloth
+for trousers, hem, rule, faces in (('quan-xan', 0.118, 'leg', 250), ('quan-dai', 0.050, 'leg', 200), ('quan-ao-dai', 0.050, 'panel', 200), ('vay', 0.062, 'panel', 230), ('quan-dui', 0.180, 'leg', 300)):
+    add(trousers, 'skin', 'leg' if hem > 0.07 else rule, sculpt(lambda P: feet(P, hem + 0.032), (-0.14, -0.02, -0.09), (0.14, 0.34, 0.13), faces, 0.004))
+# chest and bare arms in one; under the vest only its edges are there
+add('than', 'skin', 'body', sculpt(lambda P: smax(smin(bust(P), arms(P), 0.03), -(vest(P) + 0.006), 0.004), (-0.40, 0.20, -0.12), (0.40, 0.60, 0.12), 640, 0.004))
 add('nguc', 'skin', 'body', sculpt(lambda P: smax(middle(bust(P), P, 0.064), 0.38 - P[:, 1], 0.01), (-0.17, 0.20, -0.12), (0.17, 0.60, 0.12), 160))
 add('dep', 'shoe', 'leg', sculpt(sandal, (-0.14, -0.02, -0.09), (0.14, 0.10, 0.14), 340, 0.003))
 B0, B1 = (-0.36, 0.02, -0.18), (0.36, 0.60, 0.18)
-add('ao-ba-ba', 'shirt', 'body', sculpt(baba, B0, B1, 1000))
+add('ao-ba-ba', 'shirt', 'body', sculpt(baba, B0, B1, 1000, below=0.32))
 add('ao-ba-ba', 'trim', 'body', sculpt(collar, (-0.09, 0.50, -0.09), (0.09, 0.57, 0.09), 120, 0.003))
-add('ao-dai', 'shirt', 'panel', sculpt(aodai, B0, B1, 1100, 0.004))
+add('ao-dai', 'shirt', 'panel', sculpt(aodai, B0, B1, 1100, 0.004, below=0.32))
 add('ao-dai', 'trim', 'body', sculpt(lambda P: collar(P, 0.057, 0.520, 0.568, 0.008), (-0.09, 0.50, -0.09), (0.09, 0.59, 0.09), 140, 0.003))
-add('ao-tu-than', 'shirt', 'panel', sculpt(tuthan, B0, B1, 1100, 0.004))
+add('ao-tu-than', 'shirt', 'panel', sculpt(tuthan, B0, B1, 1100, 0.004, below=0.32))
 add('ao-tu-than', 'yem', 'body', sculpt(lambda P: middle(yem(P), P, 0.078), (-0.15, 0.22, -0.03), (0.15, 0.58, 0.13), 260))
 add('ao-tu-than', 'sash', 'body', sculpt(sash, (-0.16, 0.16, -0.14), (0.16, 0.38, 0.17), 260, 0.004))
-add('ao-hoc-tro', 'shirt', 'body', sculpt(lambda P: shirt(P, 0.232, 0.190, 0.056, 0.064), B0, B1, 900))
+add('ao-hoc-tro', 'shirt', 'body', sculpt(lambda P: shirt(P, 0.232, 0.190, 0.056, 0.064), B0, B1, 900, below=0.32))
 add('ao-hoc-tro', 'red', 'body', sculpt(neckerchief, (-0.12, 0.39, -0.12), (0.12, 0.58, 0.15), 260, 0.004))
-add('ao-ba-lo', 'shirt', 'body', sculpt(vest, (-0.18, 0.18, -0.14), (0.18, 0.60, 0.14), 760, 0.004))
+add('ao-ba-lo', 'shirt', 'body', sculpt(vest, (-0.18, 0.18, -0.14), (0.18, 0.60, 0.14), 760, 0.004, below=0.32))
 add('quan-xan', 'pants', 'leg', sculpt(lambda P: pants(P, 0.118, 0.060, 0.060), (-0.18, 0.02, -0.13), (0.18, 0.36, 0.13), 460))
 add('quan-xan', 'pantsTrim', 'leg', sculpt(lambda P: cuffs(P, 0.121, 0.0545), (-0.18, 0.08, -0.11), (0.18, 0.16, 0.11), 200, 0.004))
 add('quan-dai', 'pants', 'leg', sculpt(lambda P: pants(P, 0.050, 0.060, 0.062), (-0.18, 0.0, -0.13), (0.18, 0.36, 0.13), 480))
-add('quan-ao-dai', 'pants', 'panel', sculpt(lambda P: pants(P, 0.050, 0.054, 0.056), (-0.18, 0.0, -0.13), (0.18, 0.36, 0.13), 480))
+add('quan-ao-dai', 'pants', 'panel', sculpt(lambda P: pants(P, 0.050, 0.047, 0.052, 0.272), (-0.18, 0.0, -0.13), (0.18, 0.36, 0.13), 480))
 add('quan-dui', 'pants', 'leg', sculpt(lambda P: pants(P, 0.180, 0.060, 0.068), (-0.18, 0.02, -0.13), (0.18, 0.36, 0.13), 400))
 add('vay', 'pants', 'panel', sculpt(skirt, (-0.18, 0.02, -0.15), (0.18, 0.38, 0.15), 560))
 H0, H1 = (-0.30, 0.34, -0.34), (0.30, 1.08, 0.28)

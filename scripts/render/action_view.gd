@@ -128,7 +128,7 @@ func _press() -> void:
 
 func _person(p: Dictionary) -> Node3D:
 	if not people.has(p.id):
-		var look := Avatar.load_saved() if p.id == "me" else {"outfit": "ba-lo", "shirt": SHIRT[p.team], "hat": "none", "variant": p.id.hash()}
+		var look := Avatar.load_saved() if p.id == "me" else {"outfit": "ba-ba", "shirt": SHIRT[p.team], "hat": "none", "variant": p.id.hash()}
 		var c := Look.person(look); add_child(c); people[p.id] = c
 		if p.id == "me":
 			var r := TorusMesh.new(); r.inner_radius = 0.62; r.outer_radius = 0.8; var rm := _mesh(r, _mat(Color("#ffd54a")), Vector3(0, 0.04, 0), c); rm.scale.y = 0.1

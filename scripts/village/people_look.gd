@@ -7,11 +7,11 @@ const RIG := "res://assets/models/rig/chibi.glb"
 const LOOPS := ["idle", "walk", "run", "sprint", "pull", "holding-both", "interact-right", "sit", "wave", "climb"]
 const PANTS := [0x6b4226, 0x33302f, 0x2f4a78, 0xf2ead8, 0x8a8f98, 0xb89464] # the creator's trousers ("variant")
 const OUTFIT := { # clothes, trousers (men / women), and the skin that shows
-	"ba-ba": ["ao-ba-ba", "quan-xan", "quan-dai", "tay", "ban-chan"],
-	"ao-dai": ["ao-dai", "quan-ao-dai", "quan-ao-dai", "tay", "ban-chan"],
-	"tu-than": ["ao-tu-than", "vay", "vay", "tay", "nguc", "ban-chan"],
-	"hoc-tro": ["ao-hoc-tro", "quan-dai", "quan-dai", "canh-tay", "ban-chan"],
-	"ba-lo": ["ao-ba-lo", "quan-dui", "quan-dui", "than", "cang-chan"],
+	"ba-ba": ["ao-ba-ba", "quan-xan", "quan-dai", "tay"],
+	"ao-dai": ["ao-dai", "quan-ao-dai", "quan-ao-dai", "tay"],
+	"tu-than": ["ao-tu-than", "vay", "vay", "tay", "nguc"],
+	"hoc-tro": ["ao-hoc-tro", "quan-dai", "quan-dai", "canh-tay"],
+	"ba-lo": ["ao-ba-lo", "quan-dui", "quan-dui", "than"],
 }
 const HAT := {"la": "non-la", "quai-thao": "non-quai-thao", "khan": "khan", "coi": "non-coi"}
 const FACE := {"trai-xoan": Vector3(0.93, 1.04, 0.97), "vuong": Vector3(1.05, 0.97, 1.02)} # a longer or a squarer face
@@ -44,7 +44,7 @@ static func _hex(v) -> Color:
 static func colours(look: Dictionary) -> Dictionary:
 	var outfit := str(look.get("outfit", "ba-ba")); var plain := outfit in ["ba-lo", "hoc-tro"]; var own := _hex(look.get("shirt", 0x2f80ed))
 	var skin := _hex(look.get("skin", 0xffcfa6)); var hair := _hex(look.get("hair", 0x3b2a1e)); var shirt := _hex(0xfaf7f0) if plain else own
-	var pants := _hex(look.get("pants", PANTS[int(look.get("variant", 1 if is_female(look) else 0))]))
+	var pants := _hex(look.get("pants", PANTS[posmod(int(look.get("variant", 1 if is_female(look) else 0)), PANTS.size())]))
 	match outfit:
 		"ao-dai": pants = _hex(0xfaf5ea)
 		"ba-lo": pants = own

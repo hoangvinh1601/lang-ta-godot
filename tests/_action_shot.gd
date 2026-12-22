@@ -9,6 +9,8 @@ func _init():
 	for i in 150:
 		await process_frame
 		if game == "nem-con" and i == 60 and v.g.s.ball.is_empty() == false: break
+	for c in v.find_children("*", "CanvasLayer", true, false): c.visible = false # the people, not the buttons
+	await process_frame; await process_frame
 	root.get_viewport().get_texture().get_image().save_png("/tmp/act_%s.png" % game)
 	print("saved ", game, " over ", v.g.over)
 	quit()

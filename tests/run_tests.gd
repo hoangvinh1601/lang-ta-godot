@@ -380,7 +380,9 @@ func test_every_look_finds_its_pieces() -> void:
 		for v in Avatar.OPTIONS[k]:
 			for body in ["nam", "nu"]:
 				for outfit in Avatar.OPTIONS.outfit: var l := {"body": body, "outfit": outfit[0]}; l[k] = v[0]; looks.append(l)
+	looks.append({"outfit": "ba-lo", "shirt": 0xeb4b3d, "hat": "none", "variant": "bot-2".hash()}) # the bots of the yard games pick any number
 	for l in looks:
+		check(Look.colours(l).has("skin"), "colours for %s" % [l])
 		for piece in Look.pieces(l):
 			if not have.has(piece): missing[piece] = true
 	check(looks.size() > 200 and missing.is_empty(), "pieces missing from the model: %s" % [missing.keys()])

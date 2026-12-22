@@ -12,6 +12,8 @@ func _init():
 		await process_frame
 	v.me.mini = kind; v._open_mini(kind)
 	for i in 20: await process_frame
+	for c in v.find_children("*", "CanvasLayer", true, false): c.visible = false
+	await process_frame; await process_frame
 	root.get_viewport().get_texture().get_image().save_png("/tmp/tug_%s.png" % kind)
 	print("saved ", kind, " rope ", v.g.s.rope, " tension ", v.g.s.tension)
 	quit()

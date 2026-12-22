@@ -34,3 +34,6 @@ tests/            run_tests.gd
 Hình 3D đang dựng bằng khối cơ bản. Sau này có thể thay `item_mesh()` và `chibi()` trong `arena_view.gd` bằng file .glb (Meshy, Tripo3D…) mà không đổi luật.
 
 Xuất bản app: Project > Export, thêm mẫu Android/iOS (cần cài export templates của Godot 4.3).
+
+## Bản Windows (cấu hình cao)
+Tải: https://hoangvinh1601.github.io/lang-ta-godot/tai-ve/LangTa-Windows.zip — giải nén, chạy LangTa.exe. Chạy bằng card đồ họa thật (Vulkan), mượt hơn bản trình duyệt.

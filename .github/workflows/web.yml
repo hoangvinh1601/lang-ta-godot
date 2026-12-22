@@ -18,10 +18,14 @@ jobs:
           unzip -q g.zip && mv Godot_v4.3-stable_linux.x86_64 godot
           curl -sL -o t.tpz https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
           mkdir -p ~/.local/share/godot/export_templates/4.3.stable
-          unzip -q -j t.tpz 'templates/web_nothreads_*' 'templates/version.txt' -d ~/.local/share/godot/export_templates/4.3.stable
+          unzip -q -j t.tpz 'templates/web_nothreads_*' 'templates/windows_release_x86_64.exe' 'templates/version.txt' -d ~/.local/share/godot/export_templates/4.3.stable
       - run: ./godot --headless --path . --import || true
       - run: mkdir -p build/web && ./godot --headless --path . --export-release "Web" build/web/index.html
       - run: mkdir -p build/web/music && cp assets/audio/music/bai-2.mp3 assets/audio/music/bai-4.mp3 build/web/music/ # downloaded when picked
+      - name: Windows build (the full renderer on a PC), zipped beside the web build for download
+        run: |
+          mkdir -p build/win && ./godot --headless --path . --export-release "Windows Desktop" build/win/LangTa.exe
+          mkdir -p build/web/tai-ve && cd build/win && zip -q -9 ../web/tai-ve/LangTa-Windows.zip LangTa.exe && ls -la ../web/tai-ve
       - name: Publish to the gh-pages branch (GitHub Pages serves it)
         run: |
           cd build/web && touch .nojekyll

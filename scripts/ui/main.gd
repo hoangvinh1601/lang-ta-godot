@@ -147,7 +147,8 @@ func village() -> void:
 		village_node.queue_free()
 	village_node = VillageView.new(); village_node.prefs = prefs
 	# the village draws straight onto the screen: a picture in between dulls the colours on the web renderer and costs a pass
-	get_viewport().msaa_3d = Viewport.MSAA_2X # smooth clean edges, no blur
+	var offs := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('off') || ''")) if OS.has_feature("web") else ""
+	if not "msaa" in offs.split(","): get_viewport().msaa_3d = Viewport.MSAA_2X # smooth clean edges, no blur (?off=msaa to measure its cost)
 	root.add_child(village_node)
 	var back := Style.button("Trò chơi", func(): village_node.queue_free(); village_node = null; home())
 	var bar := HBoxContainer.new(); bar.position = Vector2(12, 12); root.add_child(bar)

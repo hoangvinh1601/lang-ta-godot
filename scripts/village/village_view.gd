@@ -97,7 +97,7 @@ func _world() -> void:
 	sun.rotation_degrees = Vector3(-42, 50, 0)
 	sun.shadow_enabled = (prefs == null or prefs.shadows()) and not _off("shadow"); sun.directional_shadow_max_distance = 32; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if _t("pssm") else DirectionalLight3D.SHADOW_ORTHOGONAL
 	add_child(sun)
-	cam = Camera3D.new(); cam.fov = 55; cam.far = 400; add_child(cam)
+	cam = Camera3D.new(); cam.fov = 55; cam.near = 0.15; cam.far = 260; add_child(cam) # near 0.15: no walls cut open close to the lens
 
 
 var _mats := {}
@@ -843,11 +843,15 @@ func _process(dt: float) -> void:
 	# camera: behind and above, eased
 	var target := pos + Vector3(0, 1.6, 0)
 	var want_pos := pos - fwd * (4.0 if _front else 8.5) + Vector3(0, 1.4 if _front else 6.2, 0)
+	# under a roof's eaves (porch) as well as indoors: that whole roof lifts away and the camera looks down from above
+	var under: Dictionary = {} if not inside.is_empty() else _building_at(pos, 1.0)
 	if not inside.is_empty():
 		target = pos + Vector3(0, 0.9, 0); want_pos = pos - fwd * 3.4 + Vector3(0, 5.2, 0)
+	elif not under.is_empty(): # nearly overhead, so the walls never come between camera and player
+		target = pos + Vector3(0, 0.9, 0); want_pos = pos - fwd * 1.6 + Vector3(0, 7.0, 0)
 	# pull the camera in front of houses and big trees between it and the player, as the web build does
 	var k := 1.0; var by_house := false
-	while k > 0.25 and inside.is_empty():
+	while k > 0.25 and inside.is_empty() and under.is_empty(): # spring arm: come in towards the player rather than sit inside a house
 		var q := target.lerp(want_pos, k); var hit := false
 		for i in range(1, 5): # a house anywhere between the player and this camera spot
 			var r := target.lerp(q, i / 4.0)
@@ -857,7 +861,6 @@ func _process(dt: float) -> void:
 		if not hit: break
 		k -= 0.1
 	want_pos = target.lerp(want_pos, k)
-	if by_house and k <= 0.3: want_pos.y = maxf(want_pos.y, pos.y + 4.2) # backed against a house: look down over its walls
 	for b in cam_blocks:
 		b.node.visible = Vector2(cam.position.x - b.x, cam.position.z - b.z).length() > b.r
 	# right against a wall the camera cannot get out from over the roof: lift that roof away instead
@@ -865,7 +868,8 @@ func _process(dt: float) -> void:
 	# and player stays, and the pull-in above moves the camera in front of it instead
 	var over := {}
 	var hit_b := _building_at(cam.position, 0.3)
-	if not hit_b.is_empty() and hit_b != inside and cam.position.y < 6.5: over = hit_b
+	if not under.is_empty(): over = under
+	elif not hit_b.is_empty() and hit_b != inside and cam.position.y < 6.5: over = hit_b
 	if over.get("roof") != _cam_roof:
 		if _cam_roof and _cam_roof != inside.get("roof"): _cam_roof.visible = true
 		_cam_roof = over.get("roof")

@@ -130,9 +130,11 @@ func _flatten(n: Node) -> void:
 		for i in mesh.get_surface_count():
 			var m := mesh.surface_get_material(i)
 			if m == null: continue
-			var key := str(m.resource_name)
-			if not KIT_FLAT.has(key): continue
-			if not _kit_mats.has(key): _kit_mats[key] = _flat(Color(KIT_FLAT[key]))
+			var key := str(m.resource_name); var col: Color
+			if KIT_FLAT.has(key): col = Color(KIT_FLAT[key])
+			elif m is BaseMaterial3D and m.albedo_texture == null: col = m.albedo_color; key = col.to_html() # plain colours: one shared material per colour, so they merge
+			else: continue
+			if not _kit_mats.has(key): _kit_mats[key] = _flat(col)
 			mi.set_surface_override_material(i, _kit_mats[key])
 
 
@@ -755,7 +757,7 @@ func _process(dt: float) -> void:
 		var P := Performance
 		JavaScriptBridge.eval("window.langtaFps = %d; window.langtaPerf = %s" % [Engine.get_frames_per_second(), JSON.stringify({"process_ms": P.get_monitor(P.TIME_PROCESS) * 1000.0, "physics_ms": P.get_monitor(P.TIME_PHYSICS_PROCESS) * 1000.0,
 			"draws": P.get_monitor(P.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), "prims": P.get_monitor(P.RENDER_TOTAL_PRIMITIVES_IN_FRAME), "objects": P.get_monitor(P.RENDER_TOTAL_OBJECTS_IN_FRAME), "nodes": P.get_monitor(P.OBJECT_NODE_COUNT),
-			"pos": str(pos.snapped(Vector3.ONE * 0.1)), "cam": str(cam.global_position.snapped(Vector3.ONE * 0.1)), "props": walled.size(), "first": first, "seen": find_children("*", "GeometryInstance3D", true, false).filter(func(x): return x.is_visible_in_tree()).size(), "pv": player.is_visible_in_tree(), "ppos": str(player.global_position.snapped(Vector3.ONE * 0.1)), "vp": str(get_viewport().size), "cams": get_viewport().find_children("*", "Camera3D", true, false).size(), "nan": _bad_nodes(), "mine": get_viewport().get_camera_3d() == cam, "near": cam.near, "far": cam.far, "env": str(get_viewport().world_3d.environment != null) if get_viewport().world_3d else "-"})])
+			"pos": str(pos.snapped(Vector3.ONE * 0.1)), "cam": str(cam.global_position.snapped(Vector3.ONE * 0.1)), "props": walled.size(), "first": first})])
 	var input: Vector2 = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	for k in [[KEY_A, Vector2.LEFT], [KEY_D, Vector2.RIGHT], [KEY_W, Vector2.UP], [KEY_S, Vector2.DOWN]]:
 		if Input.is_physical_key_pressed(k[0]):
@@ -811,6 +813,7 @@ func _process(dt: float) -> void:
 		e.body.position = Vector3(q.x, ground_y(q.x, q.z), q.z)
 		var act := activity(e.n)
 		if e.ap:
+			e.ap.active = Vector2(q.x - pos.x, q.z - pos.z).length() < 38.0 # far villagers hold their pose: the skeletons cost the most per frame
 			var want := _npc_move(e.n, walking, act.busy)
 			if e.ap.current_animation != want and e.ap.has_animation(want): e.ap.play(want, 0.25)
 		if e.n.get("activity") is Dictionary: # a small tag: busy for how long, or free to talk

@@ -34,6 +34,18 @@ func settle(P: Dictionary) -> void:
 	for c in data.HOME.COLLIDERS: _mind(c)
 
 
+## Your room holds what you put in it and nothing else: i is its place in PROPS, list as World.room takes it.
+func furnish(i: int, list: Array) -> void:
+	for l: Array in _squares.values():
+		for c in l.duplicate():
+			if int(c.get("of", -1)) == i: l.erase(c)
+	var P: Dictionary = data.PROPS[i]; var r: float = P.get("rot", 0.0)
+	for q in list:
+		for f in data.FOOT.get(q.item, []):
+			var a := Vector2(q.x + f[0] * cos(q.turn) + f[1] * sin(q.turn), q.z - f[0] * sin(q.turn) + f[1] * cos(q.turn))
+			_mind({"kind": "thing", "x": P.x + a.x * cos(r) + a.y * sin(r), "z": P.z - a.x * sin(r) + a.y * cos(r), "r": f[2], "thin": true, "of": i})
+
+
 func put(x: float, z: float) -> void:
 	me = {"x": x, "z": z, "vx": 0.0, "vz": 0.0, "kx": 0.0, "kz": 0.0, "sprint": false, "ride": me.get("ride", false), "swim": false, "wade": false}
 

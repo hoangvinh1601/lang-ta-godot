@@ -132,14 +132,19 @@ func _surround(at: Vector3, shaded: Vector3) -> void:
 var home := {}; var _mine: Node3D
 func _room_of(P: Dictionary) -> Node3D:
 	if home.get("P") != P: return world.room(P)
+	_mine = world.room(P, _list(), door.floor_of(P)); return _mine
+
+
+func _list() -> Array:
 	var list := []; for slot in home.decor: var at: Array = data.SLOT_AT[slot]; list.append({"item": home.decor[slot], "x": at[0], "y": 0.0 if slot == "ban" and not home.decor.has("giua") else at[1], "z": at[2], "turn": at[3]})
-	_mine = world.room(P, list, door.floor_of(P)); return _mine
+	return list
 
 
 ## P: the place that is your house now, or {}; decor: slot -> item.
 func set_home(P: Dictionary, decor: Dictionary) -> void:
 	if P.get("kind") == "build-plot": P.kind = "home"; door.settle(P); walk.settle(P); follow.raise(P, data.HOME.SOLIDS)
 	home = {} if P.is_empty() else {"P": P, "decor": decor.duplicate()}
+	if not P.is_empty(): walk.furnish(data.PROPS.find(P), _list())
 	if _room and _room == _mine: remove_child(_room); _mine.queue_free(); _room = _room_of(P); add_child(_room)
 
 

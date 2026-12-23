@@ -23,7 +23,7 @@ var village: Node3D # village_view.gd: it goes on round the game
 var prefs: Node:
 	get: return village.prefs
 var g := {}
-var people := {}
+var people := {} ## everyone the game has put out here, whoever plays: the camera keeps them all in view
 var cam: Camera3D
 var hud: Control
 var low: VBoxContainer
@@ -40,6 +40,21 @@ func scene() -> void:
 func round_it(dt: float) -> void: village.around(position, dt)
 
 
+## The middle of everyone out here and half the width they take, from the brim of the hat to the feet, however they lean. Room once needed is kept,
+## so the picture never pumps in and out (the web build's action3d.js, gather).
+const BODY := [Vector3(-0.65, 1.9, 0), Vector3(0.65, 1.9, 0), Vector3(0, 1.9, -0.65), Vector3(0, 1.9, 0.65), Vector3.ZERO]
+var _mid := NAN; var _half := 0.0
+func _gather() -> Array:
+	var lo := INF; var hi := -INF; var front := -INF
+	for c: Node3D in people.values():
+		front = maxf(front, c.position.z)
+		for b: Vector3 in BODY: var x := (c.transform * b).x; lo = minf(lo, x); hi = maxf(hi, x)
+	var ease := minf(1.0, get_process_delta_time() * 8.0); var want := (lo + hi) / 2.0
+	if is_nan(_mid): _mid = want; ease = 1.0
+	_mid += (want - _mid) * ease; _half += maxf(0.0, maxf(hi - _mid, _mid - lo) - _half) * ease
+	return [Vector3(_mid - _half, 0, front), Vector3(_mid + _half, 0, front), Vector3(_mid - _half, 2, front), Vector3(_mid + _half, 2, front)]
+
+
 ## The camera stands at `from` looking at `to`, or as much further back as it takes for everyone and `more` to be in the part
 ## of the window that no words, buttons or result cover, whatever its shape (the web build's stage.aim). rise: the further back, the higher.
 func aim(from: Vector3, to: Vector3, more: Array = [], rise := false) -> void:
@@ -48,7 +63,7 @@ func aim(from: Vector3, to: Vector3, more: Array = [], rise := false) -> void:
 		if low.anchor_left == 1.0: free.end.x = minf(free.end.x, low.position.x)
 		else: free.end.y = minf(free.end.y, low.position.y)
 	var wide := tall * maxf(0.1, free.size.x / size.y); var high := tall * maxf(0.1, free.size.y / size.y)
-	for c in people.values(): more = more + [c.position + Vector3(-0.8, 2.2, 0), c.position + Vector3(0.8, 0, 0)]
+	if not people.is_empty(): more = more + _gather(); from.x += _mid; to.x += _mid
 	var least := from.distance_to(to); var d := (from - to).normalized(); var at := (free.get_center() - size / 2.0) * Vector2(2, -2) * tall / size.y # the middle of what is free
 	var far := _back(d, to, more, wide, high, at, least)
 	if rise and wide < high and far > least: d.y *= far / least; d = d.normalized(); far = _back(d, to, more, wide, high, at, least)

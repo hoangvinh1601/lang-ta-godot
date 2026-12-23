@@ -77,7 +77,13 @@ for (const level of [1, 3]) {
   if (h.wait.length < h.cost.length * 0.9 || h.cost.length < 100 || q(h.wait, 0.95) > 50) why.push('tiếng động thiếu hoặc trễ quá 50 ms');
   await click(page, R.music); for (let i = 0; i < 4; i++) await second(); await page.waitForTimeout(3000); const song = songs.find((x) => x.startsWith('2') && x.endsWith('bai-2.mp3')), bad = errors.filter((e) => /URL|music|mp3/i.test(e)); console.log('Chọn bài 2:', song || 'không tải', bad.join('; '));
   const sung = await page.evaluate(() => __heard.songs.map((a) => ({ file: a.src.split('/').pop(), paused: a.paused, at: +a.currentTime.toFixed(1) }))[0]); console.log('Nhạc đang chạy:', JSON.stringify(sung || null));
-  if (!song || bad.length || !sung || sung.paused || !(sung.at > 0)) why.push('chọn bài nhạc 2 mà không có tiếng: ' + (bad[0] || 'không tải file')); wrong.push(...errors); await close();
+  if (!song || bad.length || !sung || sung.paused || !(sung.at > 0)) why.push('chọn bài nhạc 2 mà không có tiếng: ' + (bad[0] || 'không tải file'));
+  // another window takes the turn: this one is silent, music and all, until you press its button
+  const other = await page.context().newPage(), now = async () => { const n = await page.evaluate(() => __heard.wait.length); await walk(4); return page.evaluate((n) => [__heard.songs[0].paused, __heard.wait.length - n, document.querySelectorAll('.guard').length], n); };
+  await other.goto(`${site.url}camera.js`); await other.evaluate(() => localStorage.setItem('langta.luot', String(Math.random()))); await page.waitForTimeout(300); const rests = await now();
+  await page.click('.guard button'); await page.waitForTimeout(300); const back = await now(); console.log('Cửa sổ khác chơi [nhạc tắt, tiếng, lời nhắn]:', JSON.stringify(rests), 'bấm chơi tiếp:', JSON.stringify(back));
+  if (!rests[0] || rests[1] || rests[2] !== 1 || back[0] || !back[1] || back[2]) why.push('hai cửa sổ: cửa sổ nghỉ còn tiếng, hoặc chơi tiếp mà không có tiếng'); await other.close();
+  wrong.push(...errors); await close();
 }
 await browser.close(); site.close(); for (const e of [...new Set(wrong)].slice(0, 8)) why.push(`lỗi khi chạy: ${e}`);
 for (const w of why) console.log('HỎNG ', w);

@@ -61,6 +61,10 @@ func tick(now: float, dt: float, pos: Vector3, reach: float, out: bool) -> void:
 			if b.visible and t > float(b.get_meta("until", 0.0)): b.visible = false
 
 
+## Where these villagers are, by their ids.
+func standing(ids: Array) -> Array: return npcs.filter(func(e): return e.n.id in ids).map(func(e): return e.body.position)
+
+
 ## You, in the look made in the creator (Nhân vật).
 func dress(now: Dictionary) -> void:
 	if me: me.queue_free()

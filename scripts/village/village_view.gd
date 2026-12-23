@@ -293,6 +293,7 @@ func _process(raw_dt: float) -> void:
 		cam.position = pos + Vector3(0, EYE + (0.6 if riding else 0.0), 0) # fixed to the eyes: easing here makes the view swim
 		cam.look_at(cam.position + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)), Vector3.UP)
 		return
+	var window := get_viewport().get_visible_rect().size; follow.wide = window.x / window.y; follow.cast = [] if act.is_empty() else folk.standing(data.ACTS[act.kind].get("cast", []))
 	follow.follow(Vector3(pos.x, maxf(0.0, player.position.y + (0.95 if riding else 0.0)), pos.z), yaw, dt, vel if act.is_empty() else Acts.pace(data.ACTS[act.kind], act.at, act.t), _held, door.room)
 	cam.position = follow.spot; cam.look_at(follow.look, Vector3.UP); player.visible = not follow.close
 	_show_world()

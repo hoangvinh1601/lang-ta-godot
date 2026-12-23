@@ -29,8 +29,6 @@ const page = await browser.newPage(), errors = [], sleep = (ms) => new Promise((
 page.on('pageerror', (e) => errors.push(e.message));
 await page.setRequestInterception(true);
 page.on('request', async (q) => {
-  const three = q.url().match(/npm\/three@[\d.]+\/(.*)$/);
-  if (three) { try { return q.respond({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: await readFile(join(mods, 'node_modules/three', three[1])) }); } catch { /* use the CDN */ } }
   q.continue();
 });
 await page.evaluateOnNewDocument((level) => {

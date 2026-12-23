@@ -19,7 +19,7 @@ func _init() -> void:
 	seed(3); await process_frame; root.size = SIZES[nr]; await process_frame
 	main = load("res://scenes/main.tscn").instantiate(); root.add_child(main); await process_frame
 	if shots != "": main.prefs.set_process(false)
-	await first_time(); await village(); await menus(); await games()
+	await first_time(); await fan_dance(); await village(); await menus(); await games()
 	for b in bad: printerr("FAIL: %dx%d %s" % [SIZES[nr].x, SIZES[nr].y, b])
 	print("%dx%d: %d hỏng" % [SIZES[nr].x, SIZES[nr].y, bad.size()]); main.free(); quit(1 if bad else 0)
 
@@ -178,6 +178,7 @@ func games() -> void:
 		await there_and_back(func(): await enter("Caro", style); await caro_yard(); await look("san-caro" + ("-doi" if style[0] == "T" else "")); await yard_walk(); await press("‹"))
 	for q in [["Ô ăn quan", "Bàn 3D"], ["Cờ gánh", "Bàn 3D"], ["Ô ăn quan", "Bàn giấy"], ["Cờ gánh", "Bàn giấy"]]:
 		await there_and_back(func(): await board(q[0], q[1], ["Bàn 3D", "Bàn giấy"].find(q[1]) * 2 + int(q[0] == "Cờ gánh") == nr))
+	for g in ["Ném còn", "Nhảy dây", "Kéo co"]: for side in [1, 4]: await there_and_back(func(): await crowd(g, side))
 	for q in [["Ném còn", 0], ["Nhảy dây", 1], ["Kéo co", 2]]: await there_and_back(func(): await action(q[0], q[1] == nr))
 
 
@@ -218,7 +219,7 @@ func caro_yard() -> void:
 	for p in m.session.state().players:
 		if int(p.team) == int(m.me.team): continue
 		for h in [0.0, 1.7]: var c: Vector2 = m.arena._cam.unproject_position(Vector3(p.x, h, p.z)); check(free.has_point(c), "đội kia bị chữ che ở %s" % c)
-	var top: Vector2 = m.arena._cam.unproject_position(Vector3(m.arena.n / 2.0, 3.4, -m.arena.MARGIN - 1.5)); check(free.has_point(top), "nóc đình bị chữ che ở %s" % top)
+	var hall: Array = main.village_node.data.YARD.filter(func(e): return e[0] == "vn/dinh")[0]; var top: Vector2 = m.arena._cam.unproject_position(Vector3(hall[1], 6.4, hall[2])); check(free.has_point(top), "nóc đình bị chữ che ở %s" % top)
 
 
 ## The village itself stands round a game played on its green, in the same paint, and nothing of it is in the way.
@@ -279,6 +280,33 @@ func by_hand(b: Node3D, game: String, m: Dictionary, n: int) -> void:
 func short_sleeve(b: Node3D) -> void:
 	var s: Transform3D = b.mine._sleeve.global_transform; var size: Vector2 = root.get_visible_rect().size; var long: float = b.cam.unproject_position(s * Vector3(0, 0.5, 0)).distance_to(b.cam.unproject_position(s * Vector3(0, -0.5, 0)))
 	check(long < minf(size.x, size.y) * 0.16, "tay áo dài %d điểm trên màn" % long)
+
+
+## From the brim of the hat to the feet, as they stand or lean, and nobody left out: those who turn the rope too.
+const BODY := [Vector3(-0.6, 1.8, 0), Vector3(0.6, 1.8, 0), Vector3(0, 1.8, -0.6), Vector3(0, 1.8, 0.6), Vector3(0, 0.05, 0)]
+func whole_people(cam: Camera3D, who: Array, free: Rect2, what: String) -> void:
+	for c: Node3D in who:
+		var worst := 0.0
+		for b: Vector3 in BODY: var at := cam.unproject_position(c.to_global(b)); worst = maxf(worst, maxf(maxf(free.position.x - at.x, at.x - free.end.x), maxf(free.position.y - at.y, at.y - free.end.y)))
+		check(worst <= 2.0, "%s: có người bị cắt hay bị che %d điểm" % [what, worst])
+
+
+func crowd(game: String, side: int) -> void:
+	main.pick.teamSize = side; await enter(game, "Đấu với máy" if side == 1 else "Đấu đội"); name = "%s %d chọi %d" % [game, side, side]; await press("Bắt đầu"); await wait(1.0); var y = main.screen.yard
+	var who: Array = y.get_children().filter(func(c): return c is Node3D and not c.find_children("*", "Skeleton3D", true, false).is_empty()); check(who.size() >= side * 2 + (2 if game == "Nhảy dây" else 0), "chỉ có %d người" % who.size())
+	for k in 16:
+		if y.g.over: break
+		var free: Rect2 = main.screen.stage.get_global_rect(); var low: Rect2 = y.low.get_global_rect()
+		if low.position.x > free.get_center().x: free.end.x = low.position.x
+		else: free.end.y = low.position.y
+		whole_people(y.cam, who, free, game); await wait(0.5)
+	await press("‹"); main.pick.teamSize = 2
+
+
+## On the stage the two singers are in the picture with you, whatever the shape of the window.
+func fan_dance() -> void:
+	var v = main.village_node; var was := [v.pos, v.yaw]; name = "múa quạt"; v.pos = Vector3(55, 0, 11.4); v.yaw = PI; await wait(1.0); main.village_screen.hud.do_act(); await wait(2.5)
+	whole_people(v.cam, v.folk.npcs.filter(func(e): return e.n.get("singing", false)).map(func(e): return e.body), Rect2(Vector2.ZERO, root.get_visible_rect().size), "liền anh liền chị"); await look("mua-quat"); await wait(6.0); v.pos = was[0]; v.yaw = was[1]; await wait(0.5)
 
 
 func action(game: String, whole: bool) -> void:

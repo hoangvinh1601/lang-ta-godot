@@ -25,11 +25,11 @@ func _ready() -> void:
 			target = mesh(paper, Clay.mat(Color("#ffd54a")), Vector3(0, Action.H, -Action.D + 0.12)); target.rotation.x = PI / 2
 			var b := SphereMesh.new(); b.radius = 0.2; b.height = 0.4; ball = mesh(b, Clay.mat(Color("#eb4b3d")), Vector3.ZERO); shade = Clay.under(ball, self, SAND); ball.visible = false
 		"nhay-day":
-			for x in [-5.5, 5.5]:
-				var h := Look.person({"outfit": "ba-ba", "shirt": 0x8e5aa8, "hat": "la"}, 3.0, Clay.mat()); Clay.blob(h); h.position = Vector3(x, 0, 0); h.rotation.y = PI / 2 if x < 0 else -PI / 2; add_child(h)
+			for side in [-1.0, 1.0]:
+				var h := Look.person({"outfit": "ba-ba", "shirt": 0x8e5aa8, "hat": "la"}, 3.0, Clay.mat()); Clay.blob(h); h.position.x = side * _reach(); h.rotation.y = -side * PI / 2; add_child(h); people["day%d" % side] = h
 				var ap := Look.player_of(h); if ap: ap.play("interact-right")
 			# the rope: a half circle from hand to hand, swung round the line between the two holders
-			arc = Node3D.new(); arc.position = Vector3(0, 1.4, 0); add_child(arc)
+			arc = Node3D.new(); arc.position = Vector3(0, 1.4, 0); arc.scale.x = (_reach() - 0.3) / 5.2; add_child(arc)
 			var seg := CylinderMesh.new(); seg.top_radius = 0.06; seg.bottom_radius = 0.06; seg.height = 1.0; seg.radial_segments = 6; var rm := Clay.mat(Color("#ff6b3d"))
 			for i in 24:
 				var at := func(k: int): return Vector3(-cos(PI * k / 24.0) * 5.2, sin(PI * k / 24.0) * 1.3, 0)
@@ -37,6 +37,10 @@ func _ready() -> void:
 				piece.basis = Basis(Quaternion(Vector3.UP, (b - a).normalized())) * Basis.from_scale(Vector3(1, a.distance_to(b) + 0.04, 1))
 			shade = Clay.under(arc, self, SAND)
 	_hud()
+
+
+## From the middle to who turns the rope: it is as long as the row of players needs.
+func _reach() -> float: return 2.2 + 0.45 * g.players.size()
 
 
 ## The powers whose throw goes through the ring, asked of the rules.

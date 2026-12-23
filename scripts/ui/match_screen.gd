@@ -13,12 +13,13 @@ var me := {}
 var arena: Node3D ## the yard, or null on the paper board
 var board: Control ## the paper board, or the small map in the yard
 var stick: Control
+var _village: Node3D
 var _finished := false
 var _doing: BoxContainer ## the yard's buttons
 
 
-func _init(s) -> void:
-	super(); session = s
+func _init(s, village: Node3D) -> void:
+	super(); session = s; _village = village
 
 
 func _ready() -> void:
@@ -30,7 +31,7 @@ func _ready() -> void:
 
 
 func _yard(config: Dictionary) -> void:
-	arena = ArenaView.new(); add_child(arena); arena.build(config.boardSize); open_hud()
+	arena = ArenaView.new(); add_child(arena); arena.build(config.boardSize, _village); open_hud()
 	board.mini = true; board.mouse_filter = Control.MOUSE_FILTER_IGNORE; board.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; head.add_child(board)
 	stick = Joystick.new(); Style.pin(stick, self, Control.PRESET_BOTTOM_LEFT, 24)
 	_doing = BoxContainer.new(); _doing.alignment = BoxContainer.ALIGNMENT_END; _doing.add_theme_constant_override("separation", 10); Style.pin(_doing, self, Control.PRESET_BOTTOM_RIGHT, 20)

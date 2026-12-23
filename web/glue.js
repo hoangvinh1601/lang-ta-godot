@@ -24,11 +24,12 @@
   G.getParameter = function (p) { return p === 3089 ? !!this.ltScissor : p === 36006 ? this.ltTarget || null : get.call(this, p); };
   HTMLCanvasElement.prototype.getContext = function (t, a) { return open.call(this, t, /webgl/.test(t) ? Object.assign({}, a, { powerPreference: 'default', preserveDrawingBuffer: false }) : a); };
 })();
-// Quiet while the tab is hidden.
+// Quiet while the tab is hidden, or the game is played in another window (guard.js).
+function langtaQuiet() { return document.hidden || !!window.langtaGuard && langtaGuard.mine === false; }
 (function () {
   var all = [], make = window.AudioContext; if (!make) return;
   window.AudioContext = new Proxy(make, { construct: function (T, a) { var c = new T(...a); all.push(c); return c; } });
-  document.addEventListener('visibilitychange', function () { all.forEach(function (c) { if (c.state !== 'closed') (document.hidden ? c.suspend() : c.resume()); }); });
+  ['visibilitychange', 'langta-luot'].forEach(function (e) { addEventListener(e, function () { all.forEach(function (c) { if (c.state !== 'closed') (langtaQuiet() ? c.suspend() : c.resume()); }); }); });
 })();
 // Sound is the page's work, as in the web build: Godot 4.3 keeps every short sound it has ever played in the browser, 20 KB a
 // footstep, and turns a whole song into 40 MB before its first note. Browsers allow sound only after a first tap (for a finger, once it lifts) or key.
@@ -42,12 +43,12 @@
     if (!kept[file] || ctx.state !== 'running') return;
     var s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = kept[file]; g.gain.value = volume; s.connect(g).connect(ctx.destination); s.start();
   };
-  function play() { if (ctx && ctx.state === 'suspended' && !document.hidden) ctx.resume(); if (on && a.paused && !document.hidden) a.play().catch(function () {}); }
+  function play() { if (ctx && ctx.state === 'suspended' && !langtaQuiet()) ctx.resume(); if (on && a.paused && !langtaQuiet()) a.play().catch(function () {}); }
   window.langtaMusic = function (file, volume) {
     a.volume = volume; on = !!file; if (!on) return a.pause();
     var src = new URL(file, document.baseURI).href; if (a.src !== src) a.src = src;
     play();
   };
   ['pointerdown', 'pointerup', 'keydown'].forEach(function (e) { addEventListener(e, play, true); });
-  document.addEventListener('visibilitychange', function () { if (document.hidden) a.pause(); else play(); });
+  ['visibilitychange', 'langta-luot'].forEach(function (e) { addEventListener(e, function () { if (langtaQuiet()) a.pause(); else play(); }); });
 })();

@@ -46,7 +46,7 @@ func _init(pc: bool) -> void:
 		for m in head.names[k]: add_child(_mesh([[int(m), Transform3D.IDENTITY]], land, false))
 	for k in head.rooms: for m in head.rooms[k]: _model(int(m)) # kept: the raw numbers go once the village stands
 	for k in head.holds: for m in head.holds[k].values(): _model(int(m))
-	for m in head.furniture.values() + [head.names["lua-non"]]: _model(int(m))
+	for m in head.furniture.values() + head.names.values().filter(func(v): return not v is Array): _model(int(m)) # what is asked for by name: what you hold, the Caro yard
 	_todo = head.cells
 
 
@@ -92,6 +92,11 @@ func shape(m: PrimitiveMesh, colour: String, at := Transform3D.IDENTITY) -> int:
 
 ## A few models joined: [[model, place], …]
 func group(list: Array) -> MeshInstance3D: return _mesh(list, clay, full, false)
+
+
+## Models of the village standing somewhere else, by name: [[name, x, z, turn, size], …] as in village.json.
+func by_name(list: Array) -> MeshInstance3D:
+	return group(list.map(func(e): return [int(head.names[e[0]]), Transform3D(Basis(Vector3.UP, e[3]).scaled(Vector3.ONE * e[4]), Vector3(e[1], 0, e[2]))]))
 
 
 ## A thing that moves by itself (a swing's seat, a gate): one model, its place given by m (12 numbers).

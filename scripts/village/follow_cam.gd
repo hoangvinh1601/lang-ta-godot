@@ -4,7 +4,9 @@ extends RefCounted
 ## The browser build asks the page's own copy (web/camera.js, made from that very file), because GDScript is some thirty
 ## times slower there; everywhere else the sums below run, a limited number a frame. tests/run_tests.gd compares the two.
 
-const VIEW := {"d": 8.4, "tilt": 0.6, "eye": 1.3, "near": 0.45}
+const VIEW := {"d": 8.4, "tilt": 0.6, "eye": 1.3, "near": 0.45, "fov": 50.0}
+const TALL := 1.75 # a head
+const HALF := 0.7  # half a hat with its room
 const ROOM := {"d": 7.0, "tilt": 0.68}
 const Door := preload("res://scripts/village/door.gd")
 const BODY := [[1.75, 0.0], [0.95, 0.38], [0.95, -0.38], [0.2, 0.0]] # what must be seen of you: [height, to the side]
@@ -21,6 +23,8 @@ var spot := Vector3.ZERO      # where the camera stands
 var look := Vector3.ZERO      # what it looks at
 var off := 0.0                # how far it has turned from the direction you chose
 var _like := 0.6 # the tilt it likes best where you are
+var cast: Array = []         # where those stand who perform with you (ACTS in village.json)
+var wide := 1.78              # the window's width by its height
 var close := false            # right at your head: do not draw you
 var room := -1                # the building whose room you are in: its place in PROPS (door.gd)
 var most_hits := 1500         # how many solids may be looked at in one frame (tests: no limit)
@@ -170,6 +174,17 @@ func cost(near: Array[Solid], p: Vector3, yaw: float, tilt: float, d: float, bas
 	return trunk + full * 0.22 + crossed * 0.4 + absf(yaw - base) * 0.95 + absf(tilt - best) * 0.9 + (1.0 - d / VIEW.d) * 0.9
 
 
+## How much of the others who perform with you is missing: behind a roof, behind you, or past the side of the picture.
+func missing(list: Array[Solid], p: Vector3, yaw: float, tilt: float, d: float) -> float:
+	var c := _spot(p, yaw, tilt, d); var edge := tan(deg_to_rad(VIEW.fov / 2.0)) * wide; var n := 0.0
+	for q: Vector3 in cast:
+		var x := q.x - c.x; var z := q.z - c.z; var deep := x * sin(yaw) + z * cos(yaw); var aside := absf(z * sin(yaw) - x * cos(yaw)); var hidden := aside < HALF
+		for S in list:
+			if not hidden and not S.thin and _between(S, q + Vector3(0, TALL, 0), c, 0.1): hidden = true
+		n += (0.6 if hidden else 0.0) + 3.0 * maxf(0.0, (aside + HALF) / maxf(1.0, deep) / edge - 1.0)
+	return n
+
+
 func _blocked(list: Array[Solid], c: Vector3, p: Vector3) -> bool:
 	for S in list:
 		if not S.thin and _between(S, Vector3(p.x, p.y + VIEW.eye, p.z), c, 0.2): return true
@@ -192,7 +207,7 @@ func _judge(A: Array, limit: float, list: Array[Solid], at: Vector3, soon: Array
 	var move: float = 0.0 if first else turn * 0.22 + (0.2 if turn > 0.7 else 0.0) + ((1.0 if _side_for < 2.5 else 0.3) if o * _side < 0.0 else 0.0) + absf(t - _aim[1]) * 0.15
 	var least: float = move + absf(o) * 0.95 + absf(t - _like) * 0.9 + (1.0 - d / VIEW.d) * 0.9
 	if least >= limit: return least
-	var now := cost(list, at, yaw + o, t, d, yaw, _like)
+	var now := cost(list, at, yaw + o, t, d, yaw, _like) + (missing(list, at, yaw + o, t, d) if cast else 0.0)
 	if now > 9.0: return now + 3.0
 	if now + move >= limit: return now + move
 	var next := now
@@ -224,7 +239,7 @@ func _spring(from: float, i: int, to: float, time: float, top: float, dt: float)
 ## view by hand; into: the building whose room you are in, or -1. Coming in or out it starts afresh, in the dark.
 func follow(p: Vector3, yaw: float, dt: float, vel := Vector3.ZERO, held := 9.0, into := -1) -> void:
 	if _js:
-		var a := str(_js.step(p.x, p.y, p.z, yaw, dt, vel.x, vel.y, vel.z, held, into)).split_floats(",")
+		var a := str(_js.step(p.x, p.y, p.z, yaw, dt, vel.x, vel.y, vel.z, held, into, wide, JSON.stringify(cast.map(func(q): return {"x": q.x, "y": q.y, "z": q.z})) if cast else "")).split_floats(",")
 		spot = Vector3(a[0], a[1], a[2]); look = Vector3(a[3], a[4], a[5]); off = a[6]; close = a[7] > 0.0; room = into; _yaw = yaw + off; return
 	if room != into: reset(); room = into
 	var first := _d < 0.0; _hits = 0

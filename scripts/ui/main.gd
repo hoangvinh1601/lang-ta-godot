@@ -231,7 +231,7 @@ func start() -> void:
 
 
 func play(s) -> void:
-	session = s; _game(MatchScreen.new(s))
+	session = s; _game(MatchScreen.new(s, village_node))
 
 
 func _game(g: Control) -> void:

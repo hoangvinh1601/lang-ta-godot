@@ -1,5 +1,5 @@
 extends Node3D
-## Cartoon 3D arena built from primitive meshes: bright, rounded, light on low-end phones.
+## The Caro yard on its island: the board, and round it the village's own trees and đình (YARD in village.json, the same list as the web build).
 ## Players are the same Kenney villagers as the village, in team colours; four pieces are Tripo3D models.
 
 const MARGIN := preload("res://scripts/game/arena_state.gd").MARGIN
@@ -19,13 +19,15 @@ var _cam: Camera3D
 var _t := 0.0
 
 
-func build(board_size: int) -> void:
+## village: whose models stand round the board
+func build(board_size: int, village: Node3D) -> void:
 	n = board_size
 	Clay.light(self, null)
 	_cam = Camera3D.new()
-	_cam.fov = 60
+	_cam.fov = 55
 	add_child(_cam)
 	_world()
+	var round_it: MeshInstance3D = village.world.by_name(village.data.YARD); round_it.material_override = Clay.mat(); add_child(round_it) # its own clay: the village's shadows lie on the village
 	_cursor = _mesh(_box(Vector3(1, 0.06, 1)), Color.WHITE)
 	var glass := StandardMaterial3D.new(); glass.albedo_color = Color(1, 0.84, 0.29, 0.6); glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _cursor.material_override = glass
 	add_child(_cursor)
@@ -97,15 +99,15 @@ func _place_camera(at: Vector3) -> void:
 		_cam.position = Vector3(at.x, 1.5, at.z)
 		_cam.look_at(Vector3(at.x, 0.8, at.z) + f * 5.0)
 	else:
-		var back := 1.3 if size.x < size.y else 1.0 # a tall window shows little of what is beside you
-		_cam.position = Vector3(at.x, 6.5 * back, at.z) - f * 6.0 * back
-		_cam.look_at(Vector3(at.x, 0.5, at.z) + f * 2.0)
+		var back := clampf(0.75 * size.y / size.x, 1.0, 1.35) # a phone held upright is narrow: from further back you see more than your own column
+		_cam.position = Vector3(at.x, 5.2 * back, at.z) - f * 6.5 * back
+		_cam.look_at(Vector3(at.x, 0.6, at.z) + f * 3.0)
 	_cam.rotate_object_local(Vector3.RIGHT, atan(tan(deg_to_rad(_cam.fov / 2.0)) * under * 2.0))
 
 
-## The island holds the whole square field, corners too: things lie there and people walk there.
+## The island holds the whole square field, corners too, and what stands round it.
 static func shore(size: int) -> float:
-	return ceilf((size / 2.0 + MARGIN) * sqrt(2.0)) + 1.0
+	return ceilf((size / 2.0 + MARGIN) * sqrt(2.0)) + 13.0
 
 
 func _world() -> void:
@@ -117,9 +119,7 @@ func _world() -> void:
 	island.position = Vector3(c, -0.4, c)
 	var sand := _mesh(_cyl(r + 1.5, r + 2.5, 0.5), Color("#f5dd9b"))
 	sand.position = Vector3(c, -0.55, c)
-	var deck := _mesh(_box(Vector3(n + 0.8, 0.2, n + 0.8)), Color("#b7793f"))
-	deck.position = Vector3(c, -0.02, c)
-	for node in [water, island, sand, deck]:
+	for node in [water, island, sand]:
 		add_child(node)
 	# checker tiles through one MultiMesh so a 19x19 board stays cheap
 	var mm := MultiMesh.new()
@@ -134,45 +134,6 @@ func _world() -> void:
 	tiles.multimesh = mm
 	tiles.material_override = Clay.mat()
 	add_child(tiles)
-	for k in 14:
-		var ang := k / 14.0 * TAU
-		var tree := _palm() if k % 3 else _bamboo()
-		tree.position = Vector3(c + cos(ang) * (r - 0.5), 0, c + sin(ang) * (r - 0.5))
-		add_child(tree)
-	var dinh := Node3D.new()
-	var hall := _mesh(_box(Vector3(3.2, 1.8, 2.4)), Color("#fff0c8"))
-	hall.position.y = 0.9
-	var roof := _mesh(_cyl(0.01, 3.0, 1.6, 4), Color("#d9534f"))
-	roof.position.y = 2.6
-	roof.rotation.y = PI / 4
-	dinh.add_child(hall)
-	dinh.add_child(roof)
-	dinh.position = Vector3(c, 0, -MARGIN - 1.5)
-	add_child(dinh)
-
-
-func _palm() -> Node3D:
-	var g := Node3D.new()
-	var trunk := _mesh(_cyl(0.15, 0.25, 3), Color("#a0703c"))
-	trunk.position.y = 1.5
-	g.add_child(trunk)
-	for i in 5:
-		var leaf := _mesh(_sphere(0.9), Color("#3fae4f"))
-		leaf.scale = Vector3(1, 0.25, 0.45)
-		leaf.position = Vector3(cos(i * 1.26) * 0.7, 3, sin(i * 1.26) * 0.7)
-		leaf.rotation.y = -i * 1.26
-		g.add_child(leaf)
-	return g
-
-
-func _bamboo() -> Node3D:
-	var g := Node3D.new()
-	for i in 4:
-		var h := 3.0 + i * 0.4
-		var s := _mesh(_cyl(0.09, 0.09, h), Color("#8cc63f"))
-		s.position = Vector3(cos(i * 1.6) * 0.3, h / 2, sin(i * 1.6) * 0.3)
-		g.add_child(s)
-	return g
 
 
 ## Tripo3D models (CC BY 4.0, see assets/models/tripo/ASSETS.md) for four of the pieces.

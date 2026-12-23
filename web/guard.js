@@ -42,6 +42,7 @@
   function to(level) { G.level = level; if (!light) saved.level = level; keep(); late = smooth = 0; quiet = 2; if (G.onlevel) G.onlevel(level); }
   function judge(gap, step) {
     var s = gap / 1000; if (s > 1) return; // back from a pause
+    if (G.hold) return; // a test keeps the level it asked for
     if (quiet > 0) { quiet -= s; return; }
     if (blurred) return;
     if (gap > Math.max(24, step * 1.5)) { late += s; smooth = Math.max(0, smooth - s * 4); } else { smooth += s; late = Math.max(0, late - s * 0.35); }

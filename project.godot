@@ -37,4 +37,5 @@ lights_and_shadows/directional_shadow/soft_shadow_filter_quality.web=2
 renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="mobile"
 renderer/rendering_method.web="gl_compatibility"
+driver/depth_prepass/enable.web=false
 textures/vram_compression/import_etc2_astc=true

@@ -74,9 +74,11 @@ var _glass := {}             # material + slot -> its two see-through steps
 var _ghosts: Array = []      # sets of [solid part, fading part]
 
 
-static func _mat(mode: String, line: String, glow: float, priority := 0) -> ShaderMaterial:
-	var sh := Shader.new(); sh.code = CODE.replace("MODE", mode).replace("ALPHA_LINE", line)
-	var m := ShaderMaterial.new(); m.shader = sh; m.render_priority = priority; m.set_shader_parameter("glow", glow)
+var _code := {} # one shader for each way of drawing, shared by the three spare sets: a second copy would be compiled again
+func _mat(mode: String, line: String, glow: float, priority := 0) -> ShaderMaterial:
+	if not _code.has(mode + line):
+		var sh := Shader.new(); sh.code = CODE.replace("MODE", mode).replace("ALPHA_LINE", line); _code[mode + line] = sh
+	var m := ShaderMaterial.new(); m.shader = _code[mode + line]; m.render_priority = priority; m.set_shader_parameter("glow", glow)
 	return m
 
 
@@ -185,13 +187,25 @@ func show_trees(thin: Dictionary, eye: Vector3) -> void:
 			for i in g.get_surface_override_material_count(): g.get_surface_override_material(i).next_pass.set_shader_parameter("gone", thin[n])
 	var out := NO_TREE.duplicate(); var j := 0
 	for n in _lone: out[j] = float(n); j += 1
+	if _lone.is_empty() and _none_out: return # nothing fades and the materials know it: leave them alone, 60 times a second
+	_none_out = _lone.is_empty()
 	for m: ShaderMaterial in _leaves.values(): m.set_shader_parameter("eye", eye); m.set_shader_parameter("thin", out)
+var _none_out := false
 
 
-## veils: what follow_cam.gd keeps, prop id -> how far each part is gone. warm: draw one unchanged, to get its shader ready.
-func show_veils(veils: Dictionary, warm := -1) -> void:
+## Everything a fade or an open roof draws with, one material for each shader: the village shows each to the graphics card
+## once while it opens, so the first tree or roof that fades does not stop the game while its shaders are compiled.
+func to_warm() -> Array:
+	var out := [open, _ghosts[0][0].material_override, _ghosts[0][1].material_override]; var seen := {}
+	for m in _leaves.values():
+		if seen.has(m.get_meta("cull")): continue
+		seen[m.get_meta("cull")] = true; out.append(_glass_of(m, 0))
+	return out
+
+
+## veils: what follow_cam.gd keeps, prop id -> how far each part is gone.
+func show_veils(veils: Dictionary) -> void:
 	var ids := veils.keys().filter(func(i): return list.has(i)); ids.sort_custom(func(a, b): return veils[a].roof > veils[b].roof); ids.resize(mini(ids.size(), _ghosts.size()))
-	if ids.is_empty() and warm >= 0: ids = [warm]
 	for id in list:
 		var b: Building = list[id]; var on: bool = ids.has(id); var want := GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		if b.mesh.cast_shadow != want: b.mesh.cast_shadow = want

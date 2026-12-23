@@ -17,7 +17,8 @@ const Follow := preload("res://scripts/village/follow_cam.gd")
 const Veil := preload("res://scripts/village/veil.gd")
 var follow: Follow   # where the camera stands
 var veil: Veil       # the kit's buildings, and how they fade when they are in its way
-var _warm := 4       # frames that draw one building through the veil's shader at the start, so its first use never stutters
+const WarmUp := preload("res://scripts/village/warm_up.gd")
+var _warm_up: WarmUp = null # draws one of every kind of surface while the village opens
 var player: Node3D
 var anim: AnimationPlayer
 var cam: Camera3D
@@ -74,6 +75,7 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		var sc := int(str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('shrink') || '0'")))
 		if sc > 0 and frame: frame.stretch_shrink = sc
+	_warm_up = WarmUp.new(); _warm_up.position.z = -1.0; _warm_up.start(self, veil.to_warm()); cam.add_child(_warm_up) # after the merge, which takes in every loose mesh
 	pos = Vector3(data.SPAWN.x, 0, data.SPAWN.z)
 	# the village appears in a quick build-in over about two seconds: each new kind of surface makes the graphics
 	# driver compile a shader, and doing them all in the first frame could stall a laptop's GPU long enough for
@@ -907,10 +909,23 @@ var frame: SubViewportContainer # set by main: the village's picture; shrink 2 d
 var _fps_t := 0.0
 var _reveal: Array = []
 var _reveal_step := 4
-func _process(dt: float) -> void:
+## Time from frame to frame as the screen shows it. The clock is read a little early or late each frame, and walking by
+## those raw numbers makes the whole view shiver at a perfect frame rate; this evens them out and never loses time.
+var _even := 1.0 / 60.0; var _owed := 0.0
+func _steady(dt: float) -> float:
+	if dt > 0.05 or absf(dt - _even) > _even * 0.6: _even = clampf(dt, 0.004, 0.05); _owed = 0.0; return minf(dt, 0.1) # a real change of pace
+	_even = lerpf(_even, dt, 0.08); var out := _even + _owed * 0.1; _owed += dt - out
+	return out
+
+
+func _process(raw_dt: float) -> void:
+	var dt := _steady(raw_dt)
 	t += dt
 	for i in mini(_reveal_step, _reveal.size()): # the build-in: nearest pieces first
 		var n = _reveal.pop_back(); if is_instance_valid(n): n.visible = true
+	if _reveal.is_empty() and _warm_up and not _warm_up.step():
+		_warm_up.queue_free(); _warm_up = null
+		if OS.has_feature("web"): JavaScriptBridge.eval("window.langtaOpen = true") # all in and warm: tests measure play from here
 	_fps_t += dt
 	if _fps_t > 1.0 and OS.has_feature("web"):
 		_fps_t = 0.0
@@ -1014,8 +1029,7 @@ func _process(dt: float) -> void:
 		return
 	follow.follow(Vector3(pos.x, maxf(0.0, pos.y), pos.z), yaw, dt, inside.get("id", -1))
 	cam.position = follow.spot; cam.look_at(follow.look, Vector3.UP)
-	if _reveal.is_empty() and _warm > 0: _warm -= 1
-	veil.show_veils(follow.veils, walled[0].id if _reveal.is_empty() and _warm > 0 and not walled.is_empty() else -1)
+	veil.show_veils(follow.veils)
 	veil.show_trees(follow.thin, follow.spot)
 
 

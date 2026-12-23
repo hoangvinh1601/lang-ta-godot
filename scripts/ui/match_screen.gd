@@ -110,7 +110,8 @@ func _chips(s: Dictionary) -> void:
 func _result(s: Dictionary) -> void:
 	var w := int(s.winner); var won: bool = not me.is_empty() and int(me.team) == w
 	finished.emit(won)
-	var panel := PanelContainer.new(); panel.set_anchors_preset(Control.PRESET_CENTER); panel.position = Vector2(-180, -150); panel.custom_minimum_size = Vector2(360, 0); add_child(panel)
+	var panel := PanelContainer.new(); panel.custom_minimum_size = Vector2(280, 0); add_child(panel) # beside the board: the winning row stays in view
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN; panel.grow_vertical = Control.GROW_DIRECTION_BOTH; panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
 	var box := VBoxContainer.new(); panel.add_child(box)
 	var h := Label.new(); h.add_theme_font_size_override("font_size", 28); box.add_child(h)
 	h.text = "Hòa rồi!" if w == 0 else ("Đội bạn thắng!" if won else "Đội %s thắng" % Modes.TEAM_NAMES[w])

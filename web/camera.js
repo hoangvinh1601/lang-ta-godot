@@ -1,199 +1,6 @@
 // Made by lang-ta-web/tools/export-world.mjs from src/game/camera.js: change it there.
 (() => { const F = {};
-F['game/daily.js'] = (() => { 
-// Small goals for each day: three picked from the list by the date, 5 xu each and 5 more for all three.
-// Kept inside the life save, so they reset on a new day and survive a reload.
-const GOALS = {
-  talk: ['Trò chuyện với 3 người trong làng', 3],
-  fish: ['Câu hoặc bắt được 1 con cá', 1],
-  harvest: ['Thu hoạch 1 lần ở vườn rau', 1],
-  game: ['Chơi xong 1 ván trò chơi dân gian', 1],
-  gift: ['Tặng quà cho 1 người', 1],
-  stones: ['Nhặt 10 viên sỏi', 10],
-};
-const KINDS = Object.keys(GOALS);
-const today = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-
-function pick(day) {
-  let h = 0; for (const c of day) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  const out = [];
-  while (out.length < 3) { const k = KINDS[h % KINDS.length]; if (!out.includes(k)) out.push(k); h = (h * 1103515245 + 12345) >>> 0; }
-  return out;
-}
-
-// The goals of the day, with progress; a new day starts fresh.
-function dailyGoals(life, day = today()) {
-  if (life.daily?.day !== day) life.daily = { day, kinds: pick(day), n: {}, paid: false };
-  return life.daily.kinds.map((k) => ({ kind: k, text: GOALS[k][0], need: GOALS[k][1], have: Math.min(life.daily.n[k] || 0, GOALS[k][1]) }));
-}
-
-// Count an action. Returns the xu earned now (0 if nothing finished) and a line to say.
-function progress(life, kind, by = 1, day = today()) {
-  const goals = dailyGoals(life, day), g = goals.find((x) => x.kind === kind);
-  if (!g || g.have >= g.need) return { xu: 0 };
-  life.daily.n[kind] = (life.daily.n[kind] || 0) + by;
-  if (life.daily.n[kind] < g.need) return { xu: 0 };
-  let xu = 5, line = `Xong việc hôm nay: ${g.text.toLowerCase()}. +5 xu`;
-  if (!life.daily.paid && dailyGoals(life, day).every((x) => x.have >= x.need)) { life.daily.paid = true; xu += 5; line += ', thêm 5 xu vì xong cả ba!'; }
-  life.xu += xu;
-  return { xu, line };
-}
-
-function normalizeDaily(d) {
-  if (!d || typeof d.day !== 'string' || !Array.isArray(d.kinds)) return undefined;
-  const n = {}; for (const k of KINDS) if (Number.isInteger(d.n?.[k])) n[k] = d.n[k];
-  return { day: d.day, kinds: d.kinds.filter((k) => GOALS[k]).slice(0, 3), n, paid: !!d.paid };
-}
-
-return { GOALS, today, dailyGoals, progress, normalizeDaily }; })();
-F['game/life.js'] = (() => { const { normalizeDaily } = F['game/daily.js'];
-
-// Village life: money (xu), a bag of items, garden plots, fishing, selling at the market, gifts.
-// Pure data so it is testable; the screen saves it on this device.
-const ITEMS = {
-  'hat-rau': { name: 'Hạt rau muống', price: 1 }, 'hat-bi': { name: 'Hạt bí đỏ', price: 2 },
-  'rau-muong': { name: 'Rau muống', price: 3 }, 'bi-do': { name: 'Bí đỏ', price: 7 },
-  'ca-ro': { name: 'Cá rô', price: 2 }, 'ca-tre': { name: 'Cá trê', price: 3 }, 'ca-loc': { name: 'Cá lóc', price: 5 },
-  'banh-bo': { name: 'Bánh bò', price: 2 },
-  soi: { name: 'Sỏi', keep: true }, 'da-quan': { name: 'Đá quan', keep: true }, // Ô ăn quan pieces, not for sale
-  'trai-xoai': { name: 'Xoài chín', price: 3 }, 'bao': { name: 'Tờ báo', keep: true },
-  // things for your house
-  'ban-ghe': { name: 'Bộ bàn ghế gỗ', price: 8, decor: 'giua' }, 'chong-tre': { name: 'Chõng tre', price: 6, decor: 'goc-trai' },
-  'ban-tho': { name: 'Bàn thờ', price: 10, decor: 'tuong-sau' }, 'tranh-dong-ho': { name: 'Tranh Đông Hồ', price: 5, decor: 'tuong-trai' },
-  'binh-hoa': { name: 'Bình hoa sen', price: 3, decor: 'goc-phai' }, 'den-dau': { name: 'Đèn dầu', price: 2, decor: 'ban' },
-};
-const DECOR_SLOTS = { giua: 'Giữa nhà', 'goc-trai': 'Góc trái', 'goc-phai': 'Góc phải', 'tuong-sau': 'Tường sau', 'tuong-trai': 'Tường trái', ban: 'Trên bàn' };
-// Where each slot is in the room, in the house's own frame: x, height above the floor, z, turn. The lamp stands on the table, or on the floor without one.
-const SLOT_AT = { giua: [0.5, 0, -0.5, 0], 'goc-trai': [-2.0, 0, 0.5, Math.PI / 2], 'goc-phai': [2.4, 0, 1.4, 0], 'tuong-sau': [0.4, 0, -1.65, 0], 'tuong-trai': [-2.72, 1.7, -0.9, Math.PI / 2], ban: [0.9, 0.91, -0.5, 0] };
-const placed = (decor) => Object.entries(decor).map(([slot, item]) => { const [x, y, z, turn] = SLOT_AT[slot]; return { item, x, y: slot === 'ban' && !decor.giua ? 0 : y, z, turn }; });
-// To play Ô ăn quan you bring your own set: 50 small stones and 2 big ones.
-const OAQ_SET = { soi: 50, 'da-quan': 2 };
-const hasOaqSet = (l) => Object.entries(OAQ_SET).every(([k, n]) => (l.bag[k] || 0) >= n);
-const PILE_REGROW = 30; // seconds before a pebble pile can be picked again
-const CROPS = { 'hat-rau': { grows: 'rau-muong', seconds: 40 }, 'hat-bi': { grows: 'bi-do', seconds: 90 } };
-const SHOP = ['hat-rau', 'hat-bi', 'banh-bo', 'ban-ghe', 'chong-tre', 'ban-tho', 'tranh-dong-ho', 'binh-hoa', 'den-dau']; // what Cô Lan sells
-const FISH = [['ca-ro', 0.4], ['ca-tre', 0.25], ['ca-loc', 0.12]]; // the rest is a miss
-
-// Places to do things. kind: plot (garden), fish (riverbank / pond edge). rot: which way you face there; post: where its sign stands.
-const SPOTS = [
-  ...[[-24, 18], [-21.5, 18], [-24, 20.5], [-21.5, 20.5]].map(([x, z], i) => ({ id: `plot-${i}`, kind: 'plot', x, z })),
-  { id: 'fish-river', kind: 'fish', x: 36.6, z: 24, rot: Math.PI / 2 }, { id: 'fish-pond', kind: 'fish', x: 4, z: -37.8, rot: Math.PI },
-  // pebble piles (5 sỏi each, grow back) and two big stones (1 đá quan each, once)
-  ...[[29, -5], [35.5, -13], [36.5, 9], [36.5, -24], [18, -20], [13.5, -16]].map(([x, z], i) => ({ id: `pile-${i}`, kind: 'pile', x, z })),
-  ...[[28.5, -18], [36.5, 27.5]].map(([x, z], i) => ({ id: `big-${i}`, kind: 'big', x, z })),
-  // jobs and pastimes (see jobs.js)
-  { id: 'plough', kind: 'plough', x: -36, z: 8.6, rot: -Math.PI / 2, post: [1.6, -1.6] }, { id: 'transplant', kind: 'transplant', x: -48, z: 15, rot: -Math.PI / 2, post: [-2.5, -1.4] },
-  { id: 'buffalo', kind: 'ride', x: -31, z: 24.5 }, { id: 'paper', kind: 'paper', x: -4, z: 56 },
-  { id: 'dance', kind: 'dance', x: 55, z: 10.9, rot: 0, post: [1.4, 5.1] }, { id: 'catch', kind: 'catch', x: -2.6, z: -44 },
-  { id: 'rent', kind: 'rent', x: -6.2, z: 22.3 }, { id: 'build', kind: 'build', x: -31, z: -9.6 },
-];
-const SPOT_NAME = {
-  plot: 'Vườn rau', fish: 'Câu cá', pile: 'Đống sỏi', big: 'Đá quan', plough: 'Cày ruộng', transplant: 'Cấy lúa', ride: 'Cưỡi trâu',
-  paper: 'Nhận báo đi giao', dance: 'Múa trên sân khấu', catch: 'Bắt cá bằng tay', rent: 'Nhà cho thuê', build: 'Đất xây nhà',
-};
-const SPOT_RANGE = 1.8;
-
-const newLife = () => ({ xu: 10, bag: { 'hat-rau': 2 }, plots: {}, friends: {}, picked: {}, home: null, route: null });
-
-function normalizeLife(l) {
-  const out = newLife();
-  if (!l || typeof l !== 'object') return out;
-  const d = normalizeDaily(l.daily); if (d) out.daily = d;
-  if (Number.isFinite(l.xu) && l.xu >= 0) out.xu = Math.floor(l.xu);
-  out.bag = {};
-  for (const [k, v] of Object.entries(l.bag || {})) if (ITEMS[k] && Number.isInteger(v) && v > 0) out.bag[k] = v;
-  for (const [k, v] of Object.entries(l.plots || {})) if (SPOTS.some((s) => s.id === k) && CROPS[v?.seed] && Number.isFinite(v.at)) out.plots[k] = { seed: v.seed, at: v.at };
-  for (const [k, v] of Object.entries(l.friends || {})) if (Number.isInteger(v)) out.friends[k] = v;
-  for (const [k, v] of Object.entries(l.picked || {})) if (Number.isFinite(v)) out.picked[k] = v;
-  const h = l.home;
-  if (h && (h.kind === 'rent' || h.kind === 'built') && Number.isFinite(h.at)) {
-    out.home = { kind: h.kind, at: h.at, decor: {} };
-    for (const [slot, item] of Object.entries(h.decor || {})) if (DECOR_SLOTS[slot] && ITEMS[item]?.decor === slot) out.home.decor[slot] = item;
-  }
-  if (Array.isArray(l.route?.left)) out.route = { left: l.route.left.filter((x) => typeof x === 'string').slice(0, 5), done: l.route.done | 0 };
-  return out;
-}
-
-const take = (l, item, n = 1) => { if ((l.bag[item] || 0) < n) return false; l.bag[item] -= n; if (!l.bag[item]) delete l.bag[item]; return true; };
-const give = (l, item, n = 1) => { l.bag[item] = (l.bag[item] || 0) + n; };
-
-function buy(l, item) {
-  if (!SHOP.includes(item) || l.xu < ITEMS[item].price) return { ok: false, reason: 'Không đủ xu' };
-  l.xu -= ITEMS[item].price; give(l, item);
-  return { ok: true };
-}
-
-// Is a pile or big stone there to pick? Returns seconds to wait (0 = ready, Infinity = gone for good).
-function stoneWait(l, spot, now) {
-  const at = l.picked[spot.id];
-  if (at === undefined) return 0;
-  return spot.kind === 'big' ? Infinity : Math.max(0, PILE_REGROW - (now - at));
-}
-
-function pickStones(l, spot, now) {
-  const wait = stoneWait(l, spot, now);
-  if (wait === Infinity) return { ok: false, reason: 'Hòn đá này nhặt rồi' };
-  if (wait > 0) return { ok: false, reason: `Đống sỏi này hết rồi, ${Math.ceil(wait)} giây nữa quay lại nhé` };
-  const item = spot.kind === 'big' ? 'da-quan' : 'soi', n = spot.kind === 'big' ? 1 : 5;
-  give(l, item, n); l.picked[spot.id] = now;
-  return { ok: true, item, n };
-}
-
-function sell(l, item) {
-  if (ITEMS[item]?.keep) return { ok: false, reason: 'Món này giữ lại để chơi' };
-  if (!take(l, item)) return { ok: false, reason: 'Không có món này' };
-  l.xu += ITEMS[item].price;
-  return { ok: true, xu: ITEMS[item].price };
-}
-
-// now = seconds (wall clock), so crops keep growing while you are away.
-function plotState(l, id, now) {
-  const p = l.plots[id];
-  if (!p) return { stage: 'empty' };
-  const left = CROPS[p.seed].seconds - (now - p.at);
-  return left > 0 ? { stage: 'growing', left, seed: p.seed } : { stage: 'ripe', seed: p.seed };
-}
-
-function plant(l, id, seed, now) {
-  if (plotState(l, id, now).stage !== 'empty') return { ok: false, reason: 'Ô đất đang có cây' };
-  if (!CROPS[seed] || !take(l, seed)) return { ok: false, reason: 'Chưa có hạt giống, mua ở chợ nhé' };
-  l.plots[id] = { seed, at: now };
-  return { ok: true };
-}
-
-function harvest(l, id, now) {
-  const st = plotState(l, id, now);
-  if (st.stage !== 'ripe') return { ok: false, reason: st.stage === 'growing' ? `Còn ${Math.ceil(st.left)} giây nữa mới thu hoạch được` : 'Ô đất trống' };
-  const crop = CROPS[st.seed].grows;
-  give(l, crop, 2); delete l.plots[id];
-  return { ok: true, item: crop, n: 2 };
-}
-
-function fish(l, rand = Math.random) {
-  let r = rand();
-  for (const [item, p] of FISH) { if (r < p) { give(l, item); return { ok: true, item }; } r -= p; }
-  return { ok: false, reason: 'Cá sẩy mất rồi!' };
-}
-
-// A gift makes a villager like you more; every third gift they give you something back.
-function gift(l, npcId, item) {
-  if (ITEMS[item]?.keep) return { ok: false, reason: 'Món này giữ lại để chơi' };
-  if (!take(l, item)) return { ok: false, reason: 'Không có món này' };
-  l.friends[npcId] = (l.friends[npcId] || 0) + 1;
-  const back = l.friends[npcId] % 3 === 0;
-  if (back) l.xu += 5;
-  return { ok: true, friend: l.friends[npcId], back };
-}
-
-const reward = (l, xu) => { l.xu += xu; };
-
-const KEY = 'langta.life';
-function loadLife(storage = globalThis.localStorage) { try { return normalizeLife(JSON.parse(storage?.getItem(KEY) || 'null')); } catch { return newLife(); } }
-function saveLife(l, storage = globalThis.localStorage) { storage?.setItem(KEY, JSON.stringify(l)); }
-
-return { ITEMS, DECOR_SLOTS, SLOT_AT, placed, OAQ_SET, hasOaqSet, CROPS, SHOP, SPOTS, SPOT_NAME, SPOT_RANGE, newLife, normalizeLife, take, give, buy, stoneWait, pickStones, sell, plotState, plant, harvest, fish, gift, reward, loadLife, saveLife }; })();
-F['game/village.js'] = (() => { const { SPOTS } = F['game/life.js'];
-
+F['game/village.js'] = (() => { 
 // Village map (1975–2000 countryside): layout, villagers, their daily activities, collisions.
 // Pure data + maths so it runs in tests and in every client. World units are metres; x east, z south.
 const RADIUS = 86;            // how far you can walk
@@ -266,6 +73,26 @@ const PROPS = [
   ...[[-10, 56, 0.2], [20.5, -12, -0.5], [5.2, 29.6, 0]].map(([x, z, rot]) => ({ kind: 'chong', x, z, rot, r: 0 })),
   { kind: 'fence', x: -22.75, z: 19.25, w: 6.5, d: 6.5, gap: 'n', r: 0 },
 ];
+const HOUSES = PROPS.filter((p) => p.kind === 'house' && !p.rent).map((p, i) => ({ id: `house-${i}`, x: p.x, z: p.z, rot: p.rot || 0 })); // the village's own, on a paper round
+
+// Places to do things. kind: plot (garden), fish (riverbank / pond edge).
+const SPOTS = [
+  ...[[-24, 18], [-21.5, 18], [-24, 20.5], [-21.5, 20.5]].map(([x, z], i) => ({ id: `plot-${i}`, kind: 'plot', x, z })),
+  { id: 'fish-river', kind: 'fish', x: 36.6, z: 24, rot: Math.PI / 2 }, { id: 'fish-pond', kind: 'fish', x: 4, z: -37.8, rot: Math.PI },
+  // pebble piles (5 sỏi each, grow back) and two big stones (1 đá quan each, once)
+  ...[[29, -5], [35.5, -13], [36.5, 9], [36.5, -24], [18, -20], [13.5, -16]].map(([x, z], i) => ({ id: `pile-${i}`, kind: 'pile', x, z })),
+  ...[[28.5, -18], [36.5, 27.5]].map(([x, z], i) => ({ id: `big-${i}`, kind: 'big', x, z })),
+  // jobs and pastimes (see jobs.js)
+  { id: 'plough', kind: 'plough', x: -36, z: 8.6, rot: -Math.PI / 2, post: [1.6, -1.6] }, { id: 'transplant', kind: 'transplant', x: -48, z: 15, rot: -Math.PI / 2, post: [-2.5, -1.4] },
+  { id: 'buffalo', kind: 'ride', x: -31, z: 24.5 }, { id: 'paper', kind: 'paper', x: -4, z: 56 },
+  { id: 'dance', kind: 'dance', x: 55, z: 10.9, rot: 0, post: [1.4, 5.1] }, { id: 'catch', kind: 'catch', x: -2.6, z: -44 },
+  { id: 'rent', kind: 'rent', x: -6.2, z: 22.3 }, { id: 'build', kind: 'build', x: -31, z: -9.6 },
+];
+const SPOT_NAME = {
+  plot: 'Vườn rau', fish: 'Câu cá', pile: 'Đống sỏi', big: 'Đá quan', plough: 'Cày ruộng', transplant: 'Cấy lúa', ride: 'Cưỡi trâu',
+  paper: 'Nhận báo đi giao', dance: 'Múa trên sân khấu', catch: 'Bắt cá bằng tay', rent: 'Nhà cho thuê', build: 'Đất xây nhà',
+};
+const SPOT_RANGE = 1.8;
 
 // Buildings you can walk into: wall size (outside), door width in the front wall (+z before turning).
 // Their walls collide as a row of thin posts, so the door stays open; the roof hides while you are inside.
@@ -566,14 +393,13 @@ function nearestNpc(p, t) {
 // Which side of its front yard a house has its vegetable bed on; the other side has a flowering bush, or its FOR RENT sign.
 const bedSide = (P) => (PROPS.filter((q) => q.kind === 'house').indexOf(P) % 2 ? 1 : -1);
 
-return { RADIUS, LAND, SPAWN, TALK_RANGE, SPEED, SPRINT, BODY, RIVER, ROADS, LOA, PLOT, PROPS, WALLED, PORCH, POST, WALL_GAP, wallPosts, FLOORS, groundY, groundLie, insideOf, NPCS, ANNOUNCEMENTS, activity, npcPos, isMoving, distSeg, isFree, NATURE, COLLIDERS, solidNear, behindHedge, settle, topSpeed, stepPlayer, walk, nearestNpc, bedSide }; })();
-F['game/camera.js'] = (() => { const { PROPS, NATURE, WALLED, bedSide } = F['game/village.js'];const { SPOTS } = F['game/life.js'];
+return { RADIUS, LAND, SPAWN, TALK_RANGE, SPEED, SPRINT, BODY, RIVER, ROADS, LOA, PLOT, PROPS, HOUSES, SPOTS, SPOT_NAME, SPOT_RANGE, WALLED, PORCH, POST, WALL_GAP, wallPosts, FLOORS, groundY, groundLie, insideOf, NPCS, ANNOUNCEMENTS, activity, npcPos, isMoving, distSeg, isFree, NATURE, COLLIDERS, solidNear, behindHedge, settle, topSpeed, stepPlayer, walk, nearestNpc, bedSide }; })();
+F['game/camera.js'] = (() => { const { PROPS, NATURE, WALLED, bedSide, SPOTS } = F['game/village.js'];
 // The third-person camera. It stands behind you, and when a roof, a wall, a tree or a sign comes near its view it goes
 // and finds another angle by itself: a little to the side, higher, or closer. Nothing around you ever turns see-through.
 // How it stays calm: it looks half a second ahead of your steps, moves on soft springs, stays with an angle that works,
 // and gives way at once when you turn the view by hand. Your walking direction is not its business (ui/input.js).
 // Pure numbers, tested without a screen; the Godot build reads SOLIDS from village.json and does the same sums.
-
 
 
 const VIEW = { d: 8.4, tilt: 0.6, eye: 1.3, fov: 50, near: 0.45 }; // metres back, looking down 34°, height of the look-at point, lens, how close to a solid

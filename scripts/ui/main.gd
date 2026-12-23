@@ -47,12 +47,13 @@ func _ready() -> void:
 	player_name = Avatar.load_saved().name
 	ui = CanvasLayer.new(); add_child(ui)
 	var args := OS.get_cmdline_user_args()
-	if "--smoke" in args or "--smoke-online" in args:
+	village() # open straight into the village; games are found by walking around or from the "Trò chơi" button
+	if "--smoke" in args or "--smoke-online" in args: # as a player does it: out of the village into a yard
+		await get_tree().process_frame
 		_smoke = 0; pick.merge({"style": "team", "pk": "team", "level": 2}, true)
 		if "--smoke-online" in args: _online({"t": "create", "name": "Smoke", "config": Modes.make_config(pick)})
 		else: play(LocalSession.new(Modes.make_config(pick), "Smoke", 1))
 		return
-	village() # open straight into the village; games are found by walking around or from the "Trò chơi" button
 	# load timing for tests: the page can read window.langtaReady (ms since the page opened)
 	if OS.has_feature("web"):
 		await get_tree().process_frame; await get_tree().process_frame

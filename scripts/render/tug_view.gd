@@ -12,7 +12,7 @@ var segs: Array = []
 var ribbon: MeshInstance3D
 var meter: Control
 var ring: Control
-var breath: ProgressBar
+var breath: Control
 var role: Label
 var pop: Label
 var feed: Label
@@ -45,41 +45,36 @@ func _ready() -> void:
 
 
 func _hud() -> void:
-	add_hud()
-	meter = Control.new(); meter.custom_minimum_size = Vector2(360, 26); meter.set_anchors_preset(Control.PRESET_CENTER_TOP); meter.position = Vector2(-180, 18)
-	meter.draw.connect(_draw_meter); hud.add_child(meter)
-	var how := Style.chip(); how.add_theme_font_size_override("font_size", 15)
-	how.text = HowTo.HINT[game]
-	how.set_anchors_preset(Control.PRESET_CENTER_TOP); how.position = Vector2(-330, 56); hud.add_child(how)
-	ring = Control.new(); ring.custom_minimum_size = Vector2(120, 120); ring.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); ring.position = Vector2(190, -155)
-	ring.draw.connect(_draw_ring); ring.mouse_filter = Control.MOUSE_FILTER_IGNORE; hud.add_child(ring)
-	pull_btn = Style.button(HowTo.BUTTON[game], _pull, true); pull_btn.custom_minimum_size = Vector2(190, 90)
-	pull_btn.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); pull_btn.position = Vector2(-20, -140); hud.add_child(pull_btn)
-	brace_btn = Style.button("Ghì", func(): pass); brace_btn.custom_minimum_size = Vector2(130, 90)
-	brace_btn.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); brace_btn.position = Vector2(-170, -140); hud.add_child(brace_btn)
+	meter = Control.new(); meter.custom_minimum_size = Vector2(300, 32); meter.draw.connect(_draw_meter); meter.size_flags_vertical = Control.SIZE_SHRINK_CENTER; hud.top.add_child(meter)
+	hud.hint.text = HowTo.HINT[game]
+	feed = Style.chip("", 16); feed.visible = false; hud.top.add_child(feed)
+	buttons(); var line := HFlowContainer.new(); line.alignment = FlowContainer.ALIGNMENT_CENTER; line.mouse_filter = Control.MOUSE_FILTER_IGNORE; low.add_child(line)
+	role = Style.chip("%s · thắng mini game: %s" % [Tug.ROLE_NAME[me.role], Tug.BOOST[me.role]], 16); line.add_child(role)
+	breath = Control.new(); breath.custom_minimum_size = Vector2(190, 34); breath.draw.connect(_draw_breath); line.add_child(breath)
+	var row := HBoxContainer.new(); row.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_theme_constant_override("separation", 10); row.mouse_filter = Control.MOUSE_FILTER_IGNORE; low.add_child(row)
+	brace_btn = Style.button("Ghì", func(): pass); brace_btn.custom_minimum_size = Vector2(88, 76); row.add_child(brace_btn)
 	brace_btn.button_down.connect(func(): Action.act(g, me, {"brace": true}))
 	brace_btn.button_up.connect(func(): Action.act(g, me, {"brace": false}))
-	var left := VBoxContainer.new(); left.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); left.position = Vector2(20, -120); hud.add_child(left)
-	role = Style.chip(); role.add_theme_font_size_override("font_size", 15); left.add_child(role)
-	var bl := Label.new(); bl.text = "Hơi sức"; left.add_child(bl)
-	breath = ProgressBar.new(); breath.max_value = 1.0; breath.show_percentage = false; breath.custom_minimum_size = Vector2(220, 18); left.add_child(breath)
-	var fill := Style._box(Color("#3fae4f"), 8); fill.set_border_width_all(0); fill.shadow_offset = Vector2.ZERO; fill.shadow_size = 0; breath.add_theme_stylebox_override("fill", fill)
-	var bg := Style._box(Color.WHITE, 8); bg.shadow_offset = Vector2.ZERO; bg.shadow_size = 0; bg.set_border_width_all(2); breath.add_theme_stylebox_override("background", bg)
-	pop = Label.new(); pop.add_theme_font_size_override("font_size", 40); pop.set_anchors_preset(Control.PRESET_CENTER); pop.position = Vector2(-120, -160)
-	pop.add_theme_color_override("font_outline_color", Color.WHITE); pop.add_theme_constant_override("outline_size", 10); hud.add_child(pop)
-	feed = Style.chip(); feed.add_theme_font_size_override("font_size", 15); feed.visible = false
-	feed.set_anchors_preset(Control.PRESET_CENTER_TOP); feed.position = Vector2(-200, 100); hud.add_child(feed)
-	panel = MiniPanel.new(); panel.visible = false; panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT); panel.position = Vector2(-370, -230); hud.add_child(panel)
-	role.text = "%s · thắng mini game: %s" % [Tug.ROLE_NAME[me.role], Tug.BOOST[me.role]]
+	pull_btn = Style.button(HowTo.BUTTON[game], _pull, true); pull_btn.custom_minimum_size = Vector2(156, 76); row.add_child(pull_btn)
+	ring = Control.new(); ring.custom_minimum_size = Vector2(76, 76); ring.draw.connect(_draw_ring); ring.mouse_filter = Control.MOUSE_FILTER_IGNORE; row.add_child(ring)
+	pop = Label.new(); pop.add_theme_font_size_override("font_size", 34); pop.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; pop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pop.add_theme_color_override("font_outline_color", Color.WHITE); pop.add_theme_constant_override("outline_size", 10); Style.pin(pop, hud, Control.PRESET_CENTER)
+	panel = MiniPanel.new(); panel.visible = false; hud.add_child(panel)
 	show_card()
+
+
+func _draw_breath() -> void:
+	var r := Rect2(Vector2.ZERO, breath.size); breath.draw_style_box(Style._bar(Color.WHITE, 2), r); var on := maxf(0.0, me.stam)
+	breath.draw_style_box(Style._bar(Color("#7ccf6b") if on > 0.25 else Color("#ff8f80")), Rect2(3, 3, maxf(10.0, (r.size.x - 6) * on), r.size.y - 6))
+	breath.draw_string(Style.font(800), Vector2(12, 23), "Hơi sức", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Style.INK)
 
 
 func _draw_meter() -> void:
 	var w := meter.size.x; var h := meter.size.y; var x: float = w / 2.0 + g.s.rope / Tug.WIN * w / 2.0
 	meter.draw_rect(Rect2(0, 0, w / 2, h), Color("#2f80ed")); meter.draw_rect(Rect2(w / 2, 0, w / 2, h), Color("#eb4b3d"))
 	meter.draw_rect(Rect2(x - 5, -4, 10, h + 8), Color.WHITE); meter.draw_rect(Rect2(0, 0, w, h), Style.INK, false, 3.0)
-	meter.draw_string(ThemeDB.fallback_font, Vector2(6, h - 6), "Đội bạn", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
-	meter.draw_string(ThemeDB.fallback_font, Vector2(w - 70, h - 6), "Đội kia", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+	meter.draw_string(Style.font(800), Vector2(8, h - 10), "Đội bạn", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
+	meter.draw_string(Style.font(800), Vector2(w - 66, h - 10), "Đội kia", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
 
 
 func _draw_ring() -> void:
@@ -87,7 +82,7 @@ func _draw_ring() -> void:
 	ring.draw_circle(c, 26, Color("#3fae4f") if ph < 0.1 or ph > 0.9 else Color(1, 1, 1, 0.8))
 	ring.draw_arc(c, 26 + (1.0 - ph) * 30.0, 0, TAU, 40, Color("#ffd54a") if not wide else Color("#3fae4f"), 5.0)
 	ring.draw_arc(c, 26, 0, TAU, 40, Style.INK, 3.0)
-	ring.draw_string(ThemeDB.fallback_font, c + Vector2(-17, 7), "Dô!", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Style.INK)
+	ring.draw_string(Style.font(800), c + Vector2(-15, 7), "Dô!", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Style.INK)
 
 
 func _pull() -> void:
@@ -122,8 +117,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 
 func _open_mini(kind: String) -> void:
 	var old := panel; panel = MiniPanel.new(); old.get_parent().add_child(panel); old.queue_free()
-	panel.start(kind)
-	var vs := get_viewport().get_visible_rect().size; panel.position = Vector2(vs.x - 380, maxf(90.0, vs.y / 2 - 250)); panel.finished.connect(_mini_done)
+	panel.start(kind); panel.finished.connect(_mini_done)
 	_say(Minis.NAME[kind] + "!", Color("#8e5aa8")); _sfx("page", 0.6)
 
 
@@ -174,14 +168,13 @@ func _process(dt: float) -> void:
 	ribbon.position = Vector3(mid, 0.76 - sag * 4.0 * mv * (1.0 - mv) - 0.25, 0)
 	aim(Vector3(0, 4.2, 10.5), Vector3(0, 1, 0)); _shake = maxf(0.0, _shake - dt); cam.h_offset = randf_range(-0.04, 0.04) * _shake * 4.0
 	_pop_t -= dt; pop.modulate.a = clampf(_pop_t / 0.3, 0.0, 1.0)
-	breath.value = me.stam; breath.modulate = Color("#eb4b3d") if me.stam < 0.25 else Color.WHITE
 	var hold := Tug.paused(g)
 	pull_btn.disabled = hold or me.slip > 0; brace_btn.disabled = hold
 	pull_btn.text = "Đang giữ dây" if hold else ("Trượt chân…" if me.slip > 0 else (HowTo.BUTTON[game] if not me.brace else "Đang ghì"))
-	meter.queue_redraw(); ring.queue_redraw()
+	meter.queue_redraw(); ring.queue_redraw(); breath.queue_redraw()
 	if not g.over:
 		var buff := " · đang được tăng sức" if Tug._team_buff(g, 1, "keo") or Tug._team_buff(g, 1, "tru") or Tug._team_buff(g, 1, "ho") else ""
-		status.text = ("Mini game · còn %ds" % maxi(0, ceili(g.s.pause))) if Tug.paused(g) else "Còn %ds · dây căng %d%%%s" % [ceili(Tug.left(g)), roundi(ten * 100), buff]
+		hud.status.text = ("Mini game · còn %ds" % maxi(0, ceili(g.s.pause))) if Tug.paused(g) else "Còn %ds · dây căng %d%%%s" % [ceili(Tug.left(g)), roundi(ten * 100), buff]
 	elif just_ended():
 		panel.visible = false
-		_say(status.text, Color("#3fae4f") if g.winner == 1 else Color("#eb4b3d")); _pop_t = 99.0
+		_say("Đội bạn thắng!" if g.winner == 1 else "Đội kia thắng" if g.winner == 2 else "Hòa", Color("#3fae4f") if g.winner == 1 else Color("#eb4b3d"))

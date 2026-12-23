@@ -10,6 +10,10 @@ func _init() -> void:
 	size = custom_minimum_size
 
 
+## No finger on it any more (the screen it was on has gone).
+func let_go() -> void: _finger = -1; _move_to(size / 2)
+
+
 func _draw() -> void:
 	var c := size / 2
 	draw_circle(c, c.x, Color(1, 1, 1, 0.5))

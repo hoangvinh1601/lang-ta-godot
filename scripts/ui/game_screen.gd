@@ -1,0 +1,64 @@
+extends Control
+## What every game on the screen has: the way out, a line about whose turn it is, a line about what to do, and when it is
+## over who won, everybody's points, the reward, once more or back to the village.
+
+const Style := preload("res://scripts/ui/style.gd")
+const Fit := preload("res://scripts/ui/fit.gd")
+const Modes := preload("res://scripts/core/modes.gd")
+const LOOK := 1.4 # seconds to see how it ended before the result comes up
+
+signal left ## back to the village
+signal finished(won: bool)
+signal again ## the same game once more
+
+var stage := Control.new() ## where a flat board goes; it makes room for the result
+var head := HBoxContainer.new() ## the row at the top: the lines, and what a game puts in the corner
+var top := HFlowContainer.new()
+var status := Style.chip()
+var hint := Style.chip("", 16)
+var _result: PanelContainer
+
+
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE; for c in [stage, head, top]: c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.size_flags_horizontal = Control.SIZE_EXPAND_FILL; head.add_child(top)
+	top.add_theme_constant_override("h_separation", 10); top.add_theme_constant_override("v_separation", 8)
+	top.add_child(Style.button("‹", left.emit)); top.add_child(status); top.add_child(hint)
+
+
+## Call after the game's own picture is in, so that the buttons lie on top of it.
+func open_hud() -> void:
+	add_child(stage); stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	Style.pin(head, self, Control.PRESET_TOP_WIDE); resized.connect(_fit); top.resized.connect(_fit); _fit()
+
+
+func _fit() -> void:
+	var room := size.x - 24
+	for c in head.get_children(): if c != top: room -= c.get_combined_minimum_size().x + 4
+	Fit.wrap(hint, room); Fit.wrap(status, room - 58) # beside the way out
+	stage.offset_top = head.position.y + top.size.y + 6
+	var beside := _result != null and size.x > size.y; stage.offset_right = -_result.size.x - 20 if beside else 0.0
+	stage.offset_bottom = -_result.size.y - 20 if _result and not beside else 0.0
+
+
+## players: [{name, team, bot, points}], note: what a player's points are. won: you get the reward.
+func over(winner: int, won: bool, players: Array, unit := "điểm") -> void:
+	finished.emit(won)
+	await get_tree().create_timer(LOOK).timeout
+	if not is_inside_tree(): return # left before it came up
+	_result = PanelContainer.new(); _result.name = "result"; _result.custom_minimum_size.x = minf(340.0, size.x - 24)
+	var box := VBoxContainer.new(); box.add_theme_constant_override("separation", 8); _result.add_child(box)
+	box.add_child(Style.label("Hòa rồi!" if winner == 0 else ("Đội bạn thắng!" if won else "Đội %s thắng" % Modes.TEAM_NAMES[winner]), 28))
+	if won: box.add_child(Style.label("Bạn được thưởng 5 xu!"))
+	var list := players.duplicate(); list.sort_custom(func(a, b): return a.points > b.points)
+	for p in list:
+		var row := HBoxContainer.new(); var name := Style.label("%s%s" % [p.name, " (máy)" if p.bot else ""], 18, false); name.add_theme_color_override("font_color", Modes.TEAM_COLORS[int(p.team)]); name.clip_text = true
+		var pts := Style.label("%d %s" % [p.points, unit], 18, false); pts.size_flags_horizontal = Control.SIZE_SHRINK_END; row.add_child(name); row.add_child(pts); box.add_child(row)
+	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); box.add_child(row)
+	if can_repeat(): row.add_child(Style.button("Chơi lại", again.emit, true))
+	row.add_child(Style.button("Về làng", left.emit))
+	Style.pin(_result, self, Control.PRESET_CENTER_RIGHT if size.x > size.y else Control.PRESET_CENTER_BOTTOM); _result.resized.connect(_fit); ended(); _fit()
+
+
+func can_repeat() -> bool: return true ## not in an online room
+func ended() -> void: pass ## the result is up: put away what covers it

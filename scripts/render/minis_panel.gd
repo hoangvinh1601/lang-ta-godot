@@ -17,19 +17,19 @@ var _bar: Control
 
 
 func start(kind: String) -> void:
-	m = Minis.create(kind)
-	var box := VBoxContainer.new(); box.add_theme_constant_override("separation", 6); add_child(box)
-	var t := Label.new(); t.text = "%s · thêm sức kéo" % Minis.NAME[kind]; t.add_theme_font_size_override("font_size", 22); box.add_child(t)
-	var how := Label.new(); how.text = Minis.HOW[kind]; how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; how.custom_minimum_size.x = 300
-	how.add_theme_font_size_override("font_size", 15); box.add_child(how)
-	_time = ProgressBar.new(); _time.max_value = Minis.TIME[kind]; _time.show_percentage = false; _time.custom_minimum_size.y = 10; box.add_child(_time)
-	_info = Label.new(); box.add_child(_info)
+	m = Minis.create(kind); var view := get_viewport_rect().size; var low := view.y < 520 # a phone on its side: the words beside the table, not above it
+	var box := BoxContainer.new(); box.vertical = not low; box.add_theme_constant_override("separation", 10); add_child(box)
+	var words := VBoxContainer.new(); words.custom_minimum_size.x = 210 if low else 300; words.add_theme_constant_override("separation", 6); box.add_child(words)
+	words.add_child(Style.label("%s · thêm sức kéo" % Minis.NAME[kind], 20)); words.add_child(Style.label(Minis.HOW[kind], 16))
+	_time = ProgressBar.new(); _time.max_value = Minis.TIME[kind]; _time.show_percentage = false; _time.custom_minimum_size.y = 14; words.add_child(_time)
+	_info = Style.label("", 18); words.add_child(_info)
 	_body = VBoxContainer.new(); box.add_child(_body)
 	_redraw()
+	Style.pin(self, get_parent(), Control.PRESET_CENTER_RIGHT if view.x > view.y else Control.PRESET_CENTER)
 
 
-func _cell(text: String, bg: Color, on: Callable, size := 52) -> Button:
-	var b := Button.new(); b.text = text; b.custom_minimum_size = Vector2(size, size); b.add_theme_font_size_override("font_size", 14)
+func _cell(text: String, bg: Color, on: Callable, size := 50) -> Button:
+	var b := Button.new(); b.text = text; b.custom_minimum_size = Vector2(size, size); b.add_theme_font_size_override("font_size", 16)
 	var sb := Style._box(bg, 10); sb.set_border_width_all(2); sb.shadow_offset = Vector2(0, 2)
 	for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, sb)
 	b.pressed.connect(on); return b
@@ -52,7 +52,7 @@ func _redraw() -> void:
 			for y in Minis.B:
 				for x in Minis.B:
 					var c := Vector2i(x, y)
-					grid.add_child(_cell("", Color("#b5651d") if m.mat[y][x] else Color("#fff8e1"), func(): _put(c), 40))
+					grid.add_child(_cell("", Color("#b5651d") if m.mat[y][x] else Color("#fff8e1"), func(): _put(c), 44))
 			var row := HBoxContainer.new(); _body.add_child(row)
 			for i in m.pieces.size():
 				var shape: Array = m.pieces[i]; var w := 1; var h := 1
@@ -69,12 +69,7 @@ func _redraw() -> void:
 			_body.add_child(Style.button("Thắt! (phím cách)", func(): Minis.tap(m); _redraw(), true))
 
 
-func _draw_bar() -> void:
-	var w := _bar.size.x; var h := _bar.size.y
-	_bar.draw_rect(Rect2(0, 8, w, h - 16), Color("#e8d6b0"))
-	_bar.draw_rect(Rect2(m.zone * w, 8, m.w * w, h - 16), Color("#3fae4f"))
-	_bar.draw_rect(Rect2(m.x * w - 3, 0, 6, h), Color.WHITE)
-	_bar.draw_rect(Rect2(0, 8, w, h - 16), Style.INK, false, 2.0)
+func _draw_bar() -> void: Style.swing(_bar, m.x, [m.zone, m.zone + m.w])
 
 
 func _tap3(c: Vector2i) -> void:

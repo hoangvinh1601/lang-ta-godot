@@ -11,7 +11,7 @@ const HowTo := preload("res://scripts/ui/howto.gd")
 const GRASS := Color("#9dcf5e") # the village's
 const SHIRT := {1: 0x2f80ed, 2: 0xeb4b3d}
 
-signal done(winner: int, text: String)
+signal done
 
 var game := ""
 var per_side := 1
@@ -21,7 +21,7 @@ var g := {}
 var people := {}
 var cam: Camera3D
 var hud: Control
-var status: Label
+var low: VBoxContainer
 var started := false # the clock waits for Bắt đầu on the how-to card
 var _card: PanelContainer
 var _ended := false
@@ -34,15 +34,23 @@ func scene() -> void:
 	cam = Camera3D.new(); cam.fov = 50; add_child(cam)
 
 
-## The camera stands at `from` looking at `to`, or as much further back as it takes for everyone and `more` to be in the
-## window, whatever its shape (the web build's stage.aim).
-func aim(from: Vector3, to: Vector3, more: Array = []) -> void:
+## The camera stands at `from` looking at `to`, or as much further back as it takes for everyone and `more` to be in the part
+## of the window that no words or buttons cover, whatever its shape (the web build's stage.aim). rise: the further back, the higher.
+var covered := Vector2.ZERO # points at the top and at the bottom of the window with words and buttons on them
+func aim(from: Vector3, to: Vector3, more: Array = [], rise := false) -> void:
 	var size := get_viewport().get_visible_rect().size; var tall := tan(deg_to_rad(cam.fov) / 2.0) * 0.96; var wide := tall * size.x / size.y
-	var d := (from - to).normalized(); var side := Vector3(d.z, 0, -d.x).normalized(); var over := d.cross(side); var far := from.distance_to(to)
-	for c in people.values(): more = more + [c.position + Vector3(-0.8, 1, 0), c.position + Vector3(0.8, 1, 0)]
-	for q: Vector3 in more:
-		var p := q - to; far = maxf(far, p.dot(d) + maxf(absf(p.dot(side)) / wide, absf(p.dot(over)) / tall))
+	if low: covered = Vector2(hud.head.position.y + hud.top.size.y, low.size.y + 12 if low.visible else 0.0)
+	var up := tall * maxf(0.15, 1.0 - 2.0 * covered.x / size.y); var down := tall * maxf(0.15, 1.0 - 2.0 * covered.y / size.y)
+	for c in people.values(): more = more + [c.position + Vector3(-0.8, 2.2, 0), c.position + Vector3(0.8, 0, 0)]
+	var least := from.distance_to(to); var d := (from - to).normalized(); var far := _back(d, to, more, wide, up, down, least)
+	if rise and far > least: d.y *= far / least; d = d.normalized(); far = _back(d, to, more, wide, up, down, least)
 	cam.position = to + d * far; cam.look_at(to)
+
+
+func _back(d: Vector3, to: Vector3, points: Array, wide: float, up: float, down: float, least: float) -> float:
+	var side := Vector3(d.z, 0, -d.x).normalized(); var over := d.cross(side); var far := least
+	for q: Vector3 in points: var p := q - to; far = maxf(far, p.dot(d) + maxf(absf(p.dot(side)) / wide, maxf(p.dot(over) / up, -p.dot(over) / down)))
+	return far
 
 
 func mesh(shape: Mesh, m: Material, at: Vector3, parent: Node3D = self) -> MeshInstance3D:
@@ -50,15 +58,16 @@ func mesh(shape: Mesh, m: Material, at: Vector3, parent: Node3D = self) -> MeshI
 	return n
 
 
-## The layer for buttons and texts; the game's status chip is already on it.
-func add_hud() -> void:
-	var layer := CanvasLayer.new(); add_child(layer)
-	hud = Control.new(); hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; hud.theme = Style.theme(); layer.add_child(hud)
-	status = Style.chip(); status.position = Vector2(110, 14); hud.add_child(status)
+## The game's buttons in the middle at the bottom, one group under the other; hud is the screen the yard is shown on
+## (game_screen.gd), with its line about whose turn it is and its line about what to do.
+func buttons() -> VBoxContainer:
+	low = VBoxContainer.new(); low.add_theme_constant_override("separation", 8); low.mouse_filter = Control.MOUSE_FILTER_IGNORE; Style.pin(low, hud, Control.PRESET_CENTER_BOTTOM)
+	return low
 
 
 func show_card() -> void:
 	_card = HowTo.card(hud, game, func(): started = true)
+	if low: low.visible = false; _card.tree_exited.connect(func(): low.visible = true)
 
 
 ## The space bar on the how-to card; false once the game runs.
@@ -86,6 +95,5 @@ func anim(c: Node3D, want: String) -> void:
 func just_ended() -> bool:
 	if not g.over or _ended: return false
 	_ended = true
-	status.text = "Đội bạn thắng!" if g.winner == 1 else ("Đội kia thắng" if g.winner == 2 else "Hoà")
-	done.emit(g.winner, status.text)
+	hud.status.text = "Hết ván"; done.emit()
 	return true

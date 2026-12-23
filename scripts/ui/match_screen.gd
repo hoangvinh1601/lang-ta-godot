@@ -1,55 +1,46 @@
-extends Control
+extends "res://scripts/ui/game_screen.gd"
 ## One Caro match on screen: the paper board, or the yard of the đối kháng styles with its small map, stick and buttons.
 ## The session (on this device or online) is updated by main.gd; here it is shown and steered.
 
-const Modes := preload("res://scripts/core/modes.gd")
 const BoardView := preload("res://scripts/render/board_view.gd")
 const ArenaView := preload("res://scripts/render/arena_view.gd")
 const Joystick := preload("res://scripts/ui/joystick.gd")
-const Style := preload("res://scripts/ui/style.gd")
-
-signal left ## back to the menu
-signal finished(won: bool)
-signal again ## the same match once more (only on this device)
+const HowTo := preload("res://scripts/ui/howto.gd")
 
 var session
 var me := {}
 var arena: Node3D ## the yard, or null on the paper board
 var board: Control ## the paper board, or the small map in the yard
 var stick: Control
-var turn_chip: Label
-var carry_chip: Label
 var _finished := false
+var _doing := BoxContainer.new() ## the yard's buttons
 
 
 func _init(s) -> void:
-	session = s; mouse_filter = Control.MOUSE_FILTER_IGNORE
+	super(); session = s
 
 
 func _ready() -> void:
 	var config: Dictionary = session.config()
 	board = BoardView.new()
-	if Modes.STYLES[config.style].arena: _yard(config)
-	else:
-		var paper := Style.background(); add_child(paper); paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		board.set_anchors_preset(Control.PRESET_FULL_RECT); board.offset_top = 70; board.offset_bottom = -10
-		board.cell_tapped.connect(_tap)
-		add_child(board)
-	var top := HBoxContainer.new(); top.position = Vector2(12, 12); add_child(top)
-	turn_chip = Style.chip(); carry_chip = Style.chip(); carry_chip.visible = arena != null
-	top.add_child(Style.button("‹", left.emit)); top.add_child(turn_chip); top.add_child(carry_chip)
+	if Modes.STYLES[config.style].arena: _yard(config); return
+	var paper := ColorRect.new(); paper.color = Style.PAPER; add_child(paper); paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	open_hud(); stage.add_child(board); board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10); board.cell_tapped.connect(_tap)
 
 
 func _yard(config: Dictionary) -> void:
-	arena = ArenaView.new(); add_child(arena); arena.build(config.boardSize)
-	board.mini = true; board.custom_minimum_size = Vector2(150, 150); board.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	board.set_anchors_preset(Control.PRESET_TOP_RIGHT); board.position = Vector2(-162, 12); add_child(board)
-	stick = Joystick.new(); stick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); stick.position = Vector2(24, -154); add_child(stick)
-	var actions := HBoxContainer.new(); actions.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); actions.position = Vector2(-300, -110); add_child(actions)
-	actions.add_child(Style.button("Góc nhìn", _turn_view))
-	var drop := Style.button("Đặt quân", func(): session.place(), true); drop.custom_minimum_size = Vector2(140, 90); actions.add_child(drop)
-	if config.style == "team": # team play: knock the piece out of an opponent's hands
-		actions.add_child(Style.button("Xô (F)", session.shove)); actions.position.x -= 100
+	arena = ArenaView.new(); add_child(arena); arena.build(config.boardSize); open_hud()
+	board.mini = true; board.mouse_filter = Control.MOUSE_FILTER_IGNORE; board.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; head.add_child(board)
+	stick = Joystick.new(); Style.pin(stick, self, Control.PRESET_BOTTOM_LEFT, 24)
+	_doing.alignment = BoxContainer.ALIGNMENT_END; _doing.add_theme_constant_override("separation", 10); Style.pin(_doing, self, Control.PRESET_BOTTOM_RIGHT, 20)
+	_doing.add_child(Style.button("Góc nhìn", _turn_view))
+	if config.style == "team": _doing.add_child(Style.button("Xô (F)", session.shove)) # team play: knock the piece out of an opponent's hands
+	var drop := Style.button("Đặt quân", func(): session.place(), true); drop.custom_minimum_size = Vector2(130, 84); _doing.add_child(drop)
+	resized.connect(_shape); _shape()
+
+
+## A small map in the corner; on a phone held upright the buttons stand under each other.
+func _shape() -> void: board.custom_minimum_size = Vector2.ONE * (110.0 if minf(size.x, size.y) < 600 else 150.0); _doing.vertical = Fit.narrow(self)
 
 
 func _turn_view() -> void:
@@ -76,7 +67,7 @@ func _process(dt: float) -> void:
 	_chips(s)
 	session.events()
 	if s.over and not _finished:
-		_finished = true; _result(s)
+		_finished = true; over(int(s.winner), not me.is_empty() and int(me.team) == int(s.winner), s.players)
 
 
 func _steer(dt: float) -> void:
@@ -101,22 +92,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _chips(s: Dictionary) -> void:
 	var t := int(s.turn); var mine := not me.is_empty() and int(me.team) == t
-	turn_chip.text = "" if s.over else "Lượt đội %s%s%s" % [Modes.TEAM_NAMES[t], " (bạn)" if mine else "", " · %ds" % ceili(s.turnLeft) if s.turnLeft > 0 else ""]
-	turn_chip.add_theme_color_override("font_color", Modes.TEAM_COLORS[t])
-	if arena and not me.is_empty():
-		carry_chip.text = "Đang cầm: " + Modes.item_name(me.carry) if me.carry != "" else "Đi tìm đồ màu " + Modes.TEAM_NAMES[int(me.team)]
+	status.text = "Lượt đội %s%s%s" % [Modes.TEAM_NAMES[t], " (bạn)" if mine else "", " · %ds" % ceili(s.turnLeft) if s.turnLeft > 0 else ""]
+	status.add_theme_color_override("font_color", Modes.TEAM_COLORS[t]); status.visible = not s.over; hint.visible = not s.over
+	if not arena: hint.text = HowTo.HINT.caro
+	elif not me.is_empty(): hint.text = "Đang cầm: " + Modes.item_name(me.carry) if me.carry != "" else "Đi tìm đồ màu " + Modes.TEAM_NAMES[int(me.team)]
 
 
-func _result(s: Dictionary) -> void:
-	var w := int(s.winner); var won: bool = not me.is_empty() and int(me.team) == w
-	finished.emit(won)
-	var panel := PanelContainer.new(); panel.set_anchors_preset(Control.PRESET_CENTER); panel.position = Vector2(-180, -150); panel.custom_minimum_size = Vector2(360, 0); add_child(panel)
-	var box := VBoxContainer.new(); panel.add_child(box)
-	var h := Label.new(); h.add_theme_font_size_override("font_size", 28); box.add_child(h)
-	h.text = "Hòa rồi!" if w == 0 else ("Đội bạn thắng!" if won else "Đội %s thắng" % Modes.TEAM_NAMES[w])
-	var ps: Array = s.players.duplicate(); ps.sort_custom(func(a, b): return a.points > b.points)
-	for p in ps:
-		var l := Label.new(); l.text = "%s%s: %d điểm" % [p.name, " (máy)" if p.bot else "", p.points]
-		l.add_theme_color_override("font_color", Modes.TEAM_COLORS[int(p.team)]); box.add_child(l)
-	if not session.online(): box.add_child(Style.button("Chơi lại", again.emit, true))
-	box.add_child(Style.button("Về", left.emit))
+func can_repeat() -> bool: return not session.online()
+func ended() -> void: _doing.visible = false

@@ -1,0 +1,30 @@
+extends "res://scripts/ui/game_screen.gd"
+## Kéo co, Ném còn or Nhảy dây: you and computer teammates against a computer side, in a yard.
+
+const Match := preload("res://scripts/core/match_state.gd")
+const ActionView := preload("res://scripts/render/action_view.gd")
+const TugView := preload("res://scripts/render/tug_view.gd")
+
+var yard: Node3D
+var _config: Dictionary
+var _name: String
+
+
+func _init(config: Dictionary, player_name: String, prefs: Node) -> void:
+	super(); _config = config; _name = player_name
+	yard = (TugView if config.game == "keo-co" else ActionView).new(); yard.game = config.game; yard.per_side = config.teamSize; yard.level = config.level; yard.prefs = prefs; yard.hud = self
+
+
+func _ready() -> void:
+	open_hud(); add_child(yard); move_child(yard, 0)
+	yard.done.connect(func(): over(yard.g.winner, yard.g.winner == 1, _players()))
+
+
+func ended() -> void: yard.low.visible = false
+
+
+## Names for the seats, and in PK theo team three points more for everybody of the side that won.
+func _players() -> Array:
+	var out: Array = Match.create(_config, [{"id": "me", "name": _name, "team": 1}]).players
+	for i in out.size(): out[i].points = yard.g.players[i].points + (3 if _config.pk == "team" and out[i].team == yard.g.winner else 0)
+	return out

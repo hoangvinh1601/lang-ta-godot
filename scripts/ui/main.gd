@@ -1,230 +1,179 @@
 extends Node
-## The menus around the village: styles, game list, setup, lobby, settings. A match is match_screen.gd; each folk game has its own view.
-## UI is built in code so every screen lives in one readable place.
+## Which screen is on: the village, the menus over it (games, how to play, settings, your character), or a game.
+## The village (village_screen.gd) is made once and kept while other screens are on; every other screen is made when opened
+## and gone when closed. The menus are pages (page.gd), the games have screens of their own (game_screen.gd and its kinds).
 ## Smoke run: godot --headless --path . -- --smoke
 
 const Modes := preload("res://scripts/core/modes.gd")
 const LocalSession := preload("res://scripts/game/local_session.gd")
 const OnlineSession := preload("res://scripts/net/online_session.gd")
-const Joystick := preload("res://scripts/ui/joystick.gd")
 const MatchScreen := preload("res://scripts/ui/match_screen.gd")
-const HowTo := preload("res://scripts/ui/howto.gd")
-const Style := preload("res://scripts/ui/style.gd")
-const VillageView := preload("res://scripts/village/village_view.gd")
-const PrefsScript := preload("res://scripts/ui/prefs.gd")
-const Minimap := preload("res://scripts/village/minimap.gd")
-const FolkBoard := preload("res://scripts/render/folk_board.gd")
-const ActionView := preload("res://scripts/render/action_view.gd")
+const BoardScreen := preload("res://scripts/ui/board_screen.gd")
+const YardScreen := preload("res://scripts/ui/yard_screen.gd")
+const VillageScreen := preload("res://scripts/ui/village_screen.gd")
+const Lesson := preload("res://scripts/ui/lesson.gd")
 const Creator := preload("res://scripts/ui/creator.gd")
-const TugView := preload("res://scripts/render/tug_view.gd")
-const VillageUI := preload("res://scripts/village/village_ui.gd")
+const Avatar := preload("res://scripts/ui/avatar.gd")
+const Page := preload("res://scripts/ui/page.gd")
+const Style := preload("res://scripts/ui/style.gd")
+const Fit := preload("res://scripts/ui/fit.gd")
+const PrefsScript := preload("res://scripts/ui/prefs.gd")
 const Life := preload("res://scripts/village/life.gd")
 const CREDITS := "Mô hình: Kenney, Quaternius (CC0); nón lá, ấm trà, gáo dừa, guốc: Tripo AI (tripo3d.ai, CC BY 4.0, đã sửa màu). Nhạc: Pixabay. Âm thanh: Kenney (CC0). Chữ: Nunito (OFL). Godot Engine (MIT, godotengine.org/license)."
 
-const DEFAULT_SERVER := "ws://localhost:8787"
-
-var pick := {"style": "classic", "pk": "solo", "teamSize": 2, "level": 1}
-var player_name := "Bạn"
-var server_url := OS.get_environment("LANGTA_SERVER") if OS.has_environment("LANGTA_SERVER") else DEFAULT_SERVER
+## Playing online is for testing only: it shows when a server is named (LANGTA_SERVER, or ?server= in the address).
+var server_url := OS.get_environment("LANGTA_SERVER") if not OS.has_feature("web") else str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('server') || ''"))
+var pick := {"game": "caro", "style": "classic", "pk": "solo", "teamSize": 2, "level": 1, "paper": false}
+var player_name := ""
 var ui: CanvasLayer
-var screen: Control
+var village_screen: VillageScreen ## kept, also while it is not in the picture
+var village_node: Node3D: ## the village itself, once it has been opened
+	get: return village_screen.view if village_screen else null
+var screen: Control ## what is on instead of the village, or null
 var session = null
-var village_node: Node3D = null ## the village, while it is open
-var _smoke := -1
 var prefs: Node
+var _still: ImageTexture ## the village as you left it, small: behind the menus it looks out of focus
+var _smoke := -1
 
 
 func _ready() -> void:
+	get_window().size_changed.connect(func(): Fit.apply(get_window())); Fit.apply(get_window())
 	prefs = PrefsScript.new(); add_child(prefs)
-	ui = CanvasLayer.new()
-	ui.layer = 1
-	add_child(ui)
+	# PCs smooth edges with MSAA; the browser build skips it: it made no difference to speed there, but it doubles
+	# the frame's video memory on laptops that share memory with the GPU (?msaa=1 turns it on to compare)
+	if not OS.has_feature("web") or "msaa=1" in str(JavaScriptBridge.eval("location.search")): get_viewport().msaa_3d = Viewport.MSAA_2X
+	player_name = Avatar.load_saved().name
+	ui = CanvasLayer.new(); add_child(ui)
 	var args := OS.get_cmdline_user_args()
 	if "--smoke" in args or "--smoke-online" in args:
-		_smoke = 0
-		pick = {"style": "team", "pk": "team", "teamSize": 2, "level": 2}
-		if "--smoke-online" in args:
-			_online({"t": "create", "name": "Smoke", "config": Modes.make_config(pick)})
-		else:
-			play(LocalSession.new(Modes.make_config(pick), "Smoke", 1))
+		_smoke = 0; pick.merge({"style": "team", "pk": "team", "level": 2}, true)
+		if "--smoke-online" in args: _online({"t": "create", "name": "Smoke", "config": Modes.make_config(pick)})
+		else: play(LocalSession.new(Modes.make_config(pick), "Smoke", 1))
 		return
-	village()  # open straight into the village; games are found by walking around or from the "Trò chơi" button
+	village() # open straight into the village; games are found by walking around or from the "Trò chơi" button
 	# load timing for tests: the page can read window.langtaReady (ms since the page opened)
 	if OS.has_feature("web"):
 		await get_tree().process_frame; await get_tree().process_frame
 		JavaScriptBridge.eval("window.langtaReady = Math.round(performance.now())")
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(village_screen) and not village_screen.is_inside_tree(): village_screen.free()
+
+
+## Shows c in place of whatever is on.
 func _swap(c: Control) -> void:
-	if screen:
-		screen.queue_free()
-	village_node = null
-	screen = c
-	c.theme = Style.theme()
-	c.set_anchors_preset(Control.PRESET_FULL_RECT)
-	ui.add_child(c)
+	if screen: screen.queue_free()
+	_put_village_away.call_deferred(); screen = c; c.theme = Style.theme(); ui.add_child(c); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-func _page(title: String, back: Callable) -> VBoxContainer:
-	var root := Style.background()
-	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.custom_minimum_size = Vector2(420, 0)
-	box.position = Vector2(-210, -260)
-	box.add_theme_constant_override("separation", 14)
-	root.add_child(box)
-	var head := HBoxContainer.new()
-	if back.is_valid():
-		head.add_child(Style.button("‹ Về", back))
-	var t := Label.new()
-	t.text = title
-	t.add_theme_font_size_override("font_size", 30)
-	head.add_child(t)
-	box.add_child(head)
-	_swap(root)
-	return box
+## Once the press that opened the screen has been dealt with: it still goes round among the village's buttons.
+func _put_village_away() -> void:
+	if screen and village_screen and village_screen.is_inside_tree(): ui.remove_child(village_screen)
 
 
+## Back to the village, where you left it.
+func village() -> void:
+	stop_session()
+	if screen: screen.queue_free(); screen = null
+	if village_screen == null:
+		village_screen = VillageScreen.new(prefs)
+		village_screen.menu.connect(home); village_screen.creator.connect(creator); village_screen.settings.connect(func(): settings(village)); village_screen.hud.play_game.connect(ways)
+		village_screen.entered.connect(func(): if not FileAccess.file_exists(Avatar.PATH): creator()) # the first time: who are you?
+	if not village_screen.is_inside_tree(): ui.add_child(village_screen)
+
+
+# --- menus -------------------------------------------------------------------------------------------
+func _page(title: String, back: Callable, back_text := "‹ Về") -> VBoxContainer:
+	var p := Page.new(title, back, _backdrop(), back_text); _swap(p); return p.box
+
+
+## The village behind a menu: one small picture of it, taken as you leave, not the village itself drawn all the while.
+func _backdrop() -> Control:
+	if village_screen and village_screen.is_inside_tree() and DisplayServer.get_name() != "headless":
+		var im := get_viewport().get_texture().get_image(); im.resize(maxi(1, im.get_width() * 90 / im.get_height()), 90, Image.INTERPOLATE_TRILINEAR); _still = ImageTexture.create_from_image(im)
+	if _still == null: return Style.background()
+	var t := TextureRect.new(); t.texture = _still; t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; t.modulate = Color(0.78, 0.86, 0.8)
+	return t
+
+
+## All the games.
 func home() -> void:
-	var box := _page("Trò chơi", village)
-	var tag := Label.new()
-	tag.text = "Chọn nhanh một trò, hoặc về làng tìm dân làng rủ chơi"
-	box.add_child(tag)
-	for id in Modes.STYLES:
-		var st: Dictionary = Modes.STYLES[id]
-		box.add_child(Style.button("%s\n%s" % [st.name, st.hint], func(): pick.style = id; games(), true))
-	box.add_child(Style.button("Cài đặt", func(): settings(home)))
+	var box := _page("Trò chơi trong làng", village, "‹ Về làng"); var grid := GridContainer.new(); grid.columns = 2; box.add_child(grid)
+	for k in ["h_separation", "v_separation"]: grid.add_theme_constant_override(k, 12)
+	for id in Modes.GAMES:
+		var b := Style.button(Modes.GAMES[id].name, ways.bind(id)); b.custom_minimum_size.y = 84; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.add_theme_font_size_override("font_size", 24); grid.add_child(b)
+
+
+## The ways to play a game: from the list, or because a villager asked you.
+func ways(game: String) -> void:
+	pick.game = game; var box := _page(Modes.GAMES[game].name, village, "‹ Về làng")
+	for w in Modes.ways(game):
+		var b := Style.button("%s\n%s" % [w[1], w[2]], func(): pick.style = w[0]; pick.pk = "team" if w[0] == "team" else "solo"; setup(w[1])); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; box.add_child(b)
+	if Lesson.STEPS.has(game): box.add_child(Style.button("Cách chơi: xem từng bước", lesson))
+	if game == "o-an-quan" and village_node and not Life.has_oaq_set(village_node.data, Life.load_life(village_node.data)):
+		box.add_child(Style.label("Bạn chơi bằng bộ sỏi mượn của Bà Năm. Nhặt đủ bộ của riêng mình để được thưởng 10 xu.", 17))
+
+
+func lesson() -> void:
+	var l := Lesson.new(pick.game); l.closed.connect(func(): ways(pick.game)); _swap(l)
+
+
+func _segment(box: Container, label: String, key: String, options: Array) -> void:
+	box.add_child(Style.label(label)); var row := HBoxContainer.new(); var group := ButtonGroup.new(); box.add_child(row)
+	for o in options:
+		var b := Style.button(o[1], func(): pick[key] = o[0]); b.toggle_mode = true; b.button_group = group; b.button_pressed = pick[key] == o[0]; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(b)
+
+
+## How to play it: only what makes a difference in this game and this way of playing.
+func setup(way: String) -> void:
+	var box := _page("%s · %s" % [Modes.GAMES[pick.game].name, way], func(): ways(pick.game))
+	if pick.style == "team":
+		_segment(box, "Số người mỗi đội", "teamSize", [[2, "2 vs 2"], [3, "3 vs 3"], [4, "4 vs 4"]])
+		_segment(box, "Cách tính điểm", "pk", [["solo", Modes.PK.solo], ["team", Modes.PK.team]])
+	if Modes.GAMES[pick.game].kind == "board": _segment(box, "Bàn chơi", "paper", [[false, "Bàn 3D, tay bốc"], [true, "Bàn giấy"]])
+	var levels: Array = Modes.TUG_LEVELS if pick.game == "keo-co" else Modes.LEVELS; pick.level = mini(pick.level, levels.size())
+	_segment(box, "Máy chơi", "level", range(levels.size()).map(func(i): return [i + 1, levels[i]]))
+	box.add_child(Style.label("Tên của bạn")); var name_in := Style.field(player_name, "Tên của bạn"); name_in.max_length = 16; name_in.text_changed.connect(func(t): player_name = t.strip_edges() if t.strip_edges() != "" else "Bạn"); box.add_child(name_in)
+	box.add_child(Style.button("Chơi với máy", start, true))
+	if server_url != "" and pick.game == "caro": _online_setup(box)
+
+
+func _online_setup(box: Container) -> void:
+	box.add_child(Style.label("Chơi với bạn qua mạng (thử nghiệm)"))
+	box.add_child(Style.button("Tạo phòng", func(): _online({"t": "create", "name": player_name, "config": Modes.make_config(pick)})))
+	var row := HBoxContainer.new(); var code := Style.field("", "Mã phòng"); code.max_length = 5; code.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(code); box.add_child(row)
+	row.add_child(Style.button("Vào phòng", func(): _online({"t": "join", "room": code.text.strip_edges().to_upper(), "name": player_name})))
 
 
 ## Settings: volumes, graphics, credits, privacy, bug report, wipe. Back returns where it was opened.
 func settings(back: Callable) -> void:
 	var box := _page("Cài đặt", back)
 	for k in [["music", "Nhạc nền"], ["sfx", "Âm thanh"]]:
-		var row := HBoxContainer.new(); var l := Label.new(); l.text = k[1]; l.custom_minimum_size.x = 120; row.add_child(l)
+		var row := HBoxContainer.new(); var l := Style.label(k[1], 20, false); l.size_flags_horizontal = Control.SIZE_FILL; l.custom_minimum_size.x = 110; row.add_child(l)
 		var sl := HSlider.new(); sl.min_value = 0; sl.max_value = 1; sl.step = 0.05; sl.value = prefs.data[k[0]]
-		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sl.custom_minimum_size.y = 45
 		sl.value_changed.connect(func(v): prefs.data[k[0]] = v; prefs.apply(); prefs.save())
 		row.add_child(sl); box.add_child(row)
 	var q := OptionButton.new(); q.add_item("Đồ họa: Cao"); q.add_item("Đồ họa: Thấp (máy yếu)")
 	q.selected = 1 if prefs.quality() == "thap" else 0
 	q.item_selected.connect(func(i): prefs.set_quality("thap" if i == 1 else "cao"))
 	box.add_child(q)
-	var info := Label.new(); info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var info := Style.label("", 16)
 	info.text = "%s\nLàng Ta bản %s. Dữ liệu chơi chỉ lưu trên máy này, không gửi đi đâu." % [CREDITS, prefs.VERSION]
-	info.add_theme_font_size_override("font_size", 15); box.add_child(info)
-	var bug := TextEdit.new(); bug.placeholder_text = "Bạn gặp lỗi gì? Đang làm gì thì bị?"; bug.custom_minimum_size.y = 70
+	box.add_child(info)
+	var bug := TextEdit.new(); bug.placeholder_text = "Bạn gặp lỗi gì? Đang làm gì thì bị?"; bug.custom_minimum_size.y = 90; bug.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	box.add_child(bug)
-	var row2 := HBoxContainer.new()
+	var row2 := HFlowContainer.new()
 	row2.add_child(Style.button("Chép thông tin lỗi", func(): DisplayServer.clipboard_set(prefs.report(bug.text)); _toast("Đã chép, dán vào tin nhắn gửi nhóm làm game")))
 	row2.add_child(Style.button("Gửi lên GitHub", func(): OS.shell_open("https://github.com/hoangvinh1601/lang-ta-godot/issues/new?title=%s&body=%s" % [("Báo lỗi: " + bug.text.left(60)).uri_encode(), prefs.report(bug.text).uri_encode()])))
 	box.add_child(row2)
 	box.add_child(Style.button("Xoá dữ liệu trên máy này", func(): prefs.wipe(); _toast("Đã xoá cài đặt và dữ liệu chơi")))
 
 
-## Dạo làng: the same village as the web build. Back returns to the menu.
-func village() -> void:
-	var root := Control.new()
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_swap(root)
-	village_node = VillageView.new(); village_node.prefs = prefs # after _swap: the old screen takes its village with it
-	# the village draws straight onto the screen: a picture in between dulls the colours on the web renderer and costs a pass
-	# PCs smooth edges with MSAA; the browser build skips it: it made no difference to speed there, but it doubles
-	# the frame's video memory on laptops that share memory with the GPU (?msaa=1 turns it on to compare)
-	if not OS.has_feature("web") or "msaa=1" in str(JavaScriptBridge.eval("location.search")): get_viewport().msaa_3d = Viewport.MSAA_2X
-	root.add_child(village_node)
-	var back := Style.button("Trò chơi", home)
-	var bar := HBoxContainer.new(); bar.position = Vector2(12, 12); root.add_child(bar)
-	bar.add_child(back)
-	var mus := Style.button(prefs.track_label(), func(): pass)
-	mus.pressed.connect(func(): mus.text = prefs.next_track())
-	bar.add_child(mus)
-	bar.add_child(Style.button("Góc nhìn", func(): village_node.toggle_view()))
-	bar.add_child(Style.button("Nhân vật", creator))
-	bar.add_child(Style.button("Cài đặt", func(): settings(village)))
-	var hint := Label.new(); hint.text = "WASD hoặc phím mũi tên để đi, kéo chuột để xoay, phím V đổi góc nhìn"
-	hint.add_theme_stylebox_override("normal", Style._box(Color(Style.PAPER, 0.9))); hint.add_theme_font_size_override("font_size", 17); hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	root.add_child(hint); hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); hint.offset_left = 190; hint.offset_right = -190; hint.offset_top = -72; hint.offset_bottom = -24; hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	hint.create_tween().tween_property(hint, "modulate:a", 0.0, 1.0).set_delay(12.0) # long enough to read, then out of the way
-	var st := Joystick.new(); root.add_child(st)
-	st.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); st.position = Vector2(24, -154)
-	village_node.stick = st
-	var mm := Minimap.new(); mm.view = village_node; root.add_child(mm)
-	var hud := VillageUI.new(); hud.view = village_node; hud.prefs = prefs; root.add_child(hud)
-	hud.play_game.connect(open_game)
-
-
 ## Tạo nhân vật: the same choices as the web build; Xong goes back to the village wearing the new look.
 func creator() -> void:
-	var c := Creator.new(); c.set_anchors_preset(Control.PRESET_FULL_RECT); _swap(c)
-	var back := Style.button("‹ Về làng", village); back.position = Vector2(12, 12); c.add_child(back)
-	c.done.connect(func(_a): village())
-
-
-func games() -> void:
-	var box := _page(Modes.STYLES[pick.style].name, home)
-	var grid := GridContainer.new()
-	grid.columns = 2
-	for id in Modes.GAMES:
-		var b := Style.button(Modes.GAMES[id].name, func(): pick_game(id), true)
-		b.custom_minimum_size = Vector2(200, 120)
-		grid.add_child(b)
-	box.add_child(grid)
-
-
-## What to play it like, from the list of games.
-func pick_game(id: String) -> void:
-	match Modes.GAMES[id].kind:
-		"match": setup()
-		"board": folk_pick(id)
-		"action": action_pick(id)
-
-
-## A villager asks you to play: straight to the board, or to its setup.
-func open_game(id: String) -> void:
-	if Modes.GAMES[id].kind == "board": folk(id, 1); return
-	pick.style = "classic"; pick_game(id)
-
-
-func _segment(box: Container, label: String, key: String, options: Array) -> void:
-	var l := Label.new()
-	l.text = label
-	box.add_child(l)
-	var row := HBoxContainer.new()
-	var group := ButtonGroup.new()
-	for o in options:
-		var b := Style.button(o[1], func(): pick[key] = o[0])
-		b.toggle_mode = true
-		b.button_group = group
-		b.button_pressed = pick[key] == o[0]
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(b)
-	box.add_child(row)
-
-
-func setup() -> void:
-	var box := _page("Caro · " + Modes.STYLES[pick.style].name, games)
-	_segment(box, "Cách tính điểm", "pk", [["solo", Modes.PK.solo], ["team", Modes.PK.team]])
-	if pick.style == "team":
-		_segment(box, "Số người mỗi đội", "teamSize", [[2, "2 vs 2"], [3, "3 vs 3"], [4, "4 vs 4"]])
-	_segment(box, "Máy chơi", "level", [[1, "Dễ"], [2, "Khó"]])
-	var name_in := Style.field(player_name, "Tên của bạn")
-	name_in.text_changed.connect(func(t): player_name = t.strip_edges() if t.strip_edges() != "" else "Bạn")
-	box.add_child(name_in)
-	box.add_child(Style.button("Chơi với máy", func(): play(LocalSession.new(Modes.make_config(pick), player_name)), true))
-	var online := Label.new()
-	online.text = "Chơi với bạn qua mạng (thử nghiệm)"
-	box.add_child(online)
-	var url_in := Style.field(server_url, "Máy chủ")
-	url_in.text_changed.connect(func(t): server_url = t.strip_edges())
-	box.add_child(url_in)
-	box.add_child(Style.button("Tạo phòng", func(): _online({"t": "create", "name": player_name, "config": Modes.make_config(pick)})))
-	var row := HBoxContainer.new()
-	var code_in := Style.field("", "Mã phòng")
-	code_in.max_length = 5
-	code_in.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(code_in)
-	row.add_child(Style.button("Vào phòng", func(): _online({"t": "join", "room": code_in.text.strip_edges().to_upper(), "name": player_name})))
-	box.add_child(row)
+	var c := Creator.new(_backdrop()); c.closed.connect(village); c.done.connect(func(av): player_name = av.name; village()); _swap(c)
 
 
 func _online(hello: Dictionary) -> void:
@@ -238,7 +187,7 @@ func _online(hello: Dictionary) -> void:
 
 
 func _lobby(s, room: Dictionary) -> void:
-	var box := _page("Phòng " + str(room.room), func(): stop_session(); setup())
+	var box := _page("Phòng " + str(room.room), func(): stop_session(); ways("caro"))
 	var info := Label.new()
 	info.text = "Gửi mã phòng cho bạn bè. Chỗ trống sẽ có máy chơi thay."
 	box.add_child(info)
@@ -257,12 +206,21 @@ func _lobby(s, room: Dictionary) -> void:
 
 
 # ---------- Play ----------
+## The game as picked, against the computer; "Chơi lại" starts the same once more.
+func start() -> void:
+	var config := Modes.make_config(pick)
+	match Modes.GAMES[pick.game].kind:
+		"match": play(LocalSession.new(config, player_name))
+		"board": _game(BoardScreen.new(config, player_name, pick.paper, prefs))
+		"action": _game(YardScreen.new(config, player_name, prefs))
+
+
 func play(s) -> void:
-	session = s
-	var m := MatchScreen.new(s); _swap(m)
-	m.left.connect(func(): stop_session(); home())
-	m.finished.connect(_reward)
-	m.again.connect(func(): play(LocalSession.new(s.config(), player_name)))
+	session = s; _game(MatchScreen.new(s))
+
+
+func _game(g: Control) -> void:
+	_swap(g); g.left.connect(village); g.finished.connect(_reward); g.again.connect(start)
 
 
 func _process(dt: float) -> void:
@@ -278,67 +236,16 @@ func _process(dt: float) -> void:
 			get_tree().quit(0)
 
 
-## Ô ăn quan, Cờ gánh: one on one with the computer, easy or hard.
-func folk_pick(game: String) -> void:
-	var box := _page(Modes.GAMES[game].name, games)
-	var how := Label.new(); how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; how.text = HowTo.HINT[game]
-	box.add_child(how)
-	box.add_child(Style.button("Chơi với máy · Dễ", func(): folk(game, 1), true))
-	box.add_child(Style.button("Chơi với máy · Khó", func(): folk(game, 2), true))
-
-
-## Kéo co, Ném còn, Nhảy dây: you and computer teammates against a computer side.
-func action_pick(game: String) -> void:
-	var box := _page(Modes.GAMES[game].name, games)
-	var lvs := [1, 2, 3] if game == "keo-co" else [1, 2]
-	var scroll := ScrollContainer.new(); scroll.custom_minimum_size = Vector2(420, 520); box.add_child(scroll)
-	var col := VBoxContainer.new(); col.size_flags_horizontal = Control.SIZE_EXPAND_FILL; scroll.add_child(col)
-	for n in [1, 2, 3, 4]:
-		for lv in lvs:
-			var label := ("Một chọi một" if n == 1 else "Đội %d người" % n) + (" · Dễ" if lv == 1 else (" · Khó" if lv == lvs.back() else " · Vừa"))
-			col.add_child(Style.button(label, func(): action(game, n, lv), lv == 1))
-
-
-func action(game: String, per_side: int, level: int) -> void:
-	var root := Control.new(); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; _swap(root)
-	var yard: Node3D = (TugView if game == "keo-co" else ActionView).new()
-	yard.game = game; yard.per_side = per_side; yard.level = level; yard.prefs = prefs; root.add_child(yard)
-	var back := Style.button("‹ Về", func(): action_pick(game)); back.position = Vector2(12, 12); root.add_child(back)
-	yard.done.connect(func(w, _t): _finished(w == 1, root, -240, func(): action(game, per_side, level)))
-
-
-func folk(game: String, level: int) -> void:
-	var root := Style.background(); _swap(root)
-	var fb := FolkBoard.new(); fb.game = game; fb.level = level
-	var top := HBoxContainer.new(); top.position = Vector2(12, 12)
-	top.add_child(Style.button("‹ Về", func(): folk_pick(game)))
-	var st := Style.chip(); top.add_child(st)
-	fb.status.connect(func(t): st.text = t)
-	fb.done.connect(func(w, _t): _finished(w == 1, root, -90, func(): folk(game, level)))
-	root.add_child(fb); root.add_child(top)
-
-
 ## A finished game counts for today's goals, and a win pays 5 xu, as on the web build.
 func _reward(won: bool) -> void:
 	prefs.sfx("coin" if won else "drop", 0.6); Life.game_done(won)
 
 
-func _finished(won: bool, root: Control, y: float, replay: Callable) -> void:
-	_reward(won)
-	var again := Style.button("Chơi lại", replay, true)
-	again.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); again.position = Vector2(-80, y); root.add_child(again)
-
-
 func stop_session() -> void:
-	if session:
-		session.close()
+	if session: session.close()
 	session = null
 
 
 func _toast(msg: String) -> void:
-	var l := Style.chip()
-	l.text = msg
-	l.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	l.position = Vector2(-200, -60)
-	ui.add_child(l)
-	get_tree().create_timer(3.5).timeout.connect(l.queue_free)
+	var l := Style.chip(msg); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = minf(440.0, get_viewport().get_visible_rect().size.x - 24); l.theme = Style.theme(); l.z_index = 9
+	Style.pin(l, ui, Control.PRESET_CENTER_BOTTOM); l.create_tween().tween_callback(l.queue_free).set_delay(3.5)

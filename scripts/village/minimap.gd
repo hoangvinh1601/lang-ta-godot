@@ -13,13 +13,20 @@ var land := Control.new()
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	land.show_behind_parent = true; land.mouse_filter = Control.MOUSE_FILTER_IGNORE; land.set_anchors_preset(Control.PRESET_FULL_RECT); land.draw.connect(_land); add_child(land)
-	_place()
 
 
+
+func _enter_tree() -> void: get_viewport().size_changed.connect(_place); _place()
+func _exit_tree() -> void: get_viewport().size_changed.disconnect(_place)
+
+
+## Small, in its row under the buttons; big, over everything in the middle of the window.
 func _place() -> void:
-	var n := 420.0 if big else 150.0
-	anchor_left = 1.0; anchor_right = 1.0; anchor_top = 0.0; anchor_bottom = 0.0
-	offset_left = -n - 12; offset_right = -12; offset_top = 70; offset_bottom = 70 + n
+	var view_size := get_viewport_rect().size; var low := minf(view_size.x, view_size.y); var n := low * 0.86 if big else 110.0 if low < 600 else 150.0
+	top_level = big; z_index = 5 if big else 0
+	if big: custom_minimum_size = Vector2.ZERO; size = Vector2(n, n); global_position = (view_size - size) / 2
+	else: custom_minimum_size = Vector2(n, n)
+	size_flags_vertical = Control.SIZE_SHRINK_BEGIN; land.queue_redraw()
 
 
 func _gui_input(e: InputEvent) -> void:

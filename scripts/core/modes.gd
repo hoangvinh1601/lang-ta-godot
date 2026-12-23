@@ -19,14 +19,25 @@ const ITEMS := [
 	{"id": "doi-guoc", "name": "Đôi guốc"},
 ]
 ## The games, in menu order. kind: match (Caro, with the styles above), board (turn by turn), action (real time).
+## team: can be played by teams of 2 to 4.
 const GAMES := {
-	"caro": {"name": "Caro", "kind": "match"},
-	"o-an-quan": {"name": "Ô ăn quan", "kind": "board"},
-	"co-ganh": {"name": "Cờ gánh", "kind": "board"},
-	"nhay-day": {"name": "Nhảy dây", "kind": "action"},
-	"keo-co": {"name": "Kéo co", "kind": "action"},
-	"nem-con": {"name": "Ném còn", "kind": "action"},
+	"caro": {"name": "Caro", "kind": "match", "team": true},
+	"o-an-quan": {"name": "Ô ăn quan", "kind": "board", "team": false},
+	"co-ganh": {"name": "Cờ gánh", "kind": "board", "team": false},
+	"nhay-day": {"name": "Nhảy dây", "kind": "action", "team": true},
+	"keo-co": {"name": "Kéo co", "kind": "action", "team": true},
+	"nem-con": {"name": "Ném còn", "kind": "action", "team": true},
 }
+const LEVELS := ["Dễ", "Khó"]
+const TUG_LEVELS := ["Dễ", "Vừa", "Khó"]
+
+
+## The ways to play a game: [style, name, hint]. Only Caro has the đối kháng yard.
+static func ways(game: String) -> Array:
+	if GAMES[game].kind == "match": return STYLES.keys().map(func(id): return [id, STYLES[id].name, STYLES[id].hint])
+	var out := [["classic", "Đấu với máy", "Một chọi một với máy, chọn dễ hay khó"]]
+	if GAMES[game].team: out.append(["team", "Đấu đội", "Đội 2, 3 hay 4 người, máy chơi chỗ trống"])
+	return out
 
 
 static func make_config(opts: Dictionary = {}) -> Dictionary:
@@ -34,12 +45,15 @@ static func make_config(opts: Dictionary = {}) -> Dictionary:
 	var pk: String = opts.get("pk", "solo")
 	assert(STYLES.has(style), "Unknown style: %s" % style)
 	assert(PK.has(pk), "Unknown pk: %s" % pk)
-	var arena: bool = STYLES[style].arena
+	var game: String = opts.get("game", "caro")
+	assert(GAMES.has(game), "Unknown game: %s" % game)
+	var arena: bool = STYLES[style].arena and GAMES[game].kind == "match"
 	return {
+		"game": game,
 		"style": style,
 		"pk": pk,
 		"teamSize": clampi(int(opts.get("teamSize", 2)), 2, 4) if style == "team" else 1,
-		"level": 2 if int(opts.get("level", 1)) == 2 else 1,
+		"level": clampi(int(opts.get("level", 1)), 1, (TUG_LEVELS if game == "keo-co" else LEVELS).size()),
 		"boardSize": clampi(int(opts.get("boardSize", 15)), 9, 19),
 		"turnSeconds": float(opts.get("turnSeconds", 25)) if arena else 0.0,
 	}

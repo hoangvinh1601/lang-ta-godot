@@ -47,13 +47,18 @@ static var _round: StandardMaterial3D
 ## A soft round shade under somebody, so nobody seems to float (the PC build's sun does it there).
 static func blob(body: Node3D) -> void:
 	if full(): return
+	var m := disc(1.25); m.position.y = 0.07; body.add_child(m)
+
+
+static func disc(wide: float) -> MeshInstance3D:
 	if _round == null:
 		_round = StandardMaterial3D.new(); var g := GradientTexture2D.new(); g.width = 64; g.height = 64; g.fill = GradientTexture2D.FILL_RADIAL; g.fill_from = Vector2(0.5, 0.5); g.fill_to = Vector2(1.0, 0.5)
 		g.gradient = Gradient.new(); g.gradient.offsets = [0.0, 0.45, 1.0]; g.gradient.colors = [Color.WHITE, Color(1, 1, 1, 0.8), Color(1, 1, 1, 0)]
 		_round.albedo_texture = g; _round.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _round.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_round.albedo_color = Color(0.13, 0.16, 0.05, 0.42)
-	var m := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(1.25, 1.25); m.mesh = q; m.material_override = _round
-	m.position.y = 0.07; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; body.add_child(m)
+	var m := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(wide, wide); m.mesh = q; m.material_override = _round
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return m
 
 
 ## The shade right under something that moves in the air (a rope, a ball): a flat copy of it on the ground. Give it the

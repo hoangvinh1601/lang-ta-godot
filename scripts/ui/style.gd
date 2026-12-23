@@ -49,8 +49,48 @@ static func theme() -> Theme:
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		t.set_color(k, "Button", INK)
 	t.set_color("font_color", "Label", INK)
-	t.set_color("font_color", "LineEdit", INK)
+	for k in ["LineEdit", "TextEdit"]:
+		t.set_color("font_color", k, INK); t.set_color("font_placeholder_color", k, Color(INK, 0.6)); t.set_color("caret_color", k, INK)
+		for b in ["normal", "focus", "read_only"]: t.set_stylebox(b, k, _box(Color.WHITE, 12))
+	t.set_stylebox("panel", "PopupMenu", _box(Color.WHITE, 12)); t.set_constant("v_separation", "PopupMenu", 18) # each line a fingertip high
+	for k in ["font_color", "font_hover_color"]: t.set_color(k, "PopupMenu", INK)
+	t.set_stylebox("hover", "PopupMenu", _bar(Color("#fff3c4")))
+	t.set_stylebox("background", "ProgressBar", _bar(Color("#f7e8c4"), 2)); t.set_stylebox("fill", "ProgressBar", _bar(SUN))
+	t.set_stylebox("slider", "HSlider", _bar(Color("#e8d6b0"), 2)); t.set_stylebox("grabber_area", "HSlider", _bar(SUN, 2)); t.set_stylebox("grabber_area_highlight", "HSlider", _bar(SUN, 2))
 	return t
+
+
+## A flat strip with round ends: bars, sliders, chosen lines.
+static func _bar(bg: Color, edge := 0) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new(); s.bg_color = bg; s.set_corner_radius_all(9); s.border_color = INK; s.set_border_width_all(edge); s.content_margin_top = 8; s.content_margin_bottom = 8
+	return s
+
+
+## A strip with a green part to hit and a needle at k (0 to 1): how hard you throw, when to grab the fish, when to tie.
+static func swing(on: Control, k: float, zone: Array) -> void:
+	var r := Rect2(Vector2.ZERO, on.size); on.draw_style_box(_bar(Color("#f7e8c4"), 2), r)
+	on.draw_rect(Rect2(zone[0] * r.size.x, 2, (zone[1] - zone[0]) * r.size.x, r.size.y - 4), Color("#6cc24a"))
+	on.draw_style_box(_bar(Color("#eb4b3d")), Rect2(3 + k * (r.size.x - 14), 2, 8, r.size.y - 4))
+
+
+## Puts c at an edge, a corner or the middle of parent, a little in, and lets it grow away from there. The one way to do it:
+## an offset set by hand means one place before the control joins the screen and another after (the stick was off the screen so).
+static func pin(c: Control, parent: Node, preset: Control.LayoutPreset, margin := 12) -> Control:
+	var place := func(): c.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_MINSIZE, margin)
+	if c.get_parent() == null: parent.add_child(c)
+	place.call(); c.minimum_size_changed.connect(place, CONNECT_DEFERRED) # it may get smaller too
+	c.grow_horizontal = _away(c.anchor_left, c.anchor_right); c.grow_vertical = _away(c.anchor_top, c.anchor_bottom)
+	return c
+
+
+static func _away(from: float, to: float) -> Control.GrowDirection:
+	return Control.GROW_DIRECTION_BOTH if from == 0.5 and to == 0.5 else (Control.GROW_DIRECTION_BEGIN if from == 1.0 else Control.GROW_DIRECTION_END)
+
+
+static func label(text: String, size := 20, wrap := true) -> Label:
+	var l := Label.new(); l.text = text; l.add_theme_font_size_override("font_size", size); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if wrap: l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
 
 
 static func background() -> Control:
@@ -65,8 +105,7 @@ static func background() -> Control:
 
 
 static func button(text: String, on_press: Callable, main := false) -> Button:
-	var b := Button.new()
-	b.text = text
+	var b := Button.new(); b.text = text; b.custom_minimum_size.x = 48 # a fingertip, also with one letter on it
 	if main:
 		b.add_theme_stylebox_override("normal", _box(SUN))
 	b.pressed.connect(on_press)
@@ -80,7 +119,8 @@ static func field(text: String, hint: String) -> LineEdit:
 	return f
 
 
-static func chip() -> Label:
-	var l := Label.new()
-	l.add_theme_stylebox_override("normal", _box(Color.WHITE, 99))
+## A line of text on a white pill. With a width it breaks into more lines rather than sticking out.
+static func chip(text := "", size := 20) -> Label:
+	var l := Label.new(); l.text = text; l.add_theme_font_size_override("font_size", size)
+	l.add_theme_stylebox_override("normal", _box(Color.WHITE)); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l

@@ -45,6 +45,7 @@ var _seat: Dictionary = {}
 var action_anim := "" # set while the player works (interact-right)
 var _buffalo: Node3D = null
 const EYE := 1.6
+var awake := true # you are in the village: not while the title is up
 var first := false # first-person: eyes at head height, own body hidden; V key or the Góc nhìn button
 var pitch := 0.0
 var t := 0.0
@@ -99,23 +100,33 @@ func set_riding(on: bool) -> void:
 	elif not on and _buffalo: _buffalo.queue_free(); _buffalo = null; player.get_child(0).position.y = 0.0
 
 
-## The nearest villager or spot within reach of the player, or {}.
-func near() -> Dictionary:
-	var best := {}; var bd := 2.6
-	for e in folk.npcs:
-		var d: float = Vector2(e.body.position.x - pos.x, e.body.position.z - pos.z).length()
-		if d < bd:
-			bd = d; best = {"npc": e}
-	var sr: float = data.get("SPOT_RANGE", 1.8) + 0.6
-	for sp in data.get("SPOTS", []):
-		var d := Vector2(sp.x - pos.x, sp.z - pos.z).length()
-		if d < minf(bd, sr):
-			bd = d; best = {"spot": sp}
+## The villager near enough to talk to, or {}.
+func near_npc() -> Dictionary: return _nearest(folk.npcs.map(func(e): return e.n), data.TALK_RANGE, func(n): return Walk.npc_pos(n, t))
+
+
+## The job, plot or pile you stand at, or {}.
+func near_spot() -> Dictionary: return _nearest(data.SPOTS, data.SPOT_RANGE, func(s): return Vector2(s.x, s.z))
+
+
+func _nearest(list: Array, reach: float, where: Callable) -> Dictionary:
+	var best := {}
+	for e in list:
+		var d: float = where.call(e).distance_to(Vector2(pos.x, pos.z))
+		if d < reach: reach = d; best = e
 	return best
+
+
+## Your body in the look saved on this device, if that has changed.
+func wear() -> void:
+	var now := Folk.Avatar.load_saved()
+	if now == folk.look: return
+	folk.dress(now); player = folk.me; add_child(player); anim = Folk.Look.player_of(player); player.position = pos; player.rotation.y = face; player.visible = not first
+	if riding: riding = false; _buffalo = null; set_riding(true)
 
 
 # --- walking -----------------------------------------------------------------------------------
 func _unhandled_input(e: InputEvent) -> void:
+	if not awake: return
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		_drag = e.pressed
 	elif e is InputEventMouseMotion and _drag:
@@ -167,7 +178,7 @@ func _process(raw_dt: float) -> void:
 			input += k[1]
 	if stick and stick.value.length() > 0.1:
 		input = stick.value
-	input = input.limit_length(1.0)
+	input = input.limit_length(1.0) if awake else Vector2.ZERO
 	_held += dt; var going := input.length() > 0.05
 	if not is_nan(_keep) and input.distance_to(_pressed) > 0.3: _keep = NAN
 	_pressed = input; var way := yaw if is_nan(_keep) else _keep

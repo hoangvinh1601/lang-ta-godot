@@ -48,7 +48,7 @@ static func sow(g: Dictionary, team: int, m: Dictionary, log = null) -> int:
 		var nx := (i + dir + N) % N
 		if not _empty(g, nx):
 			if is_quan(nx):
-				if log != null: log.append({"k": "end", "i": nx, "hand": 0, "s": clone(g)})
+				if log != null: log.append({"k": "end", "i": nx, "hand": 0, "why": "quan", "s": clone(g)})
 				break
 			i = nx; hand = g.c[i]; g.c[i] = 0
 			if log != null: log.append({"k": "pick", "i": i, "hand": hand, "s": clone(g)})
@@ -63,6 +63,7 @@ static func sow(g: Dictionary, team: int, m: Dictionary, log = null) -> int:
 			nx = (t + dir + N) % N
 			if not _empty(g, nx):
 				break
+		if gain == 0 and log != null: log.append({"k": "end", "i": nx, "hand": 0, "why": "empty", "s": clone(g)})
 		break
 	return gain
 

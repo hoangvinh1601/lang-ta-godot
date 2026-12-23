@@ -10,11 +10,12 @@ const Extras := preload("res://scripts/village/extras.gd")
 const RUN_CLIP_SPEED := 2.0 # metres a second the run clip covers at 1x
 var npcs: Array = []
 var me: Node3D
+var look := {}
 var t := 0.0
 var world: World; var door: Door; var data: Dictionary; var _paint: ShaderMaterial
 
 
-func _init(village: World, doors: Door, d: Dictionary, paint: ShaderMaterial) -> void: world = village; door = doors; data = d; _paint = paint; me = _you(); _villagers()
+func _init(village: World, doors: Door, d: Dictionary, paint: ShaderMaterial) -> void: world = village; door = doors; data = d; _paint = paint; dress(Avatar.load_saved()); _villagers()
 
 
 ## now: the village's clock; out: you are outdoors, so the villagers are there to be seen.
@@ -60,8 +61,13 @@ func tick(now: float, dt: float, pos: Vector3, reach: float, out: bool) -> void:
 
 
 ## You, in the look made in the creator (Nhân vật).
+func dress(now: Dictionary) -> void:
+	if me: me.queue_free()
+	look = now; me = _you()
+
+
 func _you() -> Node3D:
-	var body := Look.person(Avatar.load_saved(), 3.0, _paint); Clay.blob(body)
+	var body := Look.person(look, 3.0, _paint); Clay.blob(body)
 	var ring := TorusMesh.new(); ring.inner_radius = 0.66; ring.outer_radius = 0.74; ring.rings = 32; ring.ring_segments = 6 # which one is you
 	var o := world.group([[world.shape(ring, "#ffd54a"), Transform3D(Basis.from_scale(Vector3(1, 0.4, 1)), Vector3(0, 0.05, 0))]]); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.name = "ring"; body.add_child(o)
 	return body

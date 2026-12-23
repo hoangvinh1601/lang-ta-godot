@@ -1,7 +1,9 @@
 extends "res://scripts/render/yard.gd"
 ## The yard for Ném còn and Nhảy dây: the còn pole or the long rope, and a big button (or Space) to throw or jump.
 
-var power_bar: ProgressBar
+var power_bar: Control
+var button: Button
+var zone := through()
 var ball: MeshInstance3D
 var target: MeshInstance3D
 var arc: Node3D
@@ -37,17 +39,18 @@ func _ready() -> void:
 	_hud()
 
 
+## The powers whose throw goes through the ring, asked of the rules.
+static func through() -> Array:
+	var hits := range(201).map(func(i): return i / 200.0).filter(func(p): return absf(Action.throw_height(p) - Action.H) < Action.HIT)
+	return [hits[0], hits[-1]]
+
+
 func _hud() -> void:
-	add_hud()
-	var how := Style.chip(); how.text = HowTo.HINT[game]; how.set_anchors_preset(Control.PRESET_CENTER_TOP); how.position = Vector2(-330, 64); hud.add_child(how)
-	var b := Style.button(HowTo.BUTTON[game], _press, true); b.custom_minimum_size = Vector2(200, 90)
-	b.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); b.position = Vector2(-100, -130); hud.add_child(b)
-	if game == "nem-con":
-		power_bar = ProgressBar.new(); power_bar.max_value = 1.0; power_bar.show_percentage = false; power_bar.custom_minimum_size = Vector2(300, 22)
-		power_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); power_bar.position = Vector2(-150, -170); hud.add_child(power_bar)
-		var mark := ColorRect.new(); mark.color = Color("#ffd54a"); mark.size = Vector2(0.155 * 300, 22); mark.position = Vector2(0.465 * 300, 0); mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		mark.modulate.a = 0.6; power_bar.add_child(mark)
-	show_card()
+	buttons()
+	if game == "nem-con": # the strength bar, with the part that goes through the ring
+		power_bar = Control.new(); power_bar.custom_minimum_size = Vector2(320, 34); power_bar.draw.connect(func(): Style.swing(power_bar, _power, zone)); low.add_child(power_bar)
+	button = Style.button(HowTo.BUTTON[game], _press, true); button.custom_minimum_size = Vector2(200, 76); button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; button.add_theme_font_size_override("font_size", 26); low.add_child(button)
+	hud.hint.text = HowTo.HINT[game]; show_card()
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -66,9 +69,9 @@ func _process(dt: float) -> void:
 	_t += dt
 	var ev := Action.step(g, dt) if started else []
 	for e in ev:
-		if e == "out:me": status.text = "Bạn bị dây vướng chân rồi!"
+		if e == "out:me": hud.status.text = "Bạn bị dây vướng chân rồi!"
 	_power = pingpong(_t / 1.8, 1.0) # slow enough to aim
-	if power_bar: power_bar.value = _power
+	if power_bar: power_bar.queue_redraw()
 	var s: Dictionary = g.s
 	match game:
 		"nem-con":
@@ -88,9 +91,9 @@ func _process(dt: float) -> void:
 			if not g.over:
 				var hits := func(t): return s.throws.filter(func(x): return x.team == t and x.hit).size()
 				var mine: bool = cur.get("id") == "me"
-				status.text = "%s · lần %d/3 · trúng: đội bạn %d, đội kia %d" % ["Lượt của BẠN" if mine else ("Đội kia đang ném" if cur.get("team") == 2 else "Bạn cùng đội đang ném"), s.turn / g.players.size() + 1, hits.call(1), hits.call(2)]
-				status.add_theme_color_override("font_color", Color("#eb4b3d") if mine else Color("#3b2a1e"))
-				power_bar.modulate.a = 1.0 if mine else 0.35
+				hud.status.text = "%s · lần %d/3 · trúng: đội bạn %d, đội kia %d" % ["Lượt của BẠN" if mine else ("Đội kia đang ném" if cur.get("team") == 2 else "Bạn cùng đội đang ném"), s.turn / g.players.size() + 1, hits.call(1), hits.call(2)]
+				hud.status.add_theme_color_override("font_color", Color("#eb4b3d") if mine else Color("#3b2a1e"))
+				power_bar.modulate.a = 1.0 if mine else 0.35; button.disabled = not mine
 		"nhay-day":
 			arc.rotation.x = fmod(s.phase, 1.0) * TAU + PI
 			var live: Array = g.players.filter(func(p): return not s.out.get(p.id, false)); var k := 0
@@ -101,8 +104,9 @@ func _process(dt: float) -> void:
 				var i := live.find(p); var air: float = s.air.get(p.id, 0.0)
 				c.position = Vector3((i - (live.size() - 1) / 2.0) * 1.2, sin(air / Action.JUMP * PI) * 0.9 if air > 0 else 0.0, 0); c.rotation.y = 0
 				anim(c, "jump" if air > 0 else "idle")
-			if not g.over and not s.out.get("me", false): status.text = "Còn %ds · đã nhảy %d lượt" % [maxi(0, ceili(Action.SECONDS - g.time)), s.jumps]
+			if not g.over and not s.out.get("me", false): hud.status.text = "Còn %ds · đã nhảy %d lượt" % [maxi(0, ceili(Action.SECONDS - g.time)), s.jumps]
 	if shade: shade.transform = (arc if arc else ball).transform; shade.visible = arc != null or ball.visible
+	if game == "nhay-day": button.modulate = Color("#b6ff8f") if fmod(s.phase, 1.0) > 0.7 else Color.WHITE # now
 	if arc: aim(Vector3(0, 5, 11), Vector3(0, 1, -2))
 	else: aim(Vector3(0, 5.5, 10), Vector3(0, 2.5, -3), [Vector3(0, Action.H + 0.8, -Action.D)])
 	just_ended()

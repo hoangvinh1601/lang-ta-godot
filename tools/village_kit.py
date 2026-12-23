@@ -182,7 +182,7 @@ def house(name, thatch):
     body.append((cube((1.4, D / 2 - 0.55, Z0 + 1.02), (1.7, 0.6, 0.05)), RED, 1.0))
     body.append((cyl((1.4, D / 2 - 0.5, Z0 + 1.14), 0.12, 0.18, 8), GOLD, 1.0))            # bát hương
     for k, x in enumerate((0.9, 1.9)): body.append((cyl((x, D / 2 - 0.5, Z0 + 1.12), 0.1, 0.12, 6), FRUIT[k], 1.0))
-    body.append((cube((1.4, D / 2 - 0.12, Z0 + 1.7), (0.9, 0.04, 0.7)), RED, 1.0))        # hoành phi (red board) on the wall
+    body.append((cube((1.4, D / 2 - T - 0.08, Z0 + 1.7), (0.9, 0.05, 0.7)), RED, 1.0))        # hoành phi (red board) on the wall
     body.append((cube((2.2, -0.2, Z0 + 0.35), (0.9, 0.5, 0.7)), WOOD, 1.0))               # rương (chest)
     body.append((cyl((2.4, -D / 2 - 0.9, Z0 + 0.4), 0.32, 0.8, 10, 0.22), JAR, 1.0))       # chum nước
     roof = gable_roof(W, D, Z0 + H, 1.9, 0.9 if not thatch else 1.1, 0.12 if not thatch else 0.35)
@@ -213,7 +213,7 @@ def dinh():
     # inside: the altar at the back under its board, with incense, fruit and two red lanterns; mats to sit on; the drum in the corner
     p += [(cube((0, 2.55, 1.28), (3.4, 0.9, 1.1)), WOOD, 1.0), (cube((0, 2.55, 1.86), (3.6, 1.0, 0.07)), RED, 1.0), (cyl((0, 2.55, 2.04), 0.2, 0.3, 10, 0.26), GOLD, 1.0)]
     for k, x in enumerate((-1.1, -0.6, 0.6, 1.1)): p.append((cyl((x, 2.5, 1.99), 0.14, 0.2, 8, 0.1), FRUIT[k], 1.0))
-    p += [(cube((0, 3.28, 3.0), (3.0, 0.06, 0.7)), RED, 1.0), (cube((0, 3.24, 3.0), (2.6, 0.04, 0.45)), GOLD, 1.0)]
+    p += [(cube((0, 3.22, 3.0), (3.0, 0.06, 0.7)), RED, 1.0), (cube((0, 3.18, 3.0), (2.6, 0.04, 0.45)), GOLD, 1.0)]
     for sx in (-1, 1):
         p += lantern(sx * 2.3, 2.6, 3.5, 0.5)
         p += [(cube((sx * 1.5, -0.4, 0.745), (1.7, 2.6, 0.03)), BAMBOO, 1.0), (cube((sx * 1.5, -0.4, 0.75), (1.45, 2.35, 0.035)), CLOTH[2], 1.0)]

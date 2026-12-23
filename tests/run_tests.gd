@@ -35,7 +35,7 @@ func _init() -> void:
 		"test_avatar_keeps_only_known_values", "test_undecorate_returns_item", "test_seeds_do_not_come_back", "test_arena_field_is_on_land",
 		"test_camera_same_as_web", "test_camera_keeps_player_in_view", "test_every_look_finds_its_pieces", "test_every_square_is_drawn_once",
 		"test_page_carries_its_scripts", "test_walking_is_the_same_as_on_the_web", "test_wipe_leaves_no_name_behind", "test_credits_name_what_must_be_named",
-		"test_acts_same_as_web", "test_own_house_has_a_door",
+		"test_acts_same_as_web", "test_own_house_has_a_door", "test_furniture_stands_in_the_way",
 	]:
 		_count += 1; seed(1) # each test draws the same lots every time, whatever ran before it
 		call(t)
@@ -593,3 +593,15 @@ func test_own_house_has_a_door() -> void:
 		walk.put(P.x + side, P.z + 6.0)
 		for i in 120: walk.walk(0.0, -1.0, 1.0 / 60.0, 0.0)
 		check((door.inside_of(walk.me.x, walk.me.z) >= 0) == (side == 0.0), "through the wall or shut out, %s m beside the door" % side)
+
+
+func test_furniture_stands_in_the_way() -> void:
+	var D := _data(); var walk = load("res://scripts/game/walk.gd").new(D); var i: int = D.PROPS.find(D.PROPS.filter(func(p): return p.get("rent", false))[0]); var P: Dictionary = D.PROPS[i]
+	var deep := func() -> float: # how far towards the back wall you get, in line with the altar the house came with
+		walk.put(P.x, P.z); var d := Vector2(1.4, -1.65).normalized().rotated(-P.rot); var most := 0.0
+		for k in 180:
+			walk.walk(d.x, d.y, 1.0 / 60.0, 0.0); var q := Vector2(walk.me.x - P.x, walk.me.z - P.z).rotated(P.rot)
+			if absf(q.x - 1.4) < 0.4: most = minf(most, q.y)
+		return most
+	check(deep.call() > -1.1, "through the altar"); walk.furnish(i, []); check(deep.call() < -1.4, "an empty room has something in the way")
+	walk.furnish(i, [{"item": "ban-tho", "x": 1.4, "z": -1.65, "turn": 0.0}]); check(deep.call() > -1.0, "through your own altar")

@@ -1,0 +1,68 @@
+{
+ "draws": 320,
+ "tris": 520000,
+ "screens": [
+  "menu",
+  "cai-dat",
+  "ban-caro",
+  "san-caro",
+  "ban-xuat"
+ ],
+ "smooth": {
+  "query": "",
+  "saved": {},
+  "click": "",
+  "ready": "window.langtaReady",
+  "p95": 33,
+  "worst": 100,
+  "late": 3,
+  "shaders": 0,
+  "bench": 600,
+  "walk": [
+   [
+    "w",
+    9
+   ],
+   [
+    "d",
+    8
+   ],
+   [
+    "w",
+    3
+   ],
+   [
+    "d",
+    6
+   ],
+   [
+    "a",
+    14
+   ],
+   [
+    "w",
+    4
+   ],
+   [
+    "a",
+    8
+   ],
+   [
+    "s",
+    10
+   ],
+   [
+    "d",
+    6
+   ],
+   [
+    "s",
+    4
+   ],
+   [
+    "a",
+    6
+   ]
+  ]
+ }
+}

@@ -1,0 +1,11 @@
+game/local_session.gd > net/snapshot.gd
+render/action_view.gd > ui/avatar.gd
+render/action_view.gd > ui/howto.gd
+render/action_view.gd > ui/style.gd
+render/minis_panel.gd > ui/style.gd
+render/tug_view.gd > ui/avatar.gd
+render/tug_view.gd > ui/howto.gd
+render/tug_view.gd > ui/style.gd
+village/village_ui.gd > ui/style.gd
+village/village_view.gd > ui/avatar.gd
+village/village_view.gd > ui/style.gd

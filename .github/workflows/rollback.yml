@@ -1,0 +1,16 @@
+# Points the live link back at an earlier release. Leave the number empty for the one before.
+name: rollback
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: "Quay lại bản nào (để trống: bản ngay trước)", required: false }
+concurrency: site
+permissions:
+  contents: write
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: tools/site.sh rollback "$VERSION"
+        env: { VERSION: "${{ inputs.version }}", GH_TOKEN: "${{ github.token }}" }

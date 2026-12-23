@@ -1,0 +1,17 @@
+# Puts the build that is on the try-out link on the live link: the same files, nothing is built again.
+name: release
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: "Số phiên bản, ví dụ 0.19.0", required: true }
+      notes: { description: "Có gì mới (vài dòng)", required: false }
+concurrency: site
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: tools/site.sh release "$VERSION"
+        env: { VERSION: "${{ inputs.version }}", NOTES: "${{ inputs.notes }}", GH_TOKEN: "${{ github.token }}" }

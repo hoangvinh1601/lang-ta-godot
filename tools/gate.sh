@@ -1,0 +1,29 @@
+#!/bin/bash
+# The checks of this repo, one by one or all together; CI runs the same lines.
+#   tools/gate.sh rules | pictures <part>/<of> <out> | look <out> | export <folder> | play <folder> <out>
+# GODOT names the 4.3 binary (default: godot). A script error in the log fails the step even when Godot exits with 0.
+set -euo pipefail; cd "$(dirname "$0")/.."; G=${GODOT:-godot}
+KNOWN='resources still in use|ObjectDB instances leaked|Parameter "m" is null|MIME type|V-Sync|tex/Bark_|index [0-9]* couldn'
+run() { # run Godot, show the log, fail on any error line that is not a known harmless one
+  local log; log=$(mktemp); "$@" 2>&1 | tee "$log"
+  if grep -E '^(SCRIPT )?ERROR|Parse Error|Assertion failed' "$log" | grep -Ev "$KNOWN"; then echo "HỎNG: có lỗi trong log"; exit 1; fi
+}
+screen() { xvfb-run -a -s "-screen 0 1280x720x24" "$G" --audio-driver Dummy --rendering-driver opengl3 --rendering-method gl_compatibility --path . "$@"; }
+import() { "$G" --headless --path . --import > /dev/null 2>&1 || true; }
+case ${1:-} in
+  rules) import; python3 tools/publish_test.py; python3 tools/layers.py
+    cp export_presets.cfg /tmp/head.cfg; python3 tools/page_head.py; cmp export_presets.cfg /tmp/head.cfg || { echo "HỎNG: web/*.js đã đổi mà chưa chạy tools/page_head.py"; exit 1; }
+    run "$G" --headless --path . -s tests/run_tests.gd
+    run "$G" --headless --path . --script res://tests/in_the_way.gd -- --off=batch
+    run "$G" --headless --path . --fixed-fps 60 -- --smoke
+    run "$G" --headless --path . --script tests/folk_smoke.gd
+    run screen --resolution 640x360 --script tests/village_smoke.gd ;;
+  pictures) import; run screen --fixed-fps 30 --resolution 960x540 --script tests/visual/shoot.gd -- "$3" "$2" ;;
+  look) python3 tests/visual/check.py "$2" ;;
+  export) import; rm -rf "$2"; mkdir -p "$2/music" "$2/tai-ve" build/win
+    "$G" --headless --path . --export-release "Web" "$2/index.html"; cp assets/audio/music/bai-2.mp3 assets/audio/music/bai-4.mp3 "$2/music/"
+    "$G" --headless --path . --export-release "Windows Desktop" build/win/LangTa.exe; (cd build/win && zip -q -9 "$OLDPWD/$2/tai-ve/LangTa-Windows.zip" LangTa.exe)
+    find "$2" -name '*.import' -delete; test -s "$2/index.pck" ;;
+  play) [ -d tests/visual/node_modules ] || npm --prefix tests/visual i --no-audit --no-fund -s; node tests/visual/smooth.mjs "$2" "$3" ;;
+  *) sed -n 2,5p "$0"; exit 2 ;;
+esac

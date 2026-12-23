@@ -25,11 +25,11 @@ func build(board_size: int) -> void:
 	env.environment.background_color = Color("#8fd8ff")
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.environment.ambient_light_color = Color(1, 1, 1)
-	env.environment.ambient_light_energy = 0.6
+	env.environment.ambient_light_energy = 0.45
 	add_child(env)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, 30, 0)
-	sun.light_energy = 1.2
+	sun.light_energy = 0.6 # with the fill light it must stay near 1: more, or a rim glow, bleaches the board white in the browser
 	add_child(sun)
 	_cam = Camera3D.new()
 	_cam.fov = 60
@@ -133,7 +133,7 @@ func _world() -> void:
 	var tiles := MultiMeshInstance3D.new()
 	tiles.multimesh = mm
 	var tile_mat := _mat(Color.WHITE)
-	tile_mat.vertex_color_use_as_albedo = true
+	tile_mat.vertex_color_use_as_albedo = true; tile_mat.vertex_color_is_srgb = true
 	tiles.material_override = tile_mat
 	add_child(tiles)
 	for k in 14:
@@ -268,8 +268,6 @@ func _mat(color: Color) -> StandardMaterial3D:
 	mat.albedo_color = color
 	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
 	mat.specular_mode = BaseMaterial3D.SPECULAR_TOON
-	mat.rim_enabled = true
-	mat.rim = 0.3
 	if color.a < 1.0:
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	return mat

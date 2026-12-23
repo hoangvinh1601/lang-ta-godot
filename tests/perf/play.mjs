@@ -58,8 +58,8 @@ const opening = await page.evaluate(() => perfFrames.length);
 const key = (type, code) => page.evaluate((type, code) => { const to = document.querySelector('#village') ? window : document.querySelector('canvas'); to.dispatchEvent(new KeyboardEvent(type, { code, key: code.slice(-1).toLowerCase(), bubbles: true })); }, type, code);
 for (const [code, ms] of [['KeyW', 9000], ['KeyD', 3500], ['KeyV', 1500], ['KeyV', 500], ['KeyA', 3500]]) { await key('keydown', code); await sleep(ms); await key('keyup', code); } // on foot, along the houses, through your own eyes and back
 const all = await page.evaluate(() => perfFrames), play = all.slice(opening), at = (k, q) => play.map((f) => f[k]).sort((a, b) => a - b)[Math.floor((play.length - 1) * q)], sum = (k) => play.reduce((s, f) => s + f[k], 0);
-// tris: a frame of walking outdoors (in a room next to nothing is drawn). peak: the one frame every five metres that also draws the shadows anew
-const walk = play.filter((f) => f.draws > 60).map((f) => f.tris).sort((a, b) => a - b);
+// tris: a frame of walking outdoors (in a room next to nothing is drawn), the lighter of each two in a row, so that a slow machine, with fewer frames between two shadows, counts the same. peak: the one frame every five metres that also draws the shadows anew
+const walk = play.slice(1).map((f, i) => (f.tris < play[i].tris ? f : play[i])).filter((f) => f.draws > 60).map((f) => f.tris).sort((a, b) => a - b);
 const got = { draws: at('draws', 1), tris: Math.round(walk[Math.floor(walk.length * 0.85)]), peak: Math.round(at('tris', 1)), programsInPlay: sum('programs'), waits: sum('waits'), canvases: sum('canvases'), uploadKB: Math.round(at('up', 0.5) / 1024), jsMs: +at('ms', 0.95).toFixed(1), opening: Math.max(...all.slice(0, opening).map((f) => f.draws)) };
 await browser.close(); server.close();
 let bad = errors.length > 0; for (const e of errors) console.log('ERROR', e);

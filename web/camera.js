@@ -188,7 +188,7 @@ const KEY = 'langta.life';
 function loadLife(storage = globalThis.localStorage) { try { return normalizeLife(JSON.parse(storage?.getItem(KEY) || 'null')); } catch { return newLife(); } }
 function saveLife(l, storage = globalThis.localStorage) { storage?.setItem(KEY, JSON.stringify(l)); }
 
-return { ITEMS, DECOR_SLOTS, OAQ_SET, hasOaqSet, CROPS, SHOP, SPOTS, SPOT_NAME, SPOT_RANGE, newLife, normalizeLife, buy, stoneWait, pickStones, sell, plotState, plant, harvest, fish, gift, reward, loadLife, saveLife }; })();
+return { ITEMS, DECOR_SLOTS, OAQ_SET, hasOaqSet, CROPS, SHOP, SPOTS, SPOT_NAME, SPOT_RANGE, newLife, normalizeLife, take, give, buy, stoneWait, pickStones, sell, plotState, plant, harvest, fish, gift, reward, loadLife, saveLife }; })();
 F['game/village.js'] = (() => { const { SPOTS } = F['game/life.js'];
 
 // Village map (1975–2000 countryside): layout, villagers, their daily activities, collisions.
@@ -481,6 +481,10 @@ const GRID = 6, grid = new Map();
 for (const o of COLLIDERS) for (let i = Math.floor((o.x - o.r - 2) / GRID); i <= Math.floor((o.x + o.r + 2) / GRID); i++) for (let j = Math.floor((o.z - o.r - 2) / GRID); j <= Math.floor((o.z + o.r + 2) / GRID); j++) { const k = i * 1000 + j; (grid.get(k) || grid.set(k, []).get(k)).push(o); }
 const solidNear = (x, z) => grid.get(Math.floor(x / GRID) * 1000 + Math.floor(z / GRID)) || [];
 const behindHedge = (x, z) => PROPS.some((p) => { if (p.kind !== 'house') return false; const q = local(p, x, z); return Math.abs(q.x) < PLOT.hw && q.z > PLOT.back && q.z < PLOT.side && !(Math.abs(q.x) < 2.6 && q.z > -1.8); }); // shut in by the hedge: nobody can stand there
+const WATERS = PROPS.filter((o) => o.water);
+
+// How fast you can go now, m/s: swimming and wading are slow, the buffalo is quick.
+const topSpeed = (p) => (p.sprint ? SPRINT : SPEED) * (p.swim || p.wade ? 0.55 : p.ride ? 1.5 : 1);
 
 function stepPlayer(p, mx, mz, dt, t = 0) {
   const q = { ...p };
@@ -488,7 +492,7 @@ function stepPlayer(p, mx, mz, dt, t = 0) {
   const len = Math.hypot(mx, mz);
   if (len > 1) { mx /= len; mz /= len; }
   if (len > 0.05) q.face = Math.atan2(mx, mz);
-  const speed = (p.sprint ? SPRINT : SPEED) * (p.swim || p.wade ? 0.55 : p.ride ? 1.5 : 1); // swimming and wading are slow, the buffalo is quick
+  const speed = topSpeed(p);
   q.x += (mx * speed + (q.kx || 0)) * dt; q.z += (mz * speed + (q.kz || 0)) * dt;
   q.kx = (q.kx || 0) * Math.max(0, 1 - dt * 5); q.kz = (q.kz || 0) * Math.max(0, 1 - dt * 5);
   const d0 = Math.hypot(q.x, q.z);
@@ -507,11 +511,23 @@ function stepPlayer(p, mx, mz, dt, t = 0) {
   }
   // river: walk over the bridge, or swim across anywhere else (a buffalo will not go in)
   q.swim = q.x > RIVER.x0 && q.x < RIVER.x1 && Math.abs(q.z) > RIVER.bridge;
-  q.wade = PROPS.some((o) => o.water && Math.hypot(q.x - o.x, q.z - o.z) < o.water - 0.6);
+  q.wade = WATERS.some((o) => Math.hypot(q.x - o.x, q.z - o.z) < o.water - 0.6);
   if (q.swim && q.ride) { q.x = p.x; q.z = p.z; q.swim = false; }
   const d = Math.hypot(q.x, q.z);
   if (d > RADIUS) { q.x *= RADIUS / d; q.z *= RADIUS / d; }
   return { p: q, event };
+}
+
+// One frame of walking, however long the frame took: the pace eases in and out (vx, vz), and a slow frame is walked in
+// short steps, so a slow machine covers the same ground as a quick one and never skips through a wall.
+function walk(p, mx, mz, dt, t = 0) {
+  const n = Math.max(1, Math.ceil(dt / 0.05)), h = dt / n, k = 1 - Math.exp(-h * (Math.hypot(mx, mz) > 0.05 ? 14 : 18)); // quick to start, quicker to stop
+  let event = null;
+  for (let i = 0; i < n; i++) {
+    const vx = (p.vx || 0) + (mx - (p.vx || 0)) * k, vz = (p.vz || 0) + (mz - (p.vz || 0)) * k, r = stepPlayer(p, vx, vz, h, t);
+    p = { ...r.p, vx, vz }; event ||= r.event;
+  }
+  return { p, event };
 }
 
 function nearestNpc(p, t) {
@@ -525,7 +541,7 @@ function nearestNpc(p, t) {
 // Which side of its front yard a house has its vegetable bed on; the other side has a flowering bush, or its FOR RENT sign.
 const bedSide = (P) => (PROPS.filter((q) => q.kind === 'house').indexOf(P) % 2 ? 1 : -1);
 
-return { RADIUS, LAND, SPAWN, TALK_RANGE, SPEED, SPRINT, BODY, RIVER, ROADS, LOA, PLOT, PROPS, WALLED, PORCH, POST, WALL_GAP, wallPosts, FLOOR_Y, STEPS, groundY, insideOf, NPCS, ANNOUNCEMENTS, activity, npcPos, isMoving, distSeg, isFree, NATURE, COLLIDERS, solidNear, behindHedge, stepPlayer, nearestNpc, bedSide }; })();
+return { RADIUS, LAND, SPAWN, TALK_RANGE, SPEED, SPRINT, BODY, RIVER, ROADS, LOA, PLOT, PROPS, WALLED, PORCH, POST, WALL_GAP, wallPosts, FLOOR_Y, STEPS, groundY, insideOf, NPCS, ANNOUNCEMENTS, activity, npcPos, isMoving, distSeg, isFree, NATURE, COLLIDERS, solidNear, behindHedge, topSpeed, stepPlayer, walk, nearestNpc, bedSide }; })();
 F['game/camera.js'] = (() => { const { PROPS, NATURE, WALLED, bedSide } = F['game/village.js'];const { SPOTS } = F['game/life.js'];
 // The third-person camera. It stands behind you, and when a roof, a wall, a tree or a sign comes near its view it goes
 // and finds another angle by itself: a little to the side, higher, or closer. Nothing around you ever turns see-through.

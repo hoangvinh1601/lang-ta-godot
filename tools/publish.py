@@ -2,9 +2,10 @@
 """Puts a build on the site (a checkout of the gh-pages branch) without ever changing one that is already there.
 The same file in both repos; standard library only.
 
-  publish.py candidate <site> <dist> <id> [smooth.json]   a build that passed: the try-out link (/thu/) points at it
+  publish.py candidate <site> <dist> <id> [x.json ...]   a build that passed: the try-out link (/thu/) points at it
   publish.py release   <site> <version>       the live link points at the very build that is on the try-out link;
-                                              refused when that build was not smooth to play
+                                              refused while one of those files gives a reason ("why"):
+                                              not smooth, a blocked view, something the owner turned down
   publish.py rollback  <site> [version]       the live link points back at an earlier release (default: the one before)
 
 Every build lives in b/<id>/ and never changes. A link is a small index.html whose <base> names one build, so a player
@@ -64,12 +65,12 @@ def adopt(site, version='0.18.0'):
     write(f'{site}/phien-ban.json', [entry]); go_live(site, entry)
 
 
-def candidate(site, dist, id, smooth=None):
-    """smooth: what tests/visual/smooth.mjs measured. A rough build may be tried, never released."""
+def candidate(site, dist, id, *found):
+    """found: what smooth.mjs and the scan measured, and owed.json. A rough build may be tried, never released."""
     os.makedirs(f'{site}/b', exist_ok=True); open(f'{site}/.nojekyll', 'w').close(); adopt(site)
     if os.path.exists(f'{site}/b/{id}'): shutil.rmtree(f'{site}/b/{id}')
     shutil.copytree(dist, f'{site}/b/{id}')
-    point(site, 'thu', id, f'bản thử {id}'); write(f'{site}/thu/ban.json', {'id': id, 'date': time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime()), 'rough': read(smooth or '', {}).get('why', ['chưa đo độ mượt'])})
+    point(site, 'thu', id, f'bản thử {id}'); write(f'{site}/thu/ban.json', {'id': id, 'date': time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime()), 'rough': [w for f in found or [''] for w in read(f, {}).get('why', [f'thiếu kết quả đo {os.path.basename(f)}'])]})
     if not os.path.exists(f'{site}/ban.json'): first = {'version': '0.18.0', 'id': id, 'date': time.strftime('%Y-%m-%d')}; write(f'{site}/phien-ban.json', [first]); go_live(site, first)  # a new site has no live build yet
     prune(site)
 

@@ -6,6 +6,7 @@
 - Phát hành và quay lại chỉ qua workflow `release`, `rollback`, khi chủ dự án đồng ý. Không đẩy tay lên `gh-pages`.
 - Kiểm trước khi đẩy: `tools/gate.sh rules`, `tools/gate.sh pictures 0/3 /tmp/anh` (rồi 1/3, 2/3, chạy song song), `tools/gate.sh look /tmp/anh`. Đụng tới hình hay vòng vẽ thì thêm `tools/gate.sh export /tmp/ban` và `tools/gate.sh play /tmp/ban /tmp/muot`. Đặt `GODOT` là đường dẫn Godot 4.3.
 - Tự mở `sheet.jpg` ra nhìn. Cố ý đổi hình thì commit có chữ `[ảnh mới]` trên nhánh riêng.
+- Đổi kiểu dáng (cây, nhà, nhân vật, màu, camera): gửi chủ dự án ảnh trước và sau, chờ đồng ý rồi mới gộp vào `main`. `tests/visual/owed.json` là các điều chủ dự án đã chê, đọc trước khi làm hình.
 - Không tắt bài kiểm, không nới `tests/visual/budget.json` để cho qua.
 - Không mở game trên máy hay trình duyệt của chủ dự án khi họ chưa đồng ý cho đúng lần đó.
 - Hai bản web và Godot giữ cùng tính năng, cùng `village.json`, cùng `guard.js`.

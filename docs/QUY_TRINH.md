@@ -30,7 +30,7 @@ Làm trên nhánh riêng, lấy `main` mới nhất. Bước sau chỉ bắt đ�
 | 2. Tìm lỗi gốc | làm lỗi hiện lại, hỏi vì sao tới khi không hỏi tiếp được, thử bác bỏ điều mình đoán | nói được một câu: lỗi do đâu, vì sao lần sửa trước không hết; có bài kiểm đỏ vì đúng lỗi đó |
 | 3. Sửa từ gốc | sửa ở chỗ sinh ra lỗi, rồi sửa lên các phần dựa vào nó; xoá bản vá cũ trong cùng lần sửa | bài kiểm xanh, mã cũ không còn |
 | 4. Kiểm | chốt tự động (mục 2) | xanh |
-| 5. Chạy thử máy chủ | `npm run loadtest -- 1000` ở bản web, có người vào ra giữa ván | không rớt, không sai lượt |
+| 5. Chạy thử máy chủ | `npm run loadtest -- 1000 40 10` ở bản web, có người vào ra giữa ván | không rớt, không sai lượt |
 | 6. Rà lại lần nữa | người không viết đoạn mã đó đọc lại toàn bộ thay đổi | không còn mã thừa, đúng tầng trong `KIEN_TRUC.md` |
 | 7. Các nhóm soát | thiết kế, độ mượt, trải nghiệm, an ninh, bug, mỗi nhóm trên cùng một bản | mỗi nhóm trả lời Đạt hoặc Không đạt, có bằng chứng |
 | 8. Đánh giá, góp ý | điều phối gom lại, bỏ ý trùng, xếp theo hại nhiều hay ít | một danh sách việc |

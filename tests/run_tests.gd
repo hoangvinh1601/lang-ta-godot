@@ -33,7 +33,7 @@ func _init() -> void:
 		"test_tug_beat_beats_mashing", "test_tug_minis_random_and_distinct", "test_tug_harder_bots_win_more", "test_minis_can_be_won",
 		"test_avatar_keeps_only_known_values", "test_undecorate_returns_item", "test_seeds_do_not_come_back", "test_house_opens_when_built",
 		"test_camera_same_as_web", "test_camera_keeps_player_in_view", "test_every_look_finds_its_pieces", "test_a_tree_fades_whole",
-		"test_page_carries_the_safe_start", "test_wipe_leaves_no_name_behind", "test_credits_name_what_must_be_named",
+		"test_page_carries_its_scripts", "test_walking_is_the_same_as_on_the_web", "test_wipe_leaves_no_name_behind", "test_credits_name_what_must_be_named",
 	]:
 		_count += 1
 		call(t)
@@ -498,14 +498,24 @@ func test_every_look_finds_its_pieces() -> void:
 	check(looks.size() > 200 and missing.is_empty(), "pieces missing from the model: %s" % [missing.keys()])
 
 
-## The browser page carries the safe start (web/guard.js, web/glue.js; put there by tools/page_head.py) and never reloads by itself.
-func test_page_carries_the_safe_start() -> void:
+## The browser page carries web/guard.js, keys.js and glue.js (put there by tools/page_head.py) and never reloads by itself.
+func test_page_carries_its_scripts() -> void:
 	var cfg := ConfigFile.new(); check(cfg.load("res://export_presets.cfg") == OK, "presets read")
 	var head: String = cfg.get_value("preset.0.options", "html/head_include")
-	for f in ["guard", "glue"]:
+	for f in ["guard", "keys", "glue"]:
 		var lines := Array(FileAccess.get_file_as_string("res://web/%s.js" % f).split("\n")).filter(func(l): return l.strip_edges() != "" and not l.strip_edges().begins_with("//"))
 		check(lines.size() > 5 and lines.all(func(l): return l in head), "%s.js is in the page head as it is in web/ (run tools/page_head.py)" % f)
-	check(head.count("location.reload") == 1 and "function () { location.reload(); });" in head, "the only reload is the button's")
+	check(head.count("location.reload") == 1 and "b.onclick = function () { location.reload(); };" in head, "the only reload is the button's")
+	check(cfg.get_value("preset.0.options", "html/canvas_resize_policy") == 0, "the page sizes the canvas (web/glue.js), not Godot 4.3, which made it again every frame at 125%")
+
+
+## Same start, same steps, same end as the web build (tools/walk-cases.mjs there writes the cases): walls, people, rope, river, slow frames.
+func test_walking_is_the_same_as_on_the_web() -> void:
+	var Walk := load("res://scripts/game/walk.gd"); var w = Walk.new(JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/village.json")))
+	for c in JSON.parse_string(FileAccess.get_file_as_string("res://tests/walk_cases.json")):
+		w.put(c.x, c.z); w.me.sprint = c.sprint; w.me.ride = c.ride; var hits := 0
+		for i in int(c.frames): if w.walk(c.mx, c.mz, c.dt, c.t + i * c.dt) != "": hits += 1
+		check(Vector2(w.me.x - c.end.x, w.me.z - c.end.z).length() < 0.05 and w.me.swim == c.end.swim and w.me.wade == c.end.wade and hits == int(c.end.hit), "%s: ends at %.2f, %.2f, the web at %.2f, %.2f" % [c.name, w.me.x, w.me.z, c.end.x, c.end.z])
 
 
 ## "Xoá dữ liệu trên máy này" has to take the character too: it holds the name the player typed.

@@ -1,0 +1,16 @@
+[
+{"name":"up the road","x":0,"z":41,"sprint":false,"ride":false,"t":0,"mx":0,"mz":-1,"frames":180,"dt":0.016666666666666666,"end":{"x":0,"z":28.67,"swim":false,"wade":false,"hit":0}},
+{"name":"up the road at 5 frames a second","x":0,"z":41,"sprint":false,"ride":false,"t":0,"mx":0,"mz":-1,"frames":15,"dt":0.2,"end":{"x":0,"z":28.61,"swim":false,"wade":false,"hit":0}},
+{"name":"up the road at 4 frames a second, running","x":0,"z":41,"sprint":true,"ride":false,"t":0,"mx":0,"mz":-1,"frames":12,"dt":0.25,"end":{"x":0,"z":23.89,"swim":false,"wade":false,"hit":0}},
+{"name":"into a house wall","x":-14,"z":40,"sprint":false,"ride":false,"t":0,"mx":1,"mz":0,"frames":240,"dt":0.016666666666666666,"end":{"x":-9.3,"z":41.22,"swim":false,"wade":false,"hit":0}},
+{"name":"into a house wall at 4 frames a second","x":-14,"z":40,"sprint":false,"ride":false,"t":0,"mx":1,"mz":0,"frames":16,"dt":0.25,"end":{"x":-4.93,"z":43.21,"swim":false,"wade":false,"hit":0}},
+{"name":"into a villager","x":-4,"z":-4.5,"sprint":false,"ride":false,"t":0,"mx":0,"mz":-1,"frames":60,"dt":0.03333333333333333,"end":{"x":-4,"z":-4.6,"swim":false,"wade":false,"hit":0}},
+{"name":"into the turning rope","x":-16,"z":48,"sprint":false,"ride":false,"t":1,"mx":0,"mz":-1,"frames":45,"dt":0.03333333333333333,"end":{"x":-17.69,"z":46.53,"swim":false,"wade":false,"hit":3}},
+{"name":"into the resting rope","x":-16,"z":48,"sprint":false,"ride":false,"t":15,"mx":0,"mz":-1,"frames":45,"dt":0.03333333333333333,"end":{"x":-17.4,"z":43.31,"swim":false,"wade":false,"hit":0}},
+{"name":"over the bridge","x":36,"z":0,"sprint":false,"ride":false,"t":0,"mx":1,"mz":0,"frames":90,"dt":0.03333333333333333,"end":{"x":48.36,"z":0,"swim":false,"wade":false,"hit":0}},
+{"name":"swimming the river","x":37,"z":20,"sprint":false,"ride":false,"t":0,"mx":1,"mz":0,"frames":45,"dt":0.03333333333333333,"end":{"x":40.8,"z":20,"swim":true,"wade":false,"hit":0}},
+{"name":"the buffalo stays out of the river","x":37,"z":20,"sprint":false,"ride":true,"t":0,"mx":1,"mz":0,"frames":60,"dt":0.03333333333333333,"end":{"x":37.93,"z":20,"swim":false,"wade":false,"hit":0}},
+{"name":"wading in the pond","x":4,"z":-38.5,"sprint":false,"ride":false,"t":0,"mx":0,"mz":-1,"frames":45,"dt":0.03333333333333333,"end":{"x":4,"z":-42.11,"swim":false,"wade":true,"hit":0}},
+{"name":"the edge of the island","x":0,"z":70,"sprint":false,"ride":false,"t":0,"mx":0,"mz":1,"frames":160,"dt":0.05,"end":{"x":0,"z":92,"swim":false,"wade":false,"hit":0}},
+{"name":"aslant between the trees","x":-20,"z":60,"sprint":false,"ride":false,"t":0,"mx":0.8,"mz":0.6,"frames":180,"dt":0.03333333333333333,"end":{"x":-0.03,"z":74.98,"swim":false,"wade":false,"hit":0}}
+]

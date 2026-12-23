@@ -5,14 +5,11 @@ extends Node3D
 ## Walk with WASD / arrows or the on-screen stick; drag to turn the camera.
 
 const DATA := "res://assets/data/village.json"
-const HAT := 1.0      # nón lá brim: keep it clear of trunks and walls (same as the web build)
-const SPEED := 4.2 # a chibi's jog: the run clip at 2.1x keeps the feet planted (tests/_stride.gd)
-const SPRINT := 5.8 # Shift
 const RUN_CLIP_SPEED := 2.0 # metres a second the run clip covers at 1x
-var vel := Vector3.ZERO
 
 var data := {}
-var colliders: Array = []
+const Walk := preload("res://scripts/game/walk.gd")
+var walk: Walk # where you can go and how fast (no drawing in there)
 const Follow := preload("res://scripts/village/follow_cam.gd")
 const Veil := preload("res://scripts/village/veil.gd")
 var follow: Follow   # where the camera stands
@@ -31,7 +28,6 @@ var _step := 0.0
 var plot_nodes := {} # garden plot id -> the plant growing on it
 var pile_nodes := {} # pebble pile id -> its pebbles, hidden while it grows back
 var riding := false
-var wading := false     # in the pond up to the knees: slow, with splashes
 var seated := ""        # "bed" or "swing" while sitting; E stands up
 var seat_y := 0.0
 var _splash := 0.0
@@ -52,11 +48,7 @@ var _sun: DirectionalLight3D
 
 func _ready() -> void:
 	data = JSON.parse_string(FileAccess.get_file_as_string(DATA))
-	colliders = data.COLLIDERS.duplicate() # the web build's list: props, wall posts, gate posts, trees and rocks
-	for c in colliders: # in 12 m squares, so a step tests a few dozen, not all 1,400
-		var k := Vector2i(floori(c.x / 12.0), floori(c.z / 12.0))
-		if not _grid.has(k): _grid[k] = []
-		_grid[k].append(c)
+	walk = Walk.new(data)
 	follow = Follow.new(data)
 	_world()
 	veil = Veil.new(); add_child(veil); veil.setup(0.45 if _full else 0.8)
@@ -472,17 +464,7 @@ var bells: Array = []
 var gates: Array = []
 var _stalls := 0
 var inside := {}        # the building the player is in, or {}
-var _grid := {}
 var _id := 0             # the place in data.PROPS of the prop being built
-
-
-## Solid things within reach of (x, z): the 3 x 3 squares around it (nothing pushes further than 12 m).
-func near_colliders(x: float, z: float) -> Array:
-	var out: Array = []; var cx := floori(x / 12.0); var cz := floori(z / 12.0)
-	for i in range(-1, 2):
-		for j in range(-1, 2):
-			out.append_array(_grid.get(Vector2i(cx + i, cz + j), []))
-	return out
 
 
 func _kit(name: String, parent: Node3D) -> Node3D:
@@ -644,7 +626,7 @@ func _sway_mat(tex: Texture2D, tint: String, h: float) -> ShaderMaterial:
 
 
 func _free_spot(x: float, z: float) -> bool:
-	if ground_y(x, z) > 0.0 or _in_water(x, z): return false # no grass on floors and plinths, none in the pond
+	if ground_y(x, z) > 0.0 or walk.in_water(x, z): return false # no grass on floors and plinths, none in the pond
 	var R: float = data.RADIUS
 	if Vector2(x, z).length() > R - 2.5: return false
 	var rv: Dictionary = data.RIVER
@@ -654,7 +636,7 @@ func _free_spot(x: float, z: float) -> bool:
 		var a := Vector2(r[0], r[1]); var b := Vector2(r[2], r[3]); var p := Vector2(x, z)
 		var t := clampf((p - a).dot(b - a) / maxf((b - a).length_squared(), 0.001), 0, 1)
 		if p.distance_to(a.lerp(b, t)) < r[4] / 2.0 + 0.3: return false
-	for c in colliders:
+	for c in walk.solids_near(x, z):
 		if Vector2(x - c.x, z - c.z).length() < c.r + 0.4: return false
 	return true
 
@@ -819,33 +801,7 @@ func _people() -> void:
 
 ## Busy villagers finish their work first (the web build's activity()): busy for a while, then free.
 func activity(n: Dictionary) -> Dictionary:
-	var a = n.get("activity")
-	if not a is Dictionary:
-		return {"busy": false, "left": 0.0}
-	var c := fmod(t + float(a.get("offset", 0)), float(a.busy + a.free))
-	return {"busy": true, "left": a.busy - c} if c < a.busy else {"busy": false, "left": 0.0}
-
-
-## Moving villagers only move while busy; on their break they stop where they are (as on the web).
-func _work_time(n: Dictionary) -> float:
-	var a = n.get("activity")
-	if not a is Dictionary:
-		return t
-	var cyc: float = a.busy + a.free; var k := t + float(a.get("offset", 0)); var c := floorf(k / cyc)
-	return c * a.busy + minf(k - c * cyc, a.busy)
-
-
-func _npc_at(n: Dictionary) -> Vector3:
-	var m: Dictionary = n.move; var w := _work_time(n)
-	match m.type:
-		"line":
-			var len := Vector2(m.bx - m.ax, m.bz - m.az).length()
-			var k := fmod(w * m.speed, len * 2.0); var u := k / len if k < len else 2.0 - k / len
-			return Vector3(lerp(float(m.ax), float(m.bx), u), 0, lerp(float(m.az), float(m.bz), u))
-		"loop":
-			var a: float = w * m.speed / m.r
-			return Vector3(m.cx + cos(a) * m.r, 0, m.cz + sin(a) * m.r)
-	return Vector3(m.x, 0, m.z)
+	return Walk.activity(n, t)
 
 
 # --- talking: speech bubbles and "busy" tags as text in the 3D world ----------------------------
@@ -913,7 +869,7 @@ var _reveal_step := 4
 ## those raw numbers makes the whole view shiver at a perfect frame rate; this evens them out and never loses time.
 var _even := 1.0 / 60.0; var _owed := 0.0
 func _steady(dt: float) -> float:
-	if dt > 0.05 or absf(dt - _even) > _even * 0.6: _even = clampf(dt, 0.004, 0.05); _owed = 0.0; return minf(dt, 0.1) # a real change of pace
+	if dt > 0.05 or absf(dt - _even) > _even * 0.6: _even = clampf(dt, 0.004, 0.05); _owed = 0.0; return minf(dt, 0.25) # a real change of pace
 	_even = lerpf(_even, dt, 0.08); var out := _even + _owed * 0.1; _owed += dt - out
 	return out
 
@@ -941,48 +897,37 @@ func _process(raw_dt: float) -> void:
 		input = stick.value
 	input = input.limit_length(1.0)
 	# move relative to the camera
-	var fwd := Vector3(sin(yaw), 0, cos(yaw)); var right := Vector3(-cos(yaw), 0, sin(yaw))
-	var top := (SPRINT if Input.is_physical_key_pressed(KEY_SHIFT) else SPEED) * (0.55 if wading else 1.0) * (1.5 if riding else 1.0)
-	var want_vel := (fwd * -input.y + right * input.x) * top
-	if seated != "": want_vel = Vector3.ZERO; vel = Vector3.ZERO # sitting on a bed or a swing: E gets up
-	vel = vel.lerp(want_vel, 1.0 - exp(-dt * (14.0 if want_vel.length() > 0.1 else 18.0))) # quick to start, quicker to stop, never a jolt
-	if vel.length() < 0.05 and want_vel == Vector3.ZERO: vel = Vector3.ZERO
-	var move := vel * dt
-	var moving := vel.length() > 0.3
+	var fwd := Vector3(sin(yaw), 0, cos(yaw)); var way := Vector2(fwd.x, fwd.z) * -input.y + Vector2(-fwd.z, fwd.x) * input.x
+	if seated != "": way = Vector2.ZERO; walk.me.vx = 0.0; walk.me.vz = 0.0 # sitting on a bed or a swing: E gets up
+	walk.me.x = pos.x; walk.me.z = pos.z; walk.me.ride = riding; walk.me.sprint = Input.is_physical_key_pressed(KEY_SHIFT)
+	var roped := walk.walk(way.x, way.y, dt, t)
+	pos.x = walk.me.x; pos.z = walk.me.z
+	if roped != "": say(roped, "Ui da! Dây đang quay mà, đợi tụi em nghỉ đã!", 2.5); say("me", "Bị dây quất văng ra!", 1.5)
+	var pace := walk.pace(); var moving := pace > 0.3; var wading: bool = walk.me.wade; var swimming: bool = walk.me.swim
 	if first:
 		face = yaw
-	elif want_vel.length() > 0.1:
-		face = atan2(want_vel.x, want_vel.z)
-	pos += move
-	if moving and prefs:
+	elif way.length() > 0.05:
+		face = atan2(way.x, way.y)
+	if moving and prefs and not swimming and not riding:
 		_step -= dt
 		if _step <= 0.0:
 			prefs.sfx("step", 0.25); _step = 0.36
-	for c in near_colliders(pos.x, pos.z): # same push-out as the web build: wall posts only push the body, so doors stay open
-		var d := Vector2(pos.x - c.x, pos.z - c.z); var min_d: float = c.r + (data.WALL_GAP if c.get("thin") else HAT)
-		if d.length() < min_d:
-			d = d.normalized() * min_d if d.length() > 0.001 else Vector2(min_d, 0)
-			pos.x = c.x + d.x; pos.z = c.z + d.y
-	var R: float = data.RADIUS
-	if Vector2(pos.x, pos.z).length() > R:
-		var v := Vector2(pos.x, pos.z).normalized() * R; pos.x = v.x; pos.z = v.y
-	wading = _in_water(pos.x, pos.z)
 	if wading and moving and prefs:
 		_splash -= dt
 		if _splash <= 0.0: prefs.sfx("splash", 0.35); _splash = 0.5
-	var floor_y := ground_y(pos.x, pos.z) - (0.45 if wading else 0.0)
+	var floor_y := -0.95 + sin(t * 4.0) * 0.06 if swimming else ground_y(pos.x, pos.z) - (0.45 if wading else 0.0) # swimming sits low in the water
 	pos.y = move_toward(pos.y, floor_y, dt * 3.0) if absf(pos.y - floor_y) < 0.6 else floor_y # a step up, not a jump
 	player.position = pos + Vector3(0, seat_y, 0)
 	player.rotation.y = lerp_angle(player.rotation.y, face, min(1.0, dt * 12))
 	_use_things(dt)
 	_tick_sky_life(dt)
 	if anim:
-		var want := "sit" if riding else (action_anim if action_anim != "" else ("run" if moving else "idle"))
-		if anim.current_animation != want and anim.has_animation(want):
-			anim.play(want, 0.15)
-		anim.speed_scale = clampf(vel.length() / RUN_CLIP_SPEED, 0.8, 3.0) if want == "run" else 1.0 # legs keep pace with the ground
+		var clip := "sit" if riding else (action_anim if action_anim != "" else ("run" if moving else "idle"))
+		if anim.current_animation != clip and anim.has_animation(clip):
+			anim.play(clip, 0.15)
+		anim.speed_scale = clampf(pace / RUN_CLIP_SPEED, 0.8, 3.0) if clip == "run" else 1.0 # legs keep pace with the ground
 	for e in npcs:
-		var q := _npc_at(e.n)
+		var at := Walk.npc_pos(e.n, t); var q := Vector3(at.x, 0, at.y)
 		var dq: Vector3 = q - e.body.position
 		var walking := dq.length() > 0.001
 		if walking:
@@ -1046,12 +991,6 @@ func _npc_move(n: Dictionary, walking: bool, busy: bool) -> String:
 
 
 # --- things to use: beds, the swing, the bell, the garden gate, the pond -------------------------------------
-func _in_water(x: float, z: float) -> bool:
-	for p in data.PROPS:
-		if p.has("water") and Vector2(x - p.x, z - p.z).length() < p.water - 0.6: return true
-	return false
-
-
 ## Sit down on a bamboo bed or the swing (the village UI calls this on E), or get up again.
 func sit(kind: String, at: Dictionary) -> void:
 	if kind == "":

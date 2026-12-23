@@ -80,9 +80,9 @@ func _process(dt: float) -> void:
 
 
 func _steer(dt: float) -> void:
-	var held := func(a: Key, b: Key) -> float: return 1.0 if Input.is_key_pressed(a) or Input.is_key_pressed(b) else 0.0
-	if Input.is_key_pressed(KEY_Q): arena.yaw += dt * 2.2
-	if Input.is_key_pressed(KEY_E): arena.yaw -= dt * 2.2
+	var held := func(a: Key, b: Key) -> float: return 1.0 if Input.is_physical_key_pressed(a) or Input.is_physical_key_pressed(b) else 0.0
+	if Input.is_physical_key_pressed(KEY_Q): arena.yaw += dt * 2.2
+	if Input.is_physical_key_pressed(KEY_E): arena.yaw -= dt * 2.2
 	var fwd: float = held.call(KEY_W, KEY_UP) - held.call(KEY_S, KEY_DOWN) - stick.value.y
 	var side: float = held.call(KEY_D, KEY_RIGHT) - held.call(KEY_A, KEY_LEFT) + stick.value.x
 	var fx := sin(arena.yaw); var fz := cos(arena.yaw) # right = (-fz, fx)
@@ -92,7 +92,7 @@ func _steer(dt: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not arena: return
 	if event is InputEventKey and event.pressed and not event.echo:
-		match event.keycode:
+		match event.physical_keycode:
 			KEY_SPACE: session.place()
 			KEY_F: session.shove()
 			KEY_V: _turn_view()

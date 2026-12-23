@@ -1,0 +1,109 @@
+extends RefCounted
+## Walking in the village: walls, trees, people, the river, the island's edge and the jump rope. The same rules as the web
+## build's src/game/village.js (walk, stepPlayer, npcPos, activity); tests/walk_cases.json holds both to the same steps.
+
+const SPEED := 4.2 # a chibi's jog: the run clip at 2.1x keeps the feet planted (tests/_stride.gd)
+const SPRINT := 5.8 # Shift
+const HAT := 1.0 # nón lá brim: keep it clear of trunks and walls
+const BODY := 0.7 # radius of a person
+const ROPE := 2.6 # radius of the turning rope around the jumper
+const SQUARE := 6.0
+
+var data: Dictionary
+var me := {} # x, z, vx, vz (pace, eased), kx, kz (knocked back), sprint, ride, swim, wade
+var _squares := {} # the solid things you could touch from each 6 m square: a step tries a few dozen, not all 1,400
+
+
+func _init(village: Dictionary) -> void:
+	data = village; put(data.SPAWN.x, data.SPAWN.z)
+	for c in data.COLLIDERS:
+		var far: float = c.r + HAT + 2.0
+		for i in range(floori((c.x - far) / SQUARE), floori((c.x + far) / SQUARE) + 1):
+			for j in range(floori((c.z - far) / SQUARE), floori((c.z + far) / SQUARE) + 1):
+				_squares.get_or_add(Vector2i(i, j), []).append(c)
+
+
+func put(x: float, z: float) -> void:
+	me = {"x": x, "z": z, "vx": 0.0, "vz": 0.0, "kx": 0.0, "kz": 0.0, "sprint": false, "ride": me.get("ride", false), "swim": false, "wade": false}
+
+
+func solids_near(x: float, z: float) -> Array:
+	return _squares.get(Vector2i(floori(x / SQUARE), floori(z / SQUARE)), [])
+
+
+## One frame of walking towards (mx, mz), however long the frame took: the pace eases in and out, and a slow frame is walked
+## in short steps, so a slow machine covers the same ground and never skips through a wall. Returns the villager whose rope hit you, or "".
+func walk(mx: float, mz: float, dt: float, t: float) -> String:
+	var n := maxi(1, ceili(dt / 0.05 - 1e-9)); var h := dt / n; var hit := ""
+	var k := 1.0 - exp(-h * (14.0 if Vector2(mx, mz).length() > 0.05 else 18.0)) # quick to start, quicker to stop
+	for i in n:
+		me.vx += (mx - me.vx) * k; me.vz += (mz - me.vz) * k
+		var r := _step(h, t); if hit == "": hit = r
+	return hit
+
+
+func pace() -> float: # metres a second
+	return Vector2(me.vx, me.vz).length() * _top()
+
+
+func _top() -> float:
+	return (SPRINT if me.sprint else SPEED) * (0.55 if me.swim or me.wade else (1.5 if me.ride else 1.0)) # swimming and wading are slow, the buffalo is quick
+
+
+func _step(dt: float, t: float) -> String:
+	var from := Vector2(me.x, me.z); var v := Vector2(me.vx, me.vz).limit_length(1.0) * _top(); var hit := ""
+	me.x += (v.x + me.kx) * dt; me.z += (v.y + me.kz) * dt
+	me.kx *= maxf(0.0, 1.0 - dt * 5.0); me.kz *= maxf(0.0, 1.0 - dt * 5.0)
+	_keep_ashore()
+	for c in solids_near(me.x, me.z): _push_out(c.x, c.z, c.r + (data.WALL_GAP if c.get("thin") else HAT)) # walls only push the body, so doors stay open
+	for n in data.NPCS:
+		var s := npc_pos(n, t); var d := Vector2(me.x, me.z) - s
+		if n.get("jump") and activity(n, t).busy and d.length() < ROPE:
+			_push_out(s.x, s.y, ROPE); d = d.normalized() * 9.0; me.kx = d.x; me.kz = d.y; hit = n.id
+		else: _push_out(s.x, s.y, BODY * 2.0)
+	# river: walk over the bridge, or swim across anywhere else (a buffalo will not go in)
+	var rv: Dictionary = data.RIVER
+	me.swim = me.x > rv.x0 and me.x < rv.x1 and absf(me.z) > rv.bridge
+	me.wade = in_water(me.x, me.z)
+	if me.swim and me.ride: me.x = from.x; me.z = from.y; me.swim = false
+	_keep_ashore()
+	return hit
+
+
+func _keep_ashore() -> void:
+	var p := Vector2(me.x, me.z).limit_length(data.RADIUS); me.x = p.x; me.z = p.y
+
+
+func _push_out(x: float, z: float, gap: float) -> void:
+	var d := Vector2(me.x - x, me.z - z); var l := d.length()
+	if l >= gap: return
+	d = d * (gap / l) if l > 1e-6 else Vector2(gap, 0)
+	me.x = x + d.x; me.z = z + d.y
+
+
+func in_water(x: float, z: float) -> bool: # the pond
+	for p in data.PROPS:
+		if p.has("water") and Vector2(x - p.x, z - p.z).length() < p.water - 0.6: return true
+	return false
+
+
+# --- villagers: where they are and whether they are busy at time t --------------------------------------------
+static func activity(n: Dictionary, t: float) -> Dictionary:
+	var a = n.get("activity")
+	if not a is Dictionary: return {"busy": false, "left": 0.0}
+	var c := fmod(t + float(a.get("offset", 0)), float(a.busy + a.free))
+	return {"busy": true, "left": a.busy - c} if c < a.busy else {"busy": false, "left": 0.0}
+
+
+## Moving villagers only move while busy; on their break they stop where they are.
+static func npc_pos(n: Dictionary, t: float) -> Vector2:
+	var m: Dictionary = n.move; var a = n.get("activity"); var w := t
+	if m.type == "still": return Vector2(m.x, m.z)
+	if a is Dictionary:
+		var cycle: float = a.busy + a.free; var k := t + float(a.get("offset", 0)); var c := floorf(k / cycle)
+		w = c * a.busy + minf(k - c * cycle, a.busy)
+	if m.type == "loop":
+		var r: float = w * m.speed / m.r
+		return Vector2(m.cx + cos(r) * m.r, m.cz + sin(r) * m.r)
+	var len := Vector2(m.bx - m.ax, m.bz - m.az).length(); var d := fmod(w * m.speed, len * 2.0); var u := d / len if d < len else 2.0 - d / len
+	return Vector2(lerpf(m.ax, m.bx, u), lerpf(m.az, m.bz, u))

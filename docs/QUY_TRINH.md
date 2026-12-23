@@ -17,17 +17,20 @@ Lấy `main` mới nhất, làm trên nhánh, đẩy lên. Sửa lỗi thì vi�
 | pictures + look | đồ vật bị cắt mất một phần, nhân vật bị che, chữ hoặc nút lòi ra ngoài hay bị đè, màn hình trống, vẽ quá nặng, hoặc hình khác ảnh đã duyệt |
 | package (Godot) | không xuất được, hoặc gói xuất ra không mở được |
 | smooth | 60 giây đi quanh làng trên máy yếu giả lập bị khựng. Bản khựng vẫn lên được link thử nhưng **không phát hành được** |
+| scan | đi quanh từng nhà ở ba hướng camera: mái, tường hay lá phía trước che quá 30% màn hình. Lên được link thử, **không phát hành được** |
 | nặng lên (`tests/perf/play.mjs`) | số lệnh vẽ, tam giác, shader biên dịch lúc đi, lần chờ card tăng quá mức, đo ở mức nhẹ (máy yếu) và mức cao nhất |
 
 Mức cho phép nằm ở `tests/visual/budget.json`, các chỗ đi chụp ở `tests/visual/tour.json`. Không nới mức để cho qua; mức sai thì sửa ở một commit riêng có ghi lý do. Có lỗi hình mới ở chỗ chưa ai chụp thì thêm chỗ đó vào `tour.json`.
 
 **Cố ý đổi hình:** tải `sheet.jpg` ở mục Artifacts của lần chạy (trái: ảnh đã duyệt, phải: bây giờ). Đúng ý thì đẩy một commit có chữ `[ảnh mới]` lên nhánh: máy chụp lại, lưu ảnh duyệt mới và GitHub hiện trước/sau. Ảnh có lỗi khác thì không được duyệt. Trên `main` không duyệt được.
 
+**Đổi kiểu dáng thì chủ dự án duyệt.** Máy và Claude chỉ thấy lỗi, không quyết được đẹp hay xấu. Kiểu cây, nhà, nhân vật, màu, góc camera mới phải gửi chủ dự án ảnh trước và sau, trên nhánh riêng, trước khi gộp vào `main`. Điều chủ dự án đã chê nằm ở `tests/visual/owed.json`; còn một dòng là không phát hành được. Chỉ xoá dòng đó khi chủ dự án đã xem ảnh mới và đồng ý.
+
 ## 3. Link thử
 `main` xanh thì bản đó tự lên `/thu/`. `/thu/anh.jpg` là bảng ảnh của bản đó. Link chính chưa đổi.
 
 ## 4. Phát hành và quay lại
-- **Phát hành:** Actions → release → nhập số phiên bản. Link chính trỏ tới đúng các file vừa thử, không dựng lại. Gói được cất vào Releases.
+- **Phát hành:** Actions → release → nhập số phiên bản, đánh dấu chủ dự án đã xem bảng ảnh. Link chính trỏ tới đúng các file vừa thử, không dựng lại. Gói được cất vào Releases.
 - **Quay lại:** Actions → rollback (để trống là bản liền trước, hoặc nhập số phiên bản). Quay lại trước, tìm nguyên nhân sau.
 - Số phiên bản hiện trong Cài đặt của game.
 

@@ -9,6 +9,7 @@
   "ban-xuat"
  ],
  "loose": ["ban-xuat"],
+ "front": 0.3,
  "smooth": {
   "query": "",
   "saved": {},

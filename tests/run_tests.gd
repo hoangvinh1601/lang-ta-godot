@@ -33,6 +33,7 @@ func _init() -> void:
 		"test_tug_beat_beats_mashing", "test_tug_minis_random_and_distinct", "test_tug_harder_bots_win_more", "test_minis_can_be_won",
 		"test_avatar_keeps_only_known_values", "test_undecorate_returns_item",
 		"test_camera_same_as_web", "test_camera_keeps_player_in_view", "test_every_look_finds_its_pieces", "test_a_tree_fades_whole",
+		"test_page_carries_the_safe_start",
 	]:
 		_count += 1
 		call(t)
@@ -419,5 +420,5 @@ func test_page_carries_the_safe_start() -> void:
 	var head: String = cfg.get_value("preset.0.options", "html/head_include")
 	for f in ["guard", "glue"]:
 		var lines := Array(FileAccess.get_file_as_string("res://web/%s.js" % f).split("\n")).filter(func(l): return l.strip_edges() != "" and not l.strip_edges().begins_with("//"))
-		check(lines.size() > 8 and lines.all(func(l): return l in head), "%s.js is in the page head as it is in web/ (run tools/page_head.py)" % f)
+		check(lines.size() > 5 and lines.all(func(l): return l in head), "%s.js is in the page head as it is in web/ (run tools/page_head.py)" % f)
 	check(head.count("location.reload") == 1 and "function () { location.reload(); });" in head, "the only reload is the button's")

@@ -18,6 +18,15 @@ const ITEMS := [
 	{"id": "am-tra", "name": "Ấm trà"},
 	{"id": "doi-guoc", "name": "Đôi guốc"},
 ]
+## The games, in menu order. kind: match (Caro, with the styles above), board (turn by turn), action (real time).
+const GAMES := {
+	"caro": {"name": "Caro", "kind": "match"},
+	"o-an-quan": {"name": "Ô ăn quan", "kind": "board"},
+	"co-ganh": {"name": "Cờ gánh", "kind": "board"},
+	"nhay-day": {"name": "Nhảy dây", "kind": "action"},
+	"keo-co": {"name": "Kéo co", "kind": "action"},
+	"nem-con": {"name": "Ném còn", "kind": "action"},
+}
 
 
 static func make_config(opts: Dictionary = {}) -> Dictionary:

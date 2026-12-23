@@ -4,7 +4,8 @@ extends RefCounted
 ## g = {"game", "level", "players": [{id, team, bot, points}], "s", "time", "over", "winner", "wait"}
 
 const Tug := preload("res://scripts/games/tug.gd")
-const SECONDS := {"keo-co": 45.0, "nem-con": 0.0, "nhay-day": 60.0}
+const SECONDS := 60.0 # Nhảy dây; Kéo co keeps its own time (tug.gd), Ném còn ends with the last throw
+const JUMP := 0.55 # seconds in the air, for the rules and for the picture
 const THROWS := 3
 const D := 7.0 # the còn pole is 7 m away
 const H := 6.0 # and the ring 6 m up
@@ -52,7 +53,7 @@ static func act(g: Dictionary, p: Dictionary, move: Dictionary) -> String:
 			if hit: p.points += 1
 		"nhay-day":
 			if move.get("tap") and not s.out.get(p.id, false) and not float(s.air.get(p.id, 0.0)) > 0:
-				s.air[p.id] = 0.55
+				s.air[p.id] = JUMP
 	return ""
 
 
@@ -70,11 +71,6 @@ static func _bot(g: Dictionary, p: Dictionary, dt: float) -> void:
 			var k: float = fmod(s.phase, 1.0)
 			if not s.out.get(p.id, false) and not float(s.air.get(p.id, 0.0)) > 0 and k > 0.8 and k < 0.84:
 				if randf() < (0.985 if g.level == 2 else 0.95): act(g, p, {"tap": true})
-
-
-static func low(s: Dictionary) -> bool: # the rope is passing under the feet
-	var k: float = fmod(s.phase, 1.0)
-	return k > 0.82 or k < 0.08
 
 
 ## Advance the game; returns events like "out:<id>".
@@ -111,12 +107,7 @@ static func step(g: Dictionary, dt: float) -> Array:
 			if not alive.call(1) or not alive.call(2): w = 1 if alive.call(1) else (2 if alive.call(2) else -1)
 	if w != 0:
 		g.over = true; g.winner = maxi(w, 0)
-	elif g.game != "keo-co" and SECONDS[g.game] > 0 and g.time >= SECONDS[g.game]:
-		g.over = true
-		match g.game:
-			"keo-co": g.winner = 0 if absf(s.rope) < 0.05 else (1 if s.rope < 0 else 2)
-			"nhay-day":
-				var n1: int = g.players.filter(func(p): return p.team == 1 and not s.out.get(p.id, false)).size()
-				var n2: int = g.players.filter(func(p): return p.team == 2 and not s.out.get(p.id, false)).size()
-				g.winner = 0 if n1 == n2 else (1 if n1 > n2 else 2)
+	elif g.game == "nhay-day" and g.time >= SECONDS:
+		var left := func(t): return g.players.filter(func(p): return p.team == t and not s.out.get(p.id, false)).size()
+		g.over = true; g.winner = 0 if left.call(1) == left.call(2) else (1 if left.call(1) > left.call(2) else 2)
 	return ev

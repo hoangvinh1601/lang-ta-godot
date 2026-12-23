@@ -21,11 +21,17 @@ async function village(level) {
     P.linkProgram = function (...a) { n.shaders++; return link.apply(this, a); };
     const I = WebAssembly.instantiate, T = WebAssembly.instantiateStreaming, keep = (r) => { for (const v of Object.values((r.instance || r).exports)) if (v instanceof WebAssembly.Memory) window.__memory = v; return r; };
     WebAssembly.instantiate = (...a) => I(...a).then(keep); WebAssembly.instantiateStreaming = (...a) => T(...a).then(keep);
+    // What a frame costs the processor. Run one after the other, frames pile up in front of the (software) graphics, and any small call then waits
+    // for its turn: 17, 33, 50 ms at any speed of the processor. That waiting is left out; asking the graphics for something back is not.
+    n.waited = 0; for (const f of Object.getOwnPropertyNames(P)) {
+      const o = Object.getOwnPropertyDescriptor(P, f).value; if (typeof o !== 'function' || /^(constructor|get|is|read|finish|client)|Program|Shader/.test(f)) continue;
+      P[f] = function () { const t = __realNow(), r = o.apply(this, arguments), d = __realNow() - t; if (d > 2) n.waited += d; return r; };
+    }
     const heard = (window.__heard = { wait: [], cost: [], songs: [] }), start = AudioBufferSourceNode.prototype.start, sing = HTMLMediaElement.prototype.play; let asked = 0, say; // from the game's word to the note, and what it costs the frame
     AudioBufferSourceNode.prototype.start = function (...a) { heard.wait.push(__realNow() - asked + (this.context.baseLatency || 0) * 1000); return start.apply(this, a); };
     HTMLMediaElement.prototype.play = function () { heard.songs = [this]; return sing.call(this); };
     Object.defineProperty(window, 'langtaSound', { configurable: true, set: (f) => { say = f; }, get: () => (...a) => { asked = __realNow(); say(...a); heard.cost.push(__realNow() - asked); } });
-    window.__frames = (n) => { const o = []; for (let i = 0; i < n; i++) { const b = { ...__n }; o.push([__frame(), __n.draws - b.draws, __n.tris - b.tris, __n.shaders - b.shaders]); } return o; };
+    window.__frames = (n) => { const o = []; for (let i = 0; i < n; i++) { const b = { ...__n }, t = __realNow(); __step(1); o.push([__realNow() - t - (__n.waited - b.waited), __n.draws - b.draws, __n.tris - b.tris, __n.shaders - b.shaders]); } return o; };
     window.__bench = () => { const t = __realNow(), a = new Float64Array(4096); let x = 1.1; for (let i = 0; i < 1.2e7; i++) { x = (x * 1.0000001 + a[i & 4095]) % 7; a[(i * 7) & 4095] = x; } return __realNow() - t; };
   }, level);
   await page.goto(site.url); await page.waitForFunction(() => window.__step); await page.evaluate(() => { window.langtaGuard.hold = true; });

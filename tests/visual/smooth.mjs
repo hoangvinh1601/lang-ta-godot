@@ -28,7 +28,7 @@ const times = []; let key = '', k = 0, left = 0;
 for (let s = 0; s < seconds; s++) {
   if (!left) { if (key) await page.keyboard.up(key); [key, left] = S.walk[k++ % S.walk.length]; await page.keyboard.down(key); }
   left--;
-  times.push(...(await page.evaluate(() => { const o = []; for (let i = 0; i < 60; i++) o.push(__frame()); return o; })).map((t) => t * scale));
+  times.push(...(await page.evaluate(() => { const o = []; for (let i = 0; i < 60; i++) { const t = __realNow(); __step(1); o.push(__realNow() - t); } return o; })).map((t) => t * scale));
 }
 const { shaders, uploads, lost } = await page.evaluate(() => ({ ...__n, lost: !!window.__lost })); await browser.close(); site.close();
 const sorted = [...times].sort((a, b) => a - b), p95 = sorted[Math.floor(sorted.length * 0.95)], worst = sorted.at(-1), mid = sorted[sorted.length >> 1], late = times.filter((t) => t > S.worst).length;

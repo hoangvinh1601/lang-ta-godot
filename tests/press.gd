@@ -81,6 +81,14 @@ func t_dữ_liệu_hỏng_vẫn_vào_làng() -> void:
 	for text in ["{oops", '{"xu":10,"bag":{"hat-rau":[1]}}', '{"xu":10,"plots":{"plot-0":{"seed":"hat-rau"}}}', '{"xu":10,"route":{}}', '{"xu":10,"home":{"kind":"rent"}}', '{"xu":10,"daily":{"day":"x"}}']:
 		await open({}, {"life": text}); await wait(1.1); await press("Việc làng"); is_so(hud().life.get("xu"), 10, text)
 
+func t_xuống_trâu_ở_bất_cứ_đâu() -> void:
+	await open(); await spot("buffalo"); await press("Cưỡi trâu"); await stand(0, 30); await press("Xuống trâu"); is_so(main.village_node.riding, false, "còn cưỡi")
+
+func t_bảng_kết_quả_không_che_bàn() -> void:
+	await open(); main.play(main.LocalSession.new(main.Modes.make_config({"style": "classic", "pk": "solo", "teamSize": 1, "level": 1}), "An", 1)); await wait(0.2); var m = main.screen; var s: Dictionary = main.session.state().duplicate(true)
+	s.over = true; s.winner = 1; m._result(s); await wait(0.1); var p: Control = m.find_children("*", "PanelContainer", false, false)[0]; var b: Rect2 = m.board.get_global_rect(); var side := minf(b.size.x, b.size.y); var grid := Rect2(b.get_center() - Vector2.ONE * side / 2, Vector2.ONE * side)
+	is_so(p.get_global_rect().intersection(grid).get_area() / grid.get_area() < 0.1, true, "bảng %s, bàn %s" % [p.get_global_rect(), grid]); is_so(m.get_global_rect().encloses(p.get_global_rect()), true, "bảng nằm trong màn")
+
 # --- settings --------------------------------------------------------------------------------------
 func t_tắt_nhạc_lần_sau_vẫn_tắt() -> void:
 	await open(); for i in 6:
@@ -97,7 +105,7 @@ func t_báo_lỗi_nói_rõ_ai_cũng_đọc_được() -> void:
 # --- matches and the net ---------------------------------------------------------------------------
 func t_thắng_một_ván_trả_một_lần() -> void:
 	await open({"xu": 10}); main.action("nhay-day", 1, 1); await wait(0.1); var yard = main.find_children("*", "Node3D", true, false).filter(func(n): return n.has_signal("done"))[0]
-	yard.done.emit(1, ""); await wait(0.1); var goal := 5 if "game" in saved().daily.kinds else 0; is_so(saved().xu, 15 + goal, "xu sau khi thắng")
+	yard.done.emit(1, ""); await wait(0.1); var goal := 5 if "game" in saved().get("daily", {}).get("kinds", []) else 0; is_so(saved().xu, 15 + goal, "xu sau khi thắng")
 
 func t_nước_đi_sai_luật_không_tính() -> void:
 	await open(); main.folk("o-an-quan", 1); await wait(0.1); var fb = main.find_children("*", "Control", true, false).filter(func(n): return n.has_method("_human"))[0]; var was = fb.s.duplicate(true)

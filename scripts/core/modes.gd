@@ -6,7 +6,7 @@ const STYLES := {
 	"duel": {"name": "Đơn đối kháng", "arena": true, "hint": "Ra sân, tự đi tìm đồ vật làm quân"},
 	"team": {"name": "Team đối kháng", "arena": true, "hint": "Đấu đội 2, 3 hay 4 người"},
 }
-const PK := {"solo": "PK cá nhân", "team": "PK theo team"}
+const PK := {"solo": "Cá nhân: ai ghi nấy hưởng", "team": "Theo team: cả đội cùng hưởng"}
 const TEAM_NAMES := {1: "Xanh", 2: "Đỏ"}
 const TEAM_COLORS := {1: Color("#2f80ed"), 2: Color("#eb4b3d")}
 ## Pieces are village items; both teams share the set, colour tells them apart.

@@ -212,7 +212,7 @@ func test_rules_same_as_web() -> void:
 	l = Life.new_life(); var last: String = W.goals.days[-1]
 	_same(W.goals.days.map(func(d): return Life.goals(D, l, d).map(func(g): return g.kind)), W.goals.kinds, "the three goals of each day")
 	_same(W.goals.kinds[-1].map(func(g): return Life.progress(D, l, g, 10, last).xu), W.goals.paid, "what they pay")
-	_same(_pay(D), W.pay, "what pays, and how often"); _same(_home(D), W.home, "whose house it is")
+	_same(_pay(D), W.pay, "what pays, and how often"); _same(_home(D), W.home, "whose house it is"); _same(_next(D), W.next, "what to do next")
 	for c in W.saves: _put(c.text); _same(Life.load_life(D), c.after, "a save like this: " + c.text)
 	Life.Store.wipe()
 
@@ -232,6 +232,13 @@ func _pay(D: Dictionary) -> Dictionary:
 	l.daily.n = {}
 	for k in l.daily.kinds: Life.progress(D, l, k, 9, "d")
 	note.call("the three goals done once more"); return out
+
+
+func _next(D: Dictionary) -> Array:
+	var l := Life.new_life(); var out := []; var ask := func(): out.append(Jobs.next_step(D, l, "d"))
+	l.daily = {"day": "d", "kinds": ["talk", "fish", "gift"], "n": {}, "paid": false}; ask.call(); l.played = 1; ask.call(); l.xu = 20; ask.call()
+	Jobs.rent_house(D, l, 0.0); ask.call(); Life.give(l, "den-dau"); ask.call(); Jobs.decorate(D, l, "den-dau"); ask.call()
+	l.daily.n = {"talk": 3}; ask.call(); l.daily.n = {"talk": 3, "fish": 1, "gift": 1}; ask.call(); return out
 
 
 func _home(D: Dictionary) -> Array:

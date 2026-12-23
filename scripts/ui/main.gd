@@ -209,7 +209,7 @@ func _segment(box: Container, label: String, key: String, options: Array) -> voi
 
 func setup() -> void:
 	var box := _page("Caro · " + Modes.STYLES[pick.style].name, games)
-	_segment(box, "Cách tính điểm", "pk", [["solo", Modes.PK.solo], ["team", Modes.PK.team]])
+	_segment(box, "Khi ghi điểm, ai được hưởng?", "pk", [["solo", Modes.PK.solo], ["team", Modes.PK.team]])
 	if pick.style == "team":
 		_segment(box, "Số người mỗi đội", "teamSize", [[2, "2 vs 2"], [3, "3 vs 3"], [4, "4 vs 4"]])
 	_segment(box, "Máy chơi", "level", [[1, "Dễ"], [2, "Khó"]])

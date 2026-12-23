@@ -73,6 +73,7 @@ func _near() -> Dictionary:
 		if e < D.CLIMB_RANGE and e < d: t = {"tree": tree}; d = e
 	if view.seated != "":
 		return {"stand": true}
+	if view.riding: return {"dismount": true} # on the buffalo's back there is one thing to do: get off
 	for b in view.places.bells: # the pagoda bell, the swing, the bamboo beds
 		if Vector2(b.p.x - p.x, b.p.z - p.z).length() < 2.6 and d > 1.0: t = {"bell": b}; d = 1.0
 	for sw in view.places.swings:
@@ -125,6 +126,7 @@ func _label(t: Dictionary) -> String:
 	if t.has("house"):
 		return "Giao báo  (E)"
 	if t.has("stand"): return "Đứng dậy  (E)"
+	if t.has("dismount"): return "Xuống trâu  (E)"
 	if t.has("bell"): return "Đánh chuông  (E)"
 	if t.has("swing"): return "Đánh đu  (E)"
 	if t.has("bed"): return "Ngồi nghỉ trên chõng  (E)"
@@ -143,7 +145,7 @@ func _label(t: Dictionary) -> String:
 		"plough", "transplant", "dance":
 			var w := Jobs.work_wait(D, life, sp, now)
 			return "Nghỉ tay · %ds" % ceili(w) if w > 0 else "%s · %d xu  (E)" % [D.WORK[sp.kind].name, D.WORK[sp.kind].xu]
-		"ride": return ("Xuống trâu" if view.riding else "Cưỡi trâu") + "  (E)"
+		"ride": return "Cưỡi trâu  (E)"
 		"paper": return ("Còn báo chưa giao" if life.route else "Nhận báo đi giao") + "  (E)"
 		"catch": return "Bắt cá bằng tay  (E)"
 		"rent", "build":
@@ -163,6 +165,8 @@ func do_act() -> void:
 		talk(_target.npc.n); return
 	if _target.has("stand"):
 		view.sit("", {}); return
+	if _target.has("dismount"):
+		view.set_riding(false); view.folk.say("me", "Cảm ơn trâu nhé.", 2); return
 	if _target.has("bell"):
 		view.ring(_target.bell); view.folk.say("me", "Boong… boong…", 2); return
 	if _target.has("swing"):
@@ -208,7 +212,7 @@ func do_act() -> void:
 			_begin(D.WORK[sp.kind].doing, D.WORK[sp.kind].seconds, func():
 				var r := Jobs.finish_work(D, life, sp, Life.now()); view.folk.say("me", ("Xong! Được %d xu." % r.xu) if r.ok else r.reason, 3))
 		"ride":
-			view.set_riding(not view.riding); view.folk.say("me", "Lên trâu nào!" if view.riding else "Cảm ơn trâu nhé.", 2)
+			view.set_riding(true); view.folk.say("me", "Lên trâu nào!", 2)
 		"paper":
 			var r := Jobs.start_route(D, life)
 			view.folk.say("me", "Nhận 3 tờ báo, giao tới mấy nhà có biển nhé!" if r.ok else r.reason, 3)

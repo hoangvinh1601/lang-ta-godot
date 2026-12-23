@@ -10,7 +10,7 @@ const FISH := [["ca-ro", 0.4], ["ca-tre", 0.25], ["ca-loc", 0.12]]
 
 
 static func new_life() -> Dictionary:
-	return {"xu": 10, "bag": {"hat-rau": 2}, "plots": {}, "friends": {}, "picked": {}, "home": null, "route": null}
+	return {"xu": 10, "bag": {"hat-rau": 2}, "plots": {}, "friends": {}, "picked": {}, "home": null, "route": null, "played": 0} # played: matches to the end
 
 
 static func load_life(D: Dictionary) -> Dictionary: return normalize(D, Store.read("life"))
@@ -33,6 +33,7 @@ static func normalize(D: Dictionary, l) -> Dictionary:
 		if D.CROPS.has(p.get("seed")) and Store.number(p.get("at")) and D.SPOTS.any(func(s): return s.id == k): out.plots[k] = {"seed": p.seed, "at": float(p.at)}
 	for k in friends: if Store.whole(friends[k]): out.friends[k] = Store.whole(friends[k])
 	for k in picked: if Store.number(picked[k]): out.picked[k] = float(picked[k])
+	out.played = Store.whole(l.get("played"))
 	var h := Store.entries(l.get("home")); var decor := Store.entries(h.get("decor"))
 	if HOME.has(h.get("kind")) and Store.number(h.get("at")):
 		out.home = {"kind": HOME[h.kind], "at": float(h.at), "decor": {}}
@@ -195,5 +196,6 @@ static func _goals_kept(D: Dictionary, d) -> Variant:
 
 ## A match played to its end: a win pays, and it counts for today's goals. Returns what progress() says of the goal.
 static func match_done(D: Dictionary, l: Dictionary, won: bool, day := "") -> Dictionary:
+	l.played += 1
 	if won: l.xu += int(D.WIN_XU)
 	return progress(D, l, "game", 1, day)

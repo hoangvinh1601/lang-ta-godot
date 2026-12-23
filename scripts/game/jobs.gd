@@ -108,6 +108,15 @@ static func build_left(D: Dictionary, l: Dictionary, t: float) -> float:
 	return maxf(0.0, D.BUILD_SECONDS - (t - h.at)) if h and h.kind == "built" else 0.0
 
 
+## What to do next, for someone who does not know: a first match, a house, something in it, then today's goals.
+static func next_step(D: Dictionary, l: Dictionary, day := "") -> String:
+	if not l.played and not l.home: return "Đi tới Tí Lém ở sân đình để chơi Caro"
+	if not l.home: return "Kiếm %d xu để thuê nhà, còn thiếu %d xu" % [D.RENT, D.RENT - l.xu] if l.xu < D.RENT else "Đủ xu rồi, tới thuê nhà gần giữa làng"
+	if l.home.decor.is_empty(): return "Về nhà bày đồ mới mua" if l.bag.keys().any(func(k): return D.ITEMS[k].has("decor")) else "Ra chợ Cô Lan mua đồ về bày trong nhà"
+	for g in Life.goals(D, l, day): if g.have < g.need: return "Việc hôm nay: %s (%d/%d)" % [g.text.to_lower(), g.have, g.need]
+	return "Xong việc hôm nay rồi, mai có việc mới"
+
+
 static func undecorate(l: Dictionary, slot: String) -> Dictionary:
 	var item = l.home.decor.get(slot) if l.home else null
 	if not item: return {"ok": false}

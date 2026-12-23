@@ -26,6 +26,9 @@ function ownClock() {
   window.__realNow = performance.now.bind(performance); performance.now = () => now; Date.now = () => start + now;
   Math.random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   window.requestAnimationFrame = (f) => { queue.set(++id, f); return id; }; window.cancelAnimationFrame = (i) => queue.delete(i);
+  const later = new Map(), real = window.setTimeout.bind(window), unreal = window.clearTimeout.bind(window); let tid = 1e9; // notes that vanish after 2 seconds: seconds of the game's clock too
+  window.setTimeout = (f, d = 0, ...a) => { if (!(d >= 100) || typeof f !== 'function') return real(f, d, ...a); later.set(++tid, [now + d, () => f(...a)]); return tid; };
+  window.clearTimeout = (i) => { if (!later.delete(i)) unreal(i); };
   window.__box = () => (o) => { // an object's box in the world, from its meshes' own boxes (three.js is not a global here)
     let out = null; o.updateWorldMatrix(true, true);
     o.traverse((m) => {
@@ -37,7 +40,7 @@ function ownClock() {
     return out;
   };
   window.__step = (n, draw = 1) => { // n frames of 1/60 s, only the last ones drawn
-    for (let i = 0; i < n; i++) { window.__quiet = i < n - draw; now += 1000 / 60; const due = [...queue.values()]; queue.clear(); for (const f of due) f(now); }
+    for (let i = 0; i < n; i++) { window.__quiet = i < n - draw; now += 1000 / 60; for (const [k, [t, f]] of [...later]) if (t <= now) { later.delete(k); f(); } const due = [...queue.values()]; queue.clear(); for (const f of due) f(now); }
     window.__quiet = false;
   };
 }

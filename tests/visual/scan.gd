@@ -1,7 +1,7 @@
 extends SceneTree
 ## Walks round every house with the camera on three sides and asks one thing: how much of the window is filled by what
 ## stands nearer than you do (a roof, a wall, leaves)? The picture tour looks hard at a few chosen spots; this looks
-## quickly at many, because players do not stay on the chosen ones. Anything see-through counts as open.
+## quickly at many, because players do not stay on the chosen ones.
 ## xvfb-run godot … --fixed-fps 30 --script tests/visual/scan.gd -- <out dir> [part/of]   exit 1 when one is over budget.json "front"
 const W := 96
 const H := 54
@@ -14,7 +14,7 @@ func _init() -> void:
 	var most: float = JSON.parse_string(FileAccess.get_file_as_string("res://tests/visual/budget.json")).front
 	var main: Node = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate(); root.add_child(main)
 	var v = main.village_node
-	while v == null or not v._reveal.is_empty() or v._warm_up:
+	while v == null or not v.open:
 		await process_frame; v = main.village_node
 		if main.prefs: main.prefs.set_process(false)
 	for l in main.find_children("*", "CanvasLayer", true, false): l.visible = false
@@ -46,7 +46,7 @@ func _init() -> void:
 
 
 func _go(v, at: Vector2, yaw: float) -> void:
-	v.pos = Vector3(at.x, 0, at.y); v.yaw = deg_to_rad(yaw); v.face = v.yaw; v.player.rotation.y = v.yaw; v.follow.d = -1.0; v.t = 40.0
+	v.pos = Vector3(at.x, 0, at.y); v.yaw = deg_to_rad(yaw); v.face = v.yaw; v.player.rotation.y = v.yaw; v.follow.reset(); v.t = 40.0
 	RenderingServer.render_loop_enabled = false
 	for i in 30: await process_frame
 	RenderingServer.render_loop_enabled = true; await process_frame

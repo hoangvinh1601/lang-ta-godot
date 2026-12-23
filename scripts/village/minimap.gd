@@ -59,7 +59,7 @@ func _draw() -> void:
 		return
 	var d: Dictionary = view.data; var R: float = d.RADIUS; var n := size.x; var k := n / (R * 2 + 8)
 	var X := func(v: float) -> float: return n / 2 + v * k
-	for e in view.npcs:
+	for e in view.folk.npcs:
 		var q: Vector3 = e.body.position; var game: bool = e.n.has("game")
 		draw_circle(Vector2(X.call(q.x), X.call(q.z)), (5.0 if big else 3.5) if game else 2.0, Color("#ffd54a") if game else Color.WHITE)
 	if big:

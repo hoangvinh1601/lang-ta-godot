@@ -4,5 +4,5 @@ render/yard.gd > ui/avatar.gd
 render/yard.gd > ui/howto.gd
 render/yard.gd > ui/style.gd
 village/village_ui.gd > ui/style.gd
-village/village_view.gd > ui/avatar.gd
-village/village_view.gd > ui/style.gd
+village/folk.gd > ui/avatar.gd
+village/folk.gd > ui/style.gd

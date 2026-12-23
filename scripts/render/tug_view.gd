@@ -40,12 +40,14 @@ func _ready() -> void:
 	for x in [-Tug.WIN, 0.0, Tug.WIN]:
 		var l := BoxMesh.new(); l.size = Vector3(0.14, 0.03, 3.4); mesh(l, mat(Color("#ffd54a") if x == 0.0 else Color.WHITE), Vector3(x, 0.03, 0))
 	# a few trees and bushes round the yard, like a đình yard at the edge of the village
-	var trees := ["CommonTree_1", "CommonTree_5", "Bush_Common", "Bush_Common_Flowers"]
+	var plants: Node = load("res://assets/models/cay/cay.glb").instantiate(); var trees := ["cay-tron", "bui-1", "xoai", "bui-2"].map(func(n): return plants.get_node(n))
+	var leaf := StandardMaterial3D.new(); leaf.vertex_color_use_as_albedo = true; leaf.roughness = 0.9
 	for i in 14:
 		var a := TAU * i / 14.0 + 0.2; var r := 15.0 + (i % 3) * 3.0
 		if absf(sin(a)) < 0.35 and cos(a) > 0: continue # keep the camera side open
-		var t: Node3D = load("res://assets/models/nature/%s.glb" % trees[i % trees.size()]).instantiate()
+		var t: MeshInstance3D = trees[i % trees.size()].duplicate(); t.material_override = leaf
 		t.position = Vector3(cos(a) * r, 0, -absf(sin(a)) * r - 4); t.rotation.y = a * 3.0; add_child(t)
+	plants.free()
 	var seg := CylinderMesh.new(); seg.top_radius = 0.06; seg.bottom_radius = 0.06; seg.height = 1.0; seg.radial_segments = 6
 	var rm := mat(Color("#e0b862"), "thatch_roof_angled", 0.5)
 	for i in SEGS: segs.append(mesh(seg, rm, Vector3.ZERO))

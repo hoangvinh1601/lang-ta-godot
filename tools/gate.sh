@@ -3,7 +3,7 @@
 #   tools/gate.sh rules | pictures <part>/<of> <out> | look <out> | scan <out> | export <folder> | play <folder> <out> | heavy <folder>
 # GODOT names the 4.3 binary (default: godot). A script error in the log fails the step even when Godot exits with 0.
 set -euo pipefail; cd "$(dirname "$0")/.."; G=${GODOT:-godot}
-KNOWN='resources still in use|ObjectDB instances leaked|Parameter "m" is null|MIME type|V-Sync|tex/Bark_|index [0-9]* couldn'
+KNOWN='resources still in use|ObjectDB instances leaked|Parameter "m" is null|MIME type|V-Sync'
 run() { # run Godot, show the log, fail on any error line that is not a known harmless one
   local log; log=$(mktemp); "$@" 2>&1 | tee "$log"
   if grep -E '^(SCRIPT )?ERROR|Parse Error|Assertion failed' "$log" | grep -Ev "$KNOWN"; then echo "HỎNG: có lỗi trong log"; exit 1; fi
@@ -13,16 +13,16 @@ import() { "$G" --headless --path . --import > /dev/null 2>&1 || true; }
 case ${1:-} in
   rules) import; python3 tools/publish_test.py; python3 tools/layers.py
     run "$G" --headless --path . -s tests/run_tests.gd
-    run "$G" --headless --path . --script res://tests/in_the_way.gd -- --off=batch
+    run "$G" --headless --path . --fixed-fps 60 -s tests/rooms.gd
     run "$G" --headless --path . --fixed-fps 60 -- --smoke
-    "$G" --headless --path . --script tests/shader_kinds.gd -- --max=26 | tail -1
+    "$G" --headless --path . --script tests/shader_kinds.gd -- --max=12 | tail -1
     run "$G" --headless --path . --script tests/folk_smoke.gd
     run screen --resolution 640x360 --script tests/village_smoke.gd ;;
   pictures) import; run screen --fixed-fps 30 --resolution 960x540 --script tests/visual/shoot.gd -- "$3" "$2" ;;
   scan) import; for i in 0 1 2; do screen --fixed-fps 30 --resolution 480x270 --script tests/visual/scan.gd -- "$2" $i/3 | grep "chỗ\|che" & sleep 1; done; wait; ls "$2"/scan{0,1,2}.json ;; # over the limit is written there: such a build is not released
   look) python3 tests/visual/check.py "$2" ;;
   export) import; rm -rf "$2"; mkdir -p "$2/music" "$2/tai-ve" build/win; touch "$2/.gdignore" # or the editor imports the package into the game, and now and then crashes on it
-    "$G" --headless --path . --export-release "Web" "$2/index.html"; cp assets/audio/music/bai-2.mp3 assets/audio/music/bai-4.mp3 "$2/music/"
+    "$G" --headless --path . --export-release "Web" "$2/index.html"; cp web/camera.js "$2/"; cp assets/audio/music/bai-2.mp3 assets/audio/music/bai-4.mp3 "$2/music/"
     "$G" --headless --path . --export-release "Windows Desktop" build/win/LangTa.exe; (cd build/win && zip -q -9 "$OLDPWD/$2/tai-ve/LangTa-Windows.zip" LangTa.exe)
     rm "$2/.gdignore"; test -s "$2/index.pck" ;;
   play) [ -d tests/visual/node_modules ] || npm --prefix tests/visual i --no-audit --no-fund -s; node tests/visual/smooth.mjs "$2" "$3" ;;

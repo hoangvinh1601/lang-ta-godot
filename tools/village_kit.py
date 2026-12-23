@@ -13,7 +13,7 @@ def mat(name, tex=None, col=(1, 1, 1), rough=0.9):
     if key in MATS: return MATS[key]
     m = bpy.data.materials.new(name); m.use_nodes = True
     b = m.node_tree.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = rough
-    if tex:
+    if tex and os.path.exists(os.path.join(TEX, tex + '.jpg')): # both builds paint by the material's name, so the kit also builds without its old pictures
         t = m.node_tree.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(os.path.join(TEX, tex + '.jpg'), check_existing=True)
         m.node_tree.links.new(t.outputs['Color'], b.inputs['Base Color'])
     else:
@@ -146,10 +146,9 @@ def window_bars(xs, hd, z0, wood):  # wooden bars (song cửa) in each window
 def export(name, objs, extra=None):
     for o in bpy.context.scene.objects: o.select_set(False)
     for o in objs: o.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + '.gltf'), export_format='GLTF_SEPARATE', export_texture_dir='tex', use_selection=True,
-                              export_image_format='JPEG', export_jpeg_quality=82, export_apply=True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + '.gltf'), export_format='GLTF_SEPARATE', use_selection=True,
+                              export_image_format='NONE', export_apply=True) # the games paint by material name: no pictures
     for o in objs: bpy.data.objects.remove(o, do_unlink=True)
-    n = sum(len(o.data.polygons) for o in objs if o.type == 'MESH') if False else 0
     print('built', name)
 
 def clear():
@@ -292,3 +291,46 @@ school += [(cyl((x, -sd / 2 - 1.1, 1.85), 0.13, 2.7, 8), WOOD, 1.0) for x in (-5
 school += [(cube((0, sd / 2 - 0.15, 1.9), (3.0, 0.05, 1.2)), mat('bang', None, (0.12, 0.25, 0.18), 0.8), 1.0)] + [(cube((x, y, 0.95), (1.2, 0.5, 0.9)), PLANK, 1.0) for x in (-3, 0, 3) for y in (-0.4, 0.8)]
 scb = new_obj('truong', school); scr = new_obj('roof', [(b, TILE, 2.0) for b in gable_roof(sw, sd, 3.5, 1.8, 1.3, 0.12)] + [(g, WALL, 2.5) for g in gable_ends(sw, sd, 3.5, 1.8)]); scr.parent = scb
 export('truong', [scb, scr])
+
+# --- One Pillar Pagoda (chùa Một Cột): a square hall on one stone pillar in the pond, stairs down to the shore --------------
+STONE = mat('da', None, (0.62, 0.6, 0.55), 0.9); RICE = [mat('lua-%d' % i, None, c, 0.95) for i, c in enumerate([(0.62, 0.78, 0.3), (0.86, 0.74, 0.3)])]
+def hip_roof(half, z, rise, ridge, thick, curl):  # four slopes to a short ridge along x, corners turned up
+    parts = []; k = half * 0.62
+    for turn in range(4):
+        long = turn % 2 == 0; c, s = [(1, 0), (0, 1), (-1, 0), (0, -1)][turn]; R = lambda x, y, h: (x * c - y * s, x * s + y * c, h)
+        top = ridge if long else 0.0; back = 0.0 if long else -ridge  # where this side's slope meets the ridge
+        eave = [(-half, curl), (-k, 0.0), (k, 0.0), (half, curl)]; tops = [-top, -top * k / half, top * k / half, top]
+        for a in range(3): parts.append(slab([R(eave[a][0], -half, z + eave[a][1]), R(eave[a + 1][0], -half, z + eave[a + 1][1]), R(tops[a + 1], back, z + rise), R(tops[a], back, z + rise)], thick))
+    return parts
+def pagoda():
+    F = 3.25; p = [(cyl((0, 0, 1.0), 0.75, 3.4, 14), STONE, 1.0), (cyl((0, 0, 2.6), 0.8, 0.9, 14, 2.1), WOOD, 1.0)]  # the pillar, and the brackets that open like a lotus
+    p += [(cube((0, 0, F - 0.12), (4.8, 4.8, 0.24)), PLANK, 1.2), (cube((0, 0, F - 0.3), (4.2, 4.2, 0.16)), RED, 1.0)]
+    p += [(b, WALL, 2.0) for b in walls(2.9, 2.9, 1.9, 0.14, F, door=1.0, door_h=1.6)]
+    for sx in (-1, 1):
+        for sy in (-1, 1): p.append((cyl((sx * 1.95, sy * 1.95, F + 1.0), 0.11, 2.0, 8), RED, 1.0))
+    p += [(cube((0, 0.95, F + 0.45), (1.3, 0.6, 0.9)), RED, 1.0), (cyl((0, 0.9, F + 1.05), 0.2, 0.35, 10, 0.1), GOLD, 1.0), (cube((0, -1.5, F + 1.72), (1.2, 0.08, 0.3)), GOLD, 1.0)]
+    for a, b, w, d in ((0, 2.3, 4.6, 0.09), (-2.3, 0, 0.09, 4.6), (2.3, 0, 0.09, 4.6), (-1.5, -2.3, 1.6, 0.09), (1.5, -2.3, 1.6, 0.09)):  # rails
+        for h in (0.35, 0.7): p.append((cube((a, b, F + h), (w, d, 0.08)), RED, 1.0))
+    for x, y in [(sx * 2.3, sy * 2.3) for sx in (-1, 1) for sy in (-1, 1)] + [(-0.7, -2.3), (0.7, -2.3)]: p.append((cube((x, y, F + 0.42), (0.14, 0.14, 0.84)), RED, 1.0))
+    n = 10
+    for k in range(n): h = F * (n - k) / (n + 1); p.append((cube((0, -2.6 - k * 0.35, h / 2 - 0.15), (1.5, 0.36, h + 0.3)), STONE, 1.0))
+    for sx in (-1, 1): p.append((slab([(sx * 0.85 - 0.11, -5.95, 0.55), (sx * 0.85 + 0.11, -5.95, 0.55), (sx * 0.85 + 0.11, -2.4, F + 0.35), (sx * 0.85 - 0.11, -2.4, F + 0.35)], 0.5), STONE, 1.0))
+    body = new_obj('chua', p)
+    r = new_obj('roof', [(b, TILE, 2.0) for b in hip_roof(2.75, F + 1.95, 1.9, 0.75, 0.14, 0.5)] + [(cyl((0, 0, F + 3.88), 0.13, 1.8, 8, axis='X'), TILE, 1.0)] + [(cyl((sx * 0.85, 0, F + 4.08), 0.12, 0.5, 6, 0.04), GOLD, 1.0) for sx in (-1, 1)] + [(cyl((0, 0, F + 4.1), 0.2, 0.26, 10, 0.05), GOLD, 1.0)]); r.parent = body
+    export('chua', [body, r])
+pagoda()
+
+# --- rice terraces (ruộng bậc thang): wavy steps up a hill, young and ripe rice, an earth bank round each ---------------------
+def terraces():
+    p = []; n = 6
+    def ring(k, r, y0): return [(math.cos(t) * r * (1 + 0.05 * math.sin(3 * t + k) + 0.035 * math.sin(5 * t + 2 * k)), y0 + math.sin(t) * r * (1 + 0.05 * math.sin(3 * t + k) + 0.035 * math.sin(5 * t + 2 * k)) * 0.92) for t in [q * 2 * math.pi / 30 for q in range(30)]]
+    def step(k):
+        r = 8.4 - k * 1.25; y0 = k * 0.42; z0, z1 = (k - 1) * 0.72 if k else -0.2, k * 0.72 + 0.62; out = ring(k, r, y0); rim = ring(k, r - 0.28, y0)
+        def sides(bm):
+            lo = [bm.verts.new((x * 1.03 - 0.0, (y - y0) * 1.03 + y0, z0)) for x, y in out]; hi = [bm.verts.new((x, y, z1)) for x, y in out]; ri = [bm.verts.new((x, y, z1)) for x, y in rim]; dn = [bm.verts.new((x, y, z1 - 0.14)) for x, y in rim]
+            for i in range(30): j = (i + 1) % 30; bm.faces.new([lo[i], lo[j], hi[j], hi[i]]); bm.faces.new([hi[i], hi[j], ri[j], ri[i]]); bm.faces.new([ri[i], ri[j], dn[j], dn[i]])
+        def top(bm): bm.faces.new([bm.verts.new((x, y, z1 - 0.13)) for x, y in rim])
+        return [(sides, DIRT, 1.0), (top, RICE[k % 2], 1.0)]
+    for k in range(n): p += step(k)
+    export('ruong-bac-thang', [new_obj('ruong-bac-thang', p)])
+terraces()

@@ -42,8 +42,8 @@ func walk(mx: float, mz: float, dt: float, t: float) -> String:
 	return hit
 
 
-func pace() -> float: # metres a second
-	return Vector2(me.vx, me.vz).length() * _top()
+func velocity() -> Vector3: # metres a second
+	return Vector3(me.vx, 0, me.vz) * _top()
 
 
 func _top() -> float:

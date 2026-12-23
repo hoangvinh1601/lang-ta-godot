@@ -1,7 +1,7 @@
 extends Node3D
 ## The browser compiles each kind of surface the first time it is drawn, and on a laptop that can stop the game for a
 ## moment. While the village opens, this draws one of each kind right in front of the camera, one a frame and far too
-## small to see, so nothing is left to compile when you turn round and meet your first bird, cloud or fading tree.
+## small to see, so nothing is left to compile when you turn round and meet your first bird or cloud.
 const FLAGS := ["transparency", "shading_mode", "vertex_color_use_as_albedo", "vertex_color_is_srgb", "blend_mode", "cull_mode", "depth_draw_mode", "no_depth_test", "diffuse_mode", "specular_mode",
 	"emission_enabled", "normal_enabled", "rim_enabled", "billboard_mode", "texture_filter", "disable_receive_shadows", "disable_fog", "grow", "proximity_fade_enabled", "distance_fade_mode"]
 
@@ -15,8 +15,8 @@ static func kind(m: Material) -> String:
 	return " ".join(FLAGS.map(func(f): return str(m.get(f))))
 
 
-## Every kind of surface under a node, with the ones it keeps for later: { kind + "many": [material, many, how often] }
-static func kinds(under: Node, more: Array = []) -> Dictionary:
+## Every kind of surface under a node: { kind + "many": [material, many, how often] }
+static func kinds(under: Node) -> Dictionary:
 	var out := {}
 	var note := func(m: Material, many: bool) -> void:
 		while m:
@@ -29,12 +29,11 @@ static func kinds(under: Node, more: Array = []) -> Dictionary:
 			for i in g.mesh.get_surface_count(): note.call(g.get_active_material(i), false)
 		elif g is MultiMeshInstance3D: note.call(g.material_override, true)
 		elif g is CPUParticles3D and g.mesh: note.call(g.material_override if g.material_override else g.mesh.surface_get_material(0), true)
-	for m in more: note.call(m, false)
 	return out
 
 
-func start(under: Node, more: Array) -> void:
-	_todo = kinds(under, more).values()
+func start(under: Node) -> void:
+	_todo = kinds(under).values()
 
 
 ## Draws the next one; false when there is nothing left.

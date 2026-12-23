@@ -1,12 +1,12 @@
 extends SceneTree
 ## Every kind of surface the village needs (scripts/village/warm_up.gd): the browser compiles five or six shaders for each,
-## so this list has to stay short. godot --headless --script tests/shader_kinds.gd -- --max=26 fails when there are more.
+## so this list has to stay short. godot --headless --script tests/shader_kinds.gd -- --max=12 fails when there are more.
 const WarmUp := preload("res://scripts/village/warm_up.gd")
 
 func _init():
 	var v = load("res://scripts/village/village_view.gd").new(); root.add_child(v)
-	await process_frame
-	var kinds := WarmUp.kinds(v, v.veil.to_warm()); var most := 0
+	while not v.open: await process_frame
+	var kinds := WarmUp.kinds(v); var most := 0
 	for k in kinds:
 		var m: Material = kinds[k][0]
 		print(kinds[k][2], "x ", "many " if kinds[k][1] else "", m.shader.code.left(60).replace("\n", " ") if m is ShaderMaterial else "standard " + " ".join(WarmUp.FLAGS.filter(func(f): return m.get(f)).map(func(f): return "%s=%s" % [f, m.get(f)])))

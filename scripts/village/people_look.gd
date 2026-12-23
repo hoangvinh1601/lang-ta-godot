@@ -96,13 +96,13 @@ static func _dress(look: Dictionary) -> ArrayMesh:
 
 
 ## A dressed, animated villager; its AnimationPlayer is under it.
-static func person(look: Dictionary, scale := 3.0) -> Node3D:
+static func person(look: Dictionary, scale := 3.0, paint: Material = null) -> Node3D: # paint: the village's own clay, in place of the plain matte
 	if _scene == null: _load()
 	var root: Node3D = _scene.instantiate()
 	var tall: float = {"thap": 0.9, "cao": 1.1}.get(look.get("height"), 1.0); var wide: float = {"gay": 0.88, "tron": 1.15}.get(look.get("build"), 1.0)
 	root.scale = Vector3(wide, tall, wide) * 0.573 * scale # 1.72 m at the village's scale of 3, a head shorter than a door (the hat goes on top)
 	var mi: MeshInstance3D = root.find_children("*", "MeshInstance3D", true, false)[0]
-	mi.mesh = _dress(look); mi.visibility_range_end = 60.0
+	mi.mesh = _dress(look); mi.material_override = paint; mi.visibility_range_end = 60.0
 	var g := Node3D.new(); g.add_child(root)
 	return g
 

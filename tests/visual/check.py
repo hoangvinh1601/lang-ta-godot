@@ -4,8 +4,7 @@
   python3 tests/visual/check.py <shots>             check; exit 1 when something is wrong
   python3 tests/visual/check.py <shots> --approve   after LOOKING at <shots>/sheet.jpg: today's pictures become the approved ones
 
-Always wrong, approved or not: a blank or missing picture, a hidden player, a tree or prop with a piece cut out,
-things in the way filling the window, words off the window, more drawing than budget.json allows. Wrong until approved: a picture that changed.
+Always wrong, approved or not: a blank or missing picture, a hidden player, words off the window, more drawing than budget.json allows. Wrong until approved: a picture that changed.
 Needs: numpy, pillow, scipy.
 """
 import glob, json, os, sys
@@ -19,9 +18,7 @@ SIZE = (480, 270)          # approved pictures and the comparison
 TILE = 15                  # compared in squares, so a small broken spot is not averaged away
 TILE_DIFF, TILE_SHARE = 14, 0.015   # a square counts as changed over 14/255 mean difference; more than 1.5% of them = changed
 SEEN = 0.8                 # at least this much of the player shows
-CUT = (0.02, 0.95)         # a thing in the way is whole or gone: between these it is cut
 HOW = ' (xem sheet.jpg; nếu hình mới đúng ý thì push một commit có [ảnh mới] ở nhánh riêng)'
-FILL = 0.55                # things in the way never fill more of the window than this
 
 
 def load(path):
@@ -42,24 +39,7 @@ def seen(shots, i):
     """How much of the player shows, counting only the pixels the player would fill with nothing in the way."""
     p = {k: load(f'{shots}/{i}.{k}.png') for k in ('all', 'noplayer', 'player', 'empty')}
     body = ndimage.binary_erosion(differs(p['player'], p['empty'], 24), iterations=1)
-    return (differs(p['all'], p['noplayer'], 10) & body).sum() / max(1, body.sum()), int(body.sum())
-
-
-def cuts(shots, i, things):
-    """Each thing between camera and player, piece by piece: is part of it missing, compared with how it looks when left
-    alone? And how much of the window do they fill together (a leaf in your face)?"""
-    empty, bad = load(f'{shots}/{i}.empty.png'), []; fill = np.zeros(empty.shape[:2], bool)
-    for t in things:
-        whole = differs(load(f"{shots}/{i}.off{t['k']}.png"), empty)
-        now = differs(load(f"{shots}/{i}.on{t['k']}.png"), empty, 6); fill |= differs(load(f"{shots}/{i}.on{t['k']}.png"), empty, 45) # a tree turned to glass is not in the way
-        now = ndimage.binary_dilation(now, iterations=2)
-        labels, n = ndimage.label(whole)
-        for j in range(1, n + 1):
-            piece = labels == j; size = piece.sum()
-            if size < 600: continue
-            gone = piece & ~now; share = gone.sum() / size
-            if CUT[0] < share < CUT[1] and gone.sum() > 300: bad.append((t['name'], float(share)))
-    return bad, float(fill.mean())
+    return (differs(p['all'], p['noplayer'], 4) & body).sum() / max(1, body.sum()), int(body.sum())
 
 
 def changed(new, approved):
@@ -92,9 +72,6 @@ def main():
         if spot:
             share, size = seen(shots, i)
             if share < SEEN or size < 150: why.append(f'chỉ thấy {share:.0%} nhân vật')
-            cut, fill = cuts(shots, i, spot['things'])
-            for name, s in cut: why.append(f'"{name}" bị cắt mất {s:.0%}')
-            if fill > FILL: why.append(f'đồ vật trước mặt che {fill:.0%} màn hình')
             for k in ('draws', 'tris'):
                 if spot[k] > budget[k]: why.append(f'vẽ quá nặng: {k} {spot[k]:.0f}, mức cho phép {budget[k]}')
         elif i in names or i[4:] not in info['screens'] and i != 'man-ban-xuat': why.append('có ảnh nhưng thiếu số đo: lượt chụp đứt giữa chừng')

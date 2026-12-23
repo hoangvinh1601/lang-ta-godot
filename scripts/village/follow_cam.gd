@@ -1,61 +1,72 @@
 extends RefCounted
-## The third-person camera, the same sums as the web build's src/game/camera.js. It keeps your angle and never leaves
-## the player hidden: past a roof edge it tilts lower or higher, and whatever else stands in
-## between (a building, a tree, a bamboo clump, a rock) turns, whole, to a light veil until it is out of the way.
+## The third-person camera, the same sums as the web build's src/game/camera.js (read the why there). It stands behind
+## you; when a roof, a wall, a tree or a sign comes near its view it finds another angle by itself. Nothing ever fades.
+## The browser build asks the page's own copy (web/camera.js, made from that very file), because GDScript is some thirty
+## times slower there; everywhere else the sums below run, a limited number a frame. tests/run_tests.gd compares the two.
 
-const VIEW_D := 9.7       # metres back
-const PITCH := 0.506      # the usual tilt, 29 degrees
-const EYE := 1.45         # height of the look-at point
-const NEAR := 0.35        # how close to a solid
-const ROOM_D := 6.2       # indoors: from above, with the roof lifted off
-const ROOM_TILT := 0.99
-const FEET := 0.3         # the lowest part of the player that must show past a building
-const WAIST := 0.75       # and past a bush
-const VEIL := 0.75        # how much of a building in the way disappears
-const TILTS := [0.506, 0.4, 0.29, 0.17, 0.62, 0.74, 0.87, 1.05]
-const PARTS := ["roof", "body", "right", "left", "front", "back"] # body: what stands inside; the others: roof, walls and porch
+const VIEW := {"d": 8.4, "tilt": 0.6, "eye": 1.3, "near": 0.45}
+const ROOM := {"d": 7.0, "tilt": 0.92}
+const Door := preload("res://scripts/village/door.gd")
+const BODY := [[1.75, 0.0], [0.95, 0.38], [0.95, -0.38], [0.2, 0.0]] # what must be seen of you: [height, to the side]
 
 class Solid:
-	var x: float; var z: float; var r: float; var id: int
+	var x: float; var z: float; var r: float; var id: int; var thin := false; var small := false
 	var h: Array[Plane] = []     # a convex shape (inside every plane), or an upright cylinder from y0 to y1
-	var y0 := 0.0; var y1 := 0.0; var tree := -1 # tree: which tree or sign it is a part of
+	var y0 := 0.0; var y1 := 0.0
 
 var solids: Array[Solid] = []
-var leafy: Array[Solid] = []  # the trees and signs among them
 var props: Array
 var walled: Dictionary
 var spot := Vector3.ZERO      # where the camera stands
 var look := Vector3.ZERO      # what it looks at
-var veils := {}               # prop id -> {part: 0 solid … 1 gone}
-var thin := {}                # tree -> how far the whole tree is gone
-var d := -1.0
-var _go := {}                 # tree -> how far it should go
-var _tilt := PITCH
-var _room := 0.0
-var _aim := PITCH
-var _tick := 0
-var _was_in := false
+var off := 0.0                # how far it has turned from the direction you chose
+var _like := 0.6 # the tilt it likes best where you are
+var room := -1                # the building whose room you are in: its place in PROPS (door.gd)
+var most_hits := 700          # how many solids may be looked at in one frame (tests: no limit)
+
+var _d := -1.0; var _tilt := 0.6; var _real := 0.0; var _aim := [0.0, 0.6, 8.4]; var _score := 0.0; var _since := 0.0; var _sweep := 0; var _best = null
+var _up := 0.0; var _side := 0.0; var _side_for := 9.0; var _look := 0.6; var _last := INF; var _rush := 0.0; var _yaw := 0.0
+var _v := [0.0, 0.0, 0.0]     # speeds of off, tilt and d
+var _angles: Array = []; var _rays: Array = []; var _hits := 0; var _js: JavaScriptObject
 
 
-func _init(data: Dictionary) -> void:
+func _init(data: Dictionary, page := true) -> void:
 	props = data.PROPS; walled = data.WALLED
+	if page and OS.has_feature("web"): _js = JavaScriptBridge.get_interface("langtaCam")
+	if _js: _js.reset(); return
 	for s in data.CAMERA.SOLIDS:
-		var o := Solid.new(); o.x = s.x; o.z = s.z; o.r = s.r; o.id = int(s.id)
+		var o := Solid.new(); o.x = s.x; o.z = s.z; o.r = s.r; o.id = int(s.id); o.thin = s.get("thin", false); o.small = s.get("small", false)
 		if s.has("h"):
 			for p in s.h: o.h.append(Plane(p[0], p[1], p[2], p[3]))
 		else: o.y0 = s.y0; o.y1 = s.y1
-		o.tree = int(s.get("tree", -1))
 		solids.append(o)
-		if o.tree >= 0: leafy.append(o)
+	_angles = data.CAMERA.ANGLES
+	for x in [-0.45, 0.0, 0.45]: for y in [-0.49, -0.3, 0.0, 0.38]:
+		if x != 0.0 or y != 0.0: _rays.append(Vector2(x, y))
 
 
-## Where the ray from o (unit direction dir) enters the solid, or INF. It is grown by m, but never past o.
-static func hit(S: Solid, o: Vector3, dir: Vector3, m: float) -> float:
+## Start afresh: the player was put somewhere else.
+func reset() -> void:
+	if _js: _js.reset()
+	_d = -1.0; _last = INF; off = 0.0; _v = [0.0, 0.0, 0.0]; _rush = 0.0; _look = 0.6
+
+
+## The angle it found becomes the direction you chose (when you take the view in hand): how much to add to your yaw.
+func settle() -> float:
+	if _js: var k := float(_js.settle()); off = 0.0; return k
+	var o := off
+	if _last != INF: _last += o; off = 0.0; _v[0] = 0.0; _aim = [0.0, _aim[1], _aim[2]]
+	return o
+
+
+## Where the ray from o (unit direction d) enters the solid, or INF. It is grown by m, but never past o.
+func hit(S: Solid, o: Vector3, d: Vector3, m: float) -> float:
+	_hits += 1
 	var t0 := 0.0; var t1 := INF
-	if not S.h.is_empty():
-		for p in S.h:
-			var s := p.normal.dot(o) - p.d; s -= minf(m, maxf(0.0, s - 0.01))
-			var v := p.normal.dot(dir)
+	if S.h:
+		for p: Plane in S.h:
+			var s := p.distance_to(o); s -= minf(m, maxf(0.0, s - 0.01))
+			var v := p.normal.dot(d)
 			if absf(v) < 1e-6:
 				if s > 0.0: return INF
 				continue
@@ -64,135 +75,197 @@ static func hit(S: Solid, o: Vector3, dir: Vector3, m: float) -> float:
 			if t0 > t1: return INF
 		return t0
 	var x := o.x - S.x; var z := o.z - S.z; var far := sqrt(x * x + z * z); var r := S.r + minf(m, maxf(0.0, far - S.r - 0.01))
-	var a := dir.x * dir.x + dir.z * dir.z; var b := x * dir.x + z * dir.z; var q := b * b - a * (x * x + z * z - r * r)
+	var a := d.x * d.x + d.z * d.z; var b := x * d.x + z * d.z; var q := b * b - a * (x * x + z * z - r * r)
 	if a > 1e-6:
 		if q < 0.0: return INF
 		var k := sqrt(q); t0 = maxf(t0, (-b - k) / a); t1 = minf(t1, (-b + k) / a)
 	elif far > r: return INF
-	for e in [[o.y - S.y1 - m, dir.y], [S.y0 - m - o.y, -dir.y]]:
-		if absf(e[1]) < 1e-6:
-			if e[0] > 0.0: return INF
-			continue
-		if e[1] < 0.0: t0 = maxf(t0, -e[0] / e[1])
-		else: t1 = minf(t1, -e[0] / e[1])
+	var s1 := o.y - S.y1; s1 -= minf(m, maxf(0.0, s1 - 0.01)); var s2 := S.y0 - o.y; s2 -= minf(m, maxf(0.0, s2 - 0.01))
+	if absf(d.y) < 1e-6: return INF if s1 > 0.0 or s2 > 0.0 or t0 > t1 else t0
+	if d.y < 0.0: t0 = maxf(t0, -s1 / d.y); t1 = minf(t1, s2 / d.y)
+	else: t1 = minf(t1, -s1 / d.y); t0 = maxf(t0, s2 / d.y)
 	return t0 if t0 <= t1 else INF
 
 
-static func _ray(yaw: float, tilt: float) -> Vector3:
-	return Vector3(-sin(yaw) * cos(tilt), sin(tilt), -cos(yaw) * cos(tilt))
+func _between(S: Solid, a: Vector3, b: Vector3, m: float) -> bool:
+	var n := a.distance_to(b)
+	return hit(S, a, (b - a) / maxf(n, 1e-6), m) < n
 
 
-## Only the buildings that the camera could meet when it looks from this side.
-func _behind(o: Vector3, yaw: float) -> Array[Solid]:
-	var bx := -sin(yaw); var bz := -cos(yaw); var out: Array[Solid] = []
-	for S in solids:
-		if S.id < 0: break # buildings come first
-		var x := S.x - o.x; var z := S.z - o.z; var along := x * bx + z * bz; var r := S.r + NEAR
-		if along > -r and along < VIEW_D + r and absf(x * bz - z * bx) < r: out.append(S)
-	return out
+static func _inside(S: Solid, c: Vector3, m: float) -> bool:
+	if S.h:
+		for p: Plane in S.h:
+			if p.distance_to(c) >= m: return false
+		return true
+	return Vector2(c.x - S.x, c.z - S.z).length() < S.r + m and c.y > S.y0 - m and c.y < S.y1 + m
 
 
-## Buildings (kind -1) or trees (1) that the camera could be near.
-func _near(o: Vector3, kind: int) -> Array[Solid]:
+static func _spot(p: Vector3, yaw: float, tilt: float, d: float) -> Vector3:
+	return Vector3(p.x - sin(yaw) * cos(tilt) * d, p.y + 1.3 + sin(tilt) * d, p.z - cos(yaw) * cos(tilt) * d)
+
+
+func _near(p: Vector3) -> Array[Solid]:
 	var out: Array[Solid] = []
-	for S in (leafy if kind > 0 else solids):
-		if kind < 0 and S.id < 0: break # buildings come first
-		var x := S.x - o.x; var z := S.z - o.z; var r := VIEW_D + S.r + 1.0
+	if room >= 0: return out # in a room there is nothing but the room
+	for S in solids:
+		var x := S.x - p.x; var z := S.z - p.z; var r := S.r + 10.4
 		if x * x + z * z < r * r: out.append(S)
 	return out
 
 
-## Is S between the camera (len along dir from the head o) and the player: the head, or the body at height low?
-static func _blocks(S: Solid, o: Vector3, dir: Vector3, len: float, m: float, low: float) -> bool:
-	if hit(S, o, dir, m) < len + 0.3: return true
-	var from := o - Vector3(0, EYE - low, 0); var e := o + dir * len - from; var n := e.length()
-	return hit(S, from, e / n, m) < n + 0.3
+## The direction in which the camera sees a point of the picture, -0.5 to 0.5 from its middle.
+static func _through(yaw: float, tilt: float, a: float, b: float) -> Vector3:
+	var k := 0.932; var sy := sin(yaw); var cy := cos(yaw); var st := sin(tilt); var ct := cos(tilt)
+	return Vector3(sy * ct - cy * a * k * 1.78 + sy * st * b * k, -st + ct * b * k, cy * ct + sy * a * k * 1.78 + cy * st * b * k).normalized()
 
 
-## The camera at c is in S, or that close: a roof would fill the picture.
-static func _inside(S: Solid, c: Vector3, m: float) -> bool:
-	for p in S.h:
-		if p.normal.dot(c) - p.d >= m: return false
-	return true
+## In a doorway you are seen through it, though the camera's simple house has none: it takes you as standing just in front.
+func _doorway(p: Vector3) -> Vector3:
+	for P in props:
+		var W = walled.get(P.kind)
+		if W == null or absf(p.x - P.x) > 7.0 or absf(p.z - P.z) > 7.0: continue
+		var q := Door.own(P, p.x, p.z); var over: float = W.d / 2 + 0.32 - q.y
+		if over > 0.0 and over < W.d and absf(q.x) < W.door / 2 + 0.3: return p + Vector3(sin(P.get("rot", 0.0)), 0, cos(P.get("rot", 0.0))) * over
+	return p
 
 
-## How much of a tree or sign should go, seen from the camera: all of it when the camera is in it; most of it when it
-## hides you, or when its crown hangs large in the picture in front of you (was: it has begun to fade; it then stays longer).
-func _thinned(S: Solid, o: Vector3, dir: Vector3, was: bool) -> float:
-	var far := Vector2(spot.x - S.x, spot.z - S.z).length()
-	if (_inside(S, spot, 0.5) if not S.h.is_empty() else far < S.r + 0.6 and spot.y > S.y0 - 0.6 and spot.y < S.y1 + 0.6): return 1.0
-	if _blocks(S, o, dir, d, 0.5 if was else 0.25, WAIST): return VEIL
-	if not S.h.is_empty() or S.r < 0.9: return 0.0
-	var to := Vector3(S.x, clampf(spot.y, S.y0, S.y1), S.z) - spot; var n := to.length() # to the nearest point of its axis
-	return VEIL if S.r / n > (0.27 if was else 0.32) and n < d and acos(clampf(-to.dot(dir) / n, -1.0, 1.0)) - asin(minf(1.0, S.r / n)) < 0.25 + 0.7 * S.r / n + (0.1 if was else 0.0) else 0.0 # the nearer, the further to the side it still counts
+## How bad the view from this angle is. 0: the usual place with nothing near; 10 or more: you are hidden or the camera is in something.
+func cost(list: Array[Solid], p: Vector3, yaw: float, tilt: float, d: float, base: float, best: float) -> float:
+	var c := _spot(p, yaw, tilt, d); var sx := cos(yaw); var sz := -sin(yaw); var hidden := 0; var crossed := 0
+	for e in BODY:
+		var o := Vector3(p.x + sx * e[1], p.y + e[0], p.z + sz * e[1]); var solid := false
+		for S in list:
+			if (crossed > 2 if S.thin else solid) or not _between(S, o, c, 0.05 if S.thin else 0.12): continue
+			if S.thin: crossed += 1
+			else: solid = true
+		if solid: hidden += 1
+	for S in list:
+		if not S.thin and _inside(S, c, VIEW.near): hidden += 3; break
+	if hidden: return 9.0 + hidden + absf(yaw - base) * 0.1 + d * 0.03
+	var full := 0.0
+	for e: Vector2 in _rays:
+		var r := _through(yaw, tilt, e.x, e.y); var t := INF
+		for S in list: t = minf(t, hit(S, c, r, 0.0))
+		if t < d * 0.8: full += (0.6 if e.y < 0.0 else 1.0) * (4.0 if t < 4.0 else 1.0)
+	var trunk := 0.0
+	for S in list:
+		if S.thin and c.y < S.y1:
+			var x := S.x - c.x; var z := S.z - c.z; var n := sqrt(x * x + z * z); var mid := (x * sin(yaw) + z * cos(yaw)) / n
+			if n < 4.5 and mid > 0.6: trunk += (1.1 - n / 4.5) * (1.3 if mid > 0.88 else 0.6)
+	return trunk + full * 0.17 + crossed * 0.4 + absf(yaw - base) * 0.95 + absf(tilt - best) * 0.9 + (1.0 - d / VIEW.d) * 0.9
 
 
-## The best tilt for a player looked at from behind (yaw): the usual one when no building is in the way.
-func _choose(o: Vector3, yaw: float) -> float:
-	var best := PITCH; var cost := INF; var side := _behind(o, yaw)
-	for tilt: float in TILTS:
-		var dir := _ray(yaw, tilt); var veiled := side.any(func(S): return _blocks(S, o, dir, VIEW_D, NEAR, FEET)); var off := tilt - PITCH
-		var c := (0.5 if veiled else 0.0) + (-off * 0.75 if off < 0.0 else off * 0.95) + absf(tilt - _aim) * 0.2
-		if c < cost - 1e-6: cost = c; best = tilt
-		if tilt == PITCH and not veiled: break
-	return best
+func _blocked(list: Array[Solid], c: Vector3, p: Vector3) -> bool:
+	for S in list:
+		if not S.thin and _between(S, Vector3(p.x, p.y + VIEW.eye, p.z), c, 0.2): return true
+	return false
 
 
-## One step. p: the player's feet; room: the prop id of the building they are in, or -1.
-func follow(p: Vector3, yaw: float, dt: float, room := -1) -> void:
-	var o := p + Vector3(0, EYE, 0); var start := d < 0.0
-	if start: d = VIEW_D
-	_tick += 1
-	if room >= 0: _aim = ROOM_TILT
-	elif start or _tick % 4 == 0 or _was_in: _aim = _choose(o, yaw) # a fifteenth of a second old at most
-	_was_in = room >= 0
-	var ease := func(rate: float) -> float: return 1.0 if start else 1.0 - exp(-dt * rate)
-	_tilt += (_aim - _tilt) * ease.call(5.0)
-	_room += ((1.0 if room >= 0 else 0.0) - _room) * ease.call(6.0)
-	d += ((ROOM_D if room >= 0 else VIEW_D) - d) * ease.call(12.0 if room >= 0 else 3.0)
-	var dir := _ray(yaw, _tilt)
-	spot = o + dir * d
-	var ahead := 2.5 * (1.0 - _room) * (d / VIEW_D)
-	look = p + Vector3(sin(yaw) * ahead, 1.2 - 0.3 * _room, cos(yaw) * ahead)
-	var want := {}
-	if room >= 0: # the roof lifts off, and the walls on the camera's side turn to a veil
-		var r: float = props[room].get("rot", 0.0); var x := dir.x * cos(r) - dir.z * sin(r); var z := dir.x * sin(r) + dir.z * cos(r); var k := 0.35 * sqrt(x * x + z * z)
-		want[room] = {"roof": 1.0, "body": 0.0, "right": VEIL if x > k else 0.0, "left": VEIL if x < -k else 0.0, "front": VEIL if z > k else 0.0, "back": VEIL if z < -k else 0.0}
-	for S in _near(o, -1):
-		if S.id != room and not want.has(S.id) and (_blocks(S, o, dir, d, 0.35, FEET) or _inside(S, spot, 1.6 if veils.has(S.id) else 1.2)): want[S.id] = {"roof": VEIL, "body": VEIL, "right": VEIL, "left": VEIL, "front": VEIL, "back": VEIL}
-	for id in want:
-		if not veils.has(id): veils[id] = {"roof": 0.0, "body": 0.0, "right": 0.0, "left": 0.0, "front": 0.0, "back": 0.0}
-	for id in veils.keys():
-		var v: Dictionary = veils[id]; var w: Dictionary = want.get(id, {}); var k: float = ease.call(9.0)
-		for i in PARTS:
-			var to: float = w.get(i, 0.0); v[i] += (to - v[i]) * k
-			if absf(to - v[i]) < 0.02: v[i] = to
-		if w.is_empty() and v.roof == 0.0 and v.body == 0.0: veils.erase(id)
-	if start or _tick % 4 == 0:
-		_go.clear()
-		for S in _near(o, 1):
-			var g := _thinned(S, o, dir, thin.has(S.tree))
-			if g > _go.get(S.tree, 0.0): _go[S.tree] = g
-	for i in _go:
-		if not thin.has(i): thin[i] = 0.0
-	for i in thin.keys():
-		var to: float = _go.get(i, 0.0); var k: float = thin[i] + (to - thin[i]) * ease.call(9.0)
-		if to == 0.0 and k < 0.02: thin.erase(i)
-		else: thin[i] = to if absf(to - k) < 0.02 else k
+## The angle [o, t, d] judged from here, from where you will be soon, and on the way there. limit: what cannot beat it is not worked out.
+## The tilt it likes best here: in front of a house a lower one, or half the picture is roof; from lower down you see its front.
+func _rest(p: Vector3) -> float:
+	for P in props:
+		var W = walled.get(P.kind)
+		if W == null or absf(p.x - P.x) > 11.0 or absf(p.z - P.z) > 11.0: continue
+		var q := Door.own(P, p.x, p.z); var out: float = q.y - W.d / 2
+		if out > 0.0 and out < 6.0 and absf(q.x) < W.w / 2 - 1.0: return VIEW.tilt - 0.36 * minf(1.0, (6.0 - out) / 4.0)
+	return VIEW.tilt
 
 
-## Is the player in plain view: are the straight lines from head and feet to the camera free of everything still solid?
-## (Legs behind a stone or a bush are fine; behind a roof they are not.)
-func sees(p: Vector3, room := -1) -> bool:
-	for y in [EYE, FEET]:
-		var o := p + Vector3(0, y, 0); var len := (spot - o).length(); var dir := (spot - o) / len
-		if room >= 0: # each wall on the way out: passed above it, or it is a veil
-			var P: Dictionary = props[room]; var W: Dictionary = walled[P.kind]; var v: Dictionary = veils.get(room, {}); var c := cos(P.get("rot", 0.0)); var s := sin(P.get("rot", 0.0))
-			var x: float = (o.x - P.x) * c - (o.z - P.z) * s; var z: float = (o.x - P.x) * s + (o.z - P.z) * c; var dx := dir.x * c - dir.z * s; var dz := dir.x * s + dir.z * c
-			for e in [[x, dx, W.w / 2, "right"], [-x, -dx, W.w / 2, "left"], [z, dz, W.d / 2, "front"], [-z, -dz, W.d / 2, "back"]]:
-				if e[1] > 1e-6 and o.y + dir.y * (e[2] - e[0]) / e[1] < 2.95 and v.get(e[3], 0.0) < 0.5: return false
-			if v.get("roof", 0.0) < 0.5: return false
-		for S in solids:
-			if S.id == room and room >= 0 or S.id < 0 and y == FEET: continue
-			if hit(S, o, dir, 0.0) <= len - 0.05 and not (S.id >= 0 and veils.get(S.id, {}).get("roof", 0.0) > 0.5) and thin.get(S.tree, 0.0) <= 0.5: return false
+func _judge(A: Array, limit: float, list: Array[Solid], at: Vector3, soon: Array, yaw: float) -> float:
+	var o: float = A[0]; var t: float = A[1]; var d: float = A[2]; var turn := absf(o - _aim[0])
+	var move: float = turn * 0.22 + (0.2 if turn > 0.7 else 0.0) + ((1.0 if _side_for < 2.5 else 0.3) if o * _side < 0.0 else 0.0) + absf(t - _aim[1]) * 0.15
+	var least: float = move + absf(o) * 0.95 + absf(t - _like) * 0.9 + (1.0 - d / VIEW.d) * 0.9
+	if least >= limit: return least
+	var now := cost(list, at, yaw + o, t, d, yaw, _like)
+	if now > 9.0: return now + 3.0
+	if now + move >= limit: return now + move
+	var next := now
+	for q in soon: next = maxf(next, cost(list, q, yaw + o, t, d, yaw, _like))
+	if next > 9.0: return next
+	var way := 0.0
+	if o != _aim[0]:
+		for k: float in [0.35, 0.7]:
+			if _blocked(list, _spot(at, yaw + off + (o - off) * k, _tilt + (t - _tilt) * minf(1.0, k * 1.8), maxf(2.5, _d + (d - _d) * k)), at): way += 0.6
+	var to := _spot(at, yaw + o, t, d); var ex := to.x - spot.x; var ez := to.z - spot.z; var e2 := ex * ex + ez * ez; var brush := 0.0
+	if e2 > 0.3:
+		for S in list:
+			if S.thin:
+				var k := clampf(((S.x - spot.x) * ex + (S.z - spot.z) * ez) / e2, 0.0, 1.0)
+				if Vector2(spot.x + ex * k - S.x, spot.z + ez * k - S.z).length() < 0.6: brush = 0.8
+	return next + way + brush + move
+
+
+## A spring without overshoot; i: which of the speeds in _v is its own.
+func _spring(from: float, i: int, to: float, time: float, top: float, dt: float) -> float:
+	var w := 2.0 / time; var x := w * dt; var e := 1.0 / (1.0 + x + 0.48 * x * x + 0.235 * x * x * x); var most := top * time
+	var gap := clampf(from - to, -most, most); var v: float = _v[i]; var q := (v + w * gap) * dt
+	_v[i] = (v - w * q) * e
+	return from - gap + (gap + q) * e
+
+
+## One step. p: the player's feet; yaw: the direction you chose; vel: how you move; held: seconds since you last turned the
+## view by hand; into: the building whose room you are in, or -1. Coming in or out it starts afresh, in the dark.
+func follow(p: Vector3, yaw: float, dt: float, vel := Vector3.ZERO, held := 9.0, into := -1) -> void:
+	if _js:
+		var a := str(_js.step(p.x, p.y, p.z, yaw, dt, vel.x, vel.z, held, into)).split_floats(",")
+		spot = Vector3(a[0], a[1], a[2]); look = Vector3(a[3], a[4], a[5]); off = a[6]; room = into; _yaw = yaw + off; return
+	if room != into: reset(); room = into
+	var first := _d < 0.0; _hits = 0
+	if first:
+		off = 0.0; _tilt = VIEW.tilt; _d = VIEW.d; _real = VIEW.d; _aim = [0.0, ROOM.tilt if into >= 0 else _rest(_doorway(p)), VIEW.d]; _score = 0.0; _since = 0.0; _sweep = 0; _best = null; _up = p.y; _side = 0.0; _side_for = 9.0
+		spot = Vector3(NAN, NAN, NAN)
+	_up += (p.y - _up) * minf(1.0, dt * 8.0)
+	var at := _doorway(Vector3(p.x, _up, p.z)) if room < 0 else Vector3(p.x, _up, p.z); var list := _near(at)
+	if room >= 0: _aim = [0.0, ROOM.tilt, ROOM.d]; _best = null; _sweep = 0; _score = 0.0
+	else:
+		var go := vel if Vector2(vel.x, vel.z).length() > 0.5 else Vector3(sin(yaw) * 1.6, 0, cos(yaw) * 1.6); var soon := []
+		for t in [0.6, 1.2]:
+			var q := _doorway(Vector3(at.x + go.x * t, at.y, at.z + go.z * t)); var free := true
+			for S in list:
+				if not S.thin and _between(S, at + Vector3.UP, q + Vector3.UP, 0.25): free = false; break
+			if free: soon.append(q)
+		_since += dt; _side_for += dt; _like = _rest(at)
+		var turned := _last != INF and absf(yaw - _last) > 1e-4; var hand := turned or held < (0.25 if _score >= 10.0 else 0.9); _last = yaw
+		if hand: off *= exp(-dt * 5.0); _aim = [0.0, _aim[1], _aim[2]]; _best = null; _sweep = 0
+		var n := _angles.size() if first else (26 if _score >= 10.0 else 13)
+		if _sweep == 0: _best = null; _score = _judge(_aim, INF, list, at, soon, yaw)
+		while n > 0 and _sweep < _angles.size() and (first or _hits < most_hits):
+			var A: Array = _angles[_sweep]; _sweep += 1; n -= 1
+			if hand and A[0] != 0.0: continue
+			var k := _judge(A, _best[0] if _best else INF, list, at, soon, yaw)
+			if _best == null or k < _best[0]: _best = [k, A]
+		if _sweep >= _angles.size():
+			if _best and (_best[0] < _score if first else (_best[0] < 9.0 or (_best[0] < _score - 1.5 and _since > 0.7)) if _score >= 10.0 else _best[0] < _score - 0.16 and _since > 0.8):
+				_aim = _best[1]; _since = 0.0; var s := signf(_aim[0])
+				if s != 0.0 and s != _side: _side = s; _side_for = 0.0
+			_sweep = 0
+	_rush = 0.6 if _score >= 10.0 else maxf(0.0, _rush - dt)
+	var hurry := 0.26 if _rush > 0.0 else 0.55
+	if first: off = _aim[0]; _tilt = _aim[1]; _d = _aim[2]
+	else: off = _spring(off, 0, _aim[0], hurry, 4.0 if _rush > 0.0 else 2.2, dt); _tilt = _spring(_tilt, 1, _aim[1], hurry * 0.6, 3.0 if _rush > 0.0 else 1.2, dt); _d = _spring(_d, 2, _aim[2], hurry, 9.0, dt)
+	_yaw = yaw + off
+	var o := at + Vector3(0, VIEW.eye, 0); var dir := _spot(at, _yaw, _tilt, 1.0) - o; var reach := INF
+	for S in list:
+		if not S.thin and not S.small: reach = minf(reach, hit(S, o, dir, 0.2))
+	var most := maxf(1.1, minf(_d, reach - 0.1)); _real = most if most < _real or first else minf(most, _real + dt * (2.0 + (most - _real) * 4.0))
+	spot = _spot(at, _yaw, _tilt, _real)
+	var ahead := 0.0 if room >= 0 else 2.6 * (_real / VIEW.d)
+	look = Vector3(at.x + sin(_yaw) * ahead, at.y + VIEW.eye + (-0.15 if room >= 0 else 0.25), at.z + cos(_yaw) * ahead)
+	_look = atan2(spot.y - look.y, Vector2(look.x - spot.x, look.z - spot.z).length())
+
+
+## Which walls of the room stand between you and the camera, and are left out: right, left, front with the porch, back.
+func open_walls() -> Array:
+	var r: float = props[room].get("rot", 0.0); var dx := -sin(_yaw); var dz := -cos(_yaw); var x := dx * cos(r) - dz * sin(r); var z := dx * sin(r) + dz * cos(r)
+	return [x > 0.3, x < -0.3, z > 0.3, z < -0.3]
+
+
+## Are you in plain view: straight lines from hat, body and feet to the camera, free of everything (thin posts do not count)
+func sees(q: Vector3) -> bool:
+	var p := _doorway(q) if room < 0 else q
+	for S in _near(p):
+		if S.thin: continue
+		for e in BODY:
+			if _between(S, p + Vector3(0, e[0], 0), spot, 0.0): return false
 	return true

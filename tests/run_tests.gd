@@ -31,7 +31,7 @@ func _init() -> void:
 		"test_rules_same_as_web", "test_oaq_bots_finish", "test_ganh_bots_finish", "test_ai_hard_beats_easy",
 		"test_action_games_finish",
 		"test_tug_beat_beats_mashing", "test_tug_minis_random_and_distinct", "test_tug_harder_bots_win_more", "test_minis_can_be_won",
-		"test_avatar_keeps_only_known_values", "test_undecorate_returns_item",
+		"test_avatar_keeps_only_known_values", "test_undecorate_returns_item", "test_seeds_do_not_come_back", "test_house_opens_when_built",
 		"test_camera_same_as_web", "test_camera_keeps_player_in_view", "test_every_look_finds_its_pieces", "test_a_tree_fades_whole",
 		"test_page_carries_the_safe_start", "test_wipe_leaves_no_name_behind", "test_credits_name_what_must_be_named",
 	]:
@@ -522,3 +522,18 @@ func test_credits_name_what_must_be_named() -> void:
 	var credits: String = load("res://scripts/ui/main.gd").CREDITS
 	for who in ["Tripo AI", "CC BY 4.0", "Polygon World", "Nunito", "Godot Engine"]:
 		check(who in credits, "%s is named in Ghi công" % who)
+
+
+func test_seeds_do_not_come_back() -> void:
+	var D: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Life.DATA)); var l := Life.new_life()
+	Life.take(l, "hat-rau", 2); Life.save(l)
+	check(not Life.load_life(D).bag.has("hat-rau"), "planted seeds stay planted after coming back to the village")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Life.FILE))
+
+
+func test_house_opens_when_built() -> void:
+	var D: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Life.DATA)); var l := Life.new_life(); l.xu = 100
+	Jobs.build_house(D, l, 1000.0)
+	check(not Jobs.can_enter(D, l, "build", 1001.0), "no walking in while it is being built")
+	check(Jobs.can_enter(D, l, "build", 1001.0 + D.BUILD_SECONDS), "walk in once it stands")
+	check(not Jobs.can_enter(D, l, "rent", 9999.0), "the house for rent is not yours")

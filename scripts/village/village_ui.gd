@@ -20,13 +20,14 @@ var _target := {}
 var _fishing := false
 var _tick := 0.0
 var _work := {}   # timed work under way: {"spot", "left"}
-var _needle := 0.0
-var _catching := false
+var _needle: ProgressBar # catching fish by hand: swings while that panel is open
+var _beds: Array
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
 	life = Life.load_life(view.data)
+	_beds = view.data.PROPS.filter(func(q): return q.kind in ["chong", "bench"])
 	var bar := HBoxContainer.new(); bar.set_anchors_preset(Control.PRESET_TOP_RIGHT); bar.position = Vector2(-470, 12); add_child(bar)
 	bar.add_child(Style.button("Túi đồ", bag)); bar.add_child(Style.button("Việc làng", jobs))
 	xu = Style.chip(); bar.add_child(xu)
@@ -71,10 +72,9 @@ func _near() -> Dictionary:
 		if Vector2(b.p.x - p.x, b.p.z - p.z).length() < 2.6 and d > 1.0: t = {"bell": b}; d = 1.0
 	for sw in view.swings:
 		if Vector2(sw.p.x - p.x, sw.p.z - p.z).length() < 2.0 and d > 1.0: t = {"swing": sw}; d = 1.0
-	for q in D.PROPS:
-		if q.kind in ["chong", "bench"]:
-			var e := Vector2(q.x - p.x, q.z - p.z).length()
-			if e < 1.9 and e < d: t = {"bed": q}; d = e
+	for q in _beds:
+		var e := Vector2(q.x - p.x, q.z - p.z).length()
+		if e < 1.9 and e < d: t = {"bed": q}; d = e
 	if life.get("route") is Dictionary:
 		for h in D.HOUSES:
 			var e := Vector2(h.x - p.x, h.z - p.z).length()
@@ -86,12 +86,14 @@ func _process(dt: float) -> void:
 	if not _work.is_empty(): # hold on: timed work counts down, then pays
 		_work.left -= dt; act.visible = true
 		act.text = "%s… %ds" % [view.data.WORK[_work.spot.kind].doing, ceili(_work.left)]
-		if _work.left <= 0:
-			var r := Jobs.finish_work(view.data, life, _work.spot, Life.now()); view.action_anim = ""
+		if Vector2(_work.spot.x - view.pos.x, _work.spot.z - view.pos.z).length() > 3.0:
+			view.say("me", "Bỏ dở rồi, quay lại làm tiếp nha.", 2.5); _work = {}
+		elif _work.left <= 0:
+			var r := Jobs.finish_work(view.data, life, _work.spot, Life.now())
 			view.say("me", ("Xong! Được %d xu." % r.xu) if r.ok else r.reason, 3); _work = {}; _save()
+		if _work.is_empty(): view.action_anim = ""
 		return
-	if _catching:
-		_needle = pingpong(Time.get_ticks_msec() / 900.0, 1.0)
+	if is_instance_valid(_needle): _needle.value = pingpong(Time.get_ticks_msec() / 900.0, 1.0)
 	_target = _near()
 	act.visible = not _target.is_empty() and not _fishing
 	if act.visible:
@@ -140,8 +142,8 @@ func _label(t: Dictionary) -> String:
 		"catch": return "Bắt cá bằng tay  (E)"
 		"rent", "build":
 			if life.get("home") is Dictionary:
-				var left := Jobs.build_left(D, life, now)
-				return "Nhà đang xây · %ds" % ceili(left) if left > 0 else "Nhà của bạn  (E)"
+				if Jobs.can_enter(D, life, sp.kind, now): return "Nhà của bạn  (E)"
+				return "Bạn đã có nhà" if (life.home.kind == "rent") != (sp.kind == "rent") else "Nhà đang xây · %ds" % ceili(Jobs.build_left(D, life, now))
 			return ("Thuê nhà · %d xu" % D.RENT if sp.kind == "rent" else "Xây nhà · %d xu" % D.BUILD) + "  (E)"
 	return str(D.SPOT_NAME.get(sp.kind, sp.kind))
 
@@ -209,8 +211,8 @@ func do_act() -> void:
 		"catch":
 			catch_panel()
 		"rent", "build":
-			if life.get("home") is Dictionary:
-				home_panel(); return
+			if Jobs.can_enter(D, life, sp.kind, now): home_panel(); return
+			if life.get("home") is Dictionary: view.say("me", _label(_target), 2.5); return
 			var r := Jobs.rent_house(D, life, now) if sp.kind == "rent" else Jobs.build_house(D, life, now)
 			view.say("me", ("Thuê được nhà rồi!" if sp.kind == "rent" else "Thợ bắt đầu xây nhà cho bạn, 60 giây nữa xong.") if r.ok else r.reason, 3); _save()
 
@@ -310,11 +312,9 @@ func quiz(q: Dictionary, title: String, intro: String) -> void:
 ## Catching fish by hand: stop the needle in the middle.
 func catch_panel() -> void:
 	_open("Bắt cá bằng tay"); _row("Bấm Bắt khi kim ở giữa vùng xanh. Giữa thật chuẩn thì được cá lóc!")
-	var bar := ProgressBar.new(); bar.max_value = 1.0; bar.show_percentage = false; bar.custom_minimum_size = Vector2(360, 26); list.add_child(bar)
-	_catching = true
-	var tw := create_tween().set_loops(); tw.tween_method(func(_v): bar.value = _needle, 0.0, 1.0, 0.05)
+	_needle = ProgressBar.new(); _needle.max_value = 1.0; _needle.step = 0.0; _needle.show_percentage = false; _needle.custom_minimum_size = Vector2(360, 26); list.add_child(_needle)
 	list.add_child(Style.button("Bắt!", func():
-		_catching = false; tw.kill(); var r := Jobs.grab_fish(view.data, life, _needle)
+		var r := Jobs.grab_fish(view.data, life, _needle.value)
 		view.say("me", ("Bắt được %s!" % view.data.ITEMS[r.item].name.to_lower()) if r.ok else r.reason, 3)
 		if r.ok: goal("fish"); prefs.sfx("drop", 0.5)
 		_save(); panel.visible = false, true))

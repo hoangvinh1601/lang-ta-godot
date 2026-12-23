@@ -3,6 +3,7 @@ extends RefCounted
 ## xu, a bag of items, garden plots, fishing, pebbles, the market, gifts, three goals a day.
 ## D is the exported data (ITEMS, CROPS, SHOP, SPOTS, OAQ_SET, GOALS); l is one player's save.
 
+const DATA := "res://assets/data/village.json"
 const FILE := "user://life.json"
 const PILE_REGROW := 30.0
 const FISH := [["ca-ro", 0.4], ["ca-tre", 0.25], ["ca-loc", 0.12]]
@@ -18,6 +19,7 @@ static func load_life(D: Dictionary) -> Dictionary:
 	if not saved is Dictionary:
 		return l
 	if saved.get("xu") is float and saved.xu >= 0: l.xu = int(saved.xu)
+	l.bag = {} # the two first seeds are for a new life, not for every visit
 	for k in saved.get("bag", {}):
 		if D.ITEMS.has(k) and int(saved.bag[k]) > 0: l.bag[k] = int(saved.bag[k])
 	for k in saved.get("plots", {}):
@@ -39,14 +41,14 @@ static func now() -> float:
 	return Time.get_unix_time_from_system()
 
 
-static func _take(l: Dictionary, item: String, n := 1) -> bool:
+static func take(l: Dictionary, item: String, n := 1) -> bool:
 	if int(l.bag.get(item, 0)) < n: return false
 	l.bag[item] = int(l.bag[item]) - n
 	if l.bag[item] == 0: l.bag.erase(item)
 	return true
 
 
-static func _give(l: Dictionary, item: String, n := 1) -> void:
+static func give(l: Dictionary, item: String, n := 1) -> void:
 	l.bag[item] = int(l.bag.get(item, 0)) + n
 
 
@@ -58,13 +60,13 @@ static func has_oaq_set(D: Dictionary, l: Dictionary) -> bool:
 
 static func buy(D: Dictionary, l: Dictionary, item: String) -> Dictionary:
 	if not item in D.SHOP or l.xu < D.ITEMS[item].price: return {"ok": false, "reason": "Không đủ xu"}
-	l.xu -= int(D.ITEMS[item].price); _give(l, item)
+	l.xu -= int(D.ITEMS[item].price); give(l, item)
 	return {"ok": true}
 
 
 static func sell(D: Dictionary, l: Dictionary, item: String) -> Dictionary:
 	if D.ITEMS.get(item, {}).get("keep", false): return {"ok": false, "reason": "Món này giữ lại để chơi"}
-	if not _take(l, item): return {"ok": false, "reason": "Không có món này"}
+	if not take(l, item): return {"ok": false, "reason": "Không có món này"}
 	l.xu += int(D.ITEMS[item].price)
 	return {"ok": true}
 
@@ -79,7 +81,7 @@ static func pick_stones(l: Dictionary, spot: Dictionary, t: float) -> Dictionary
 	if w == INF: return {"ok": false, "reason": "Hòn đá này nhặt rồi"}
 	if w > 0: return {"ok": false, "reason": "Đống sỏi này hết rồi, %d giây nữa quay lại nhé" % ceili(w)}
 	var item := "da-quan" if spot.kind == "big" else "soi"; var n := 1 if spot.kind == "big" else 5
-	_give(l, item, n); l.picked[spot.id] = t
+	give(l, item, n); l.picked[spot.id] = t
 	return {"ok": true, "item": item, "n": n}
 
 
@@ -91,7 +93,7 @@ static func plot_state(D: Dictionary, l: Dictionary, id: String, t: float) -> Di
 
 static func plant(D: Dictionary, l: Dictionary, id: String, seed: String, t: float) -> Dictionary:
 	if plot_state(D, l, id, t).stage != "empty": return {"ok": false, "reason": "Ô đất đang có cây"}
-	if not D.CROPS.has(seed) or not _take(l, seed): return {"ok": false, "reason": "Chưa có hạt giống, mua ở chợ nhé"}
+	if not D.CROPS.has(seed) or not take(l, seed): return {"ok": false, "reason": "Chưa có hạt giống, mua ở chợ nhé"}
 	l.plots[id] = {"seed": seed, "at": t}
 	return {"ok": true}
 
@@ -100,7 +102,7 @@ static func harvest(D: Dictionary, l: Dictionary, id: String, t: float) -> Dicti
 	var st := plot_state(D, l, id, t)
 	if st.stage != "ripe": return {"ok": false, "reason": ("Còn %d giây nữa mới thu hoạch được" % ceili(st.left)) if st.stage == "growing" else "Ô đất trống"}
 	var crop: String = D.CROPS[st.seed].grows
-	_give(l, crop, 2); l.plots.erase(id)
+	give(l, crop, 2); l.plots.erase(id)
 	return {"ok": true, "item": crop, "n": 2}
 
 
@@ -108,7 +110,7 @@ static func fish(l: Dictionary, r := -1.0) -> Dictionary:
 	if r < 0: r = randf()
 	for f in FISH:
 		if r < f[1]:
-			_give(l, f[0]); return {"ok": true, "item": f[0]}
+			give(l, f[0]); return {"ok": true, "item": f[0]}
 		r -= f[1]
 	return {"ok": false, "reason": "Cá sẩy mất rồi!"}
 
@@ -116,7 +118,7 @@ static func fish(l: Dictionary, r := -1.0) -> Dictionary:
 ## Every third gift to the same villager brings 5 xu back.
 static func gift(D: Dictionary, l: Dictionary, npc: String, item: String) -> Dictionary:
 	if D.ITEMS.get(item, {}).get("keep", false): return {"ok": false, "reason": "Món này giữ lại để chơi"}
-	if not _take(l, item): return {"ok": false, "reason": "Không có món này"}
+	if not take(l, item): return {"ok": false, "reason": "Không có món này"}
 	l.friends[npc] = int(l.friends.get(npc, 0)) + 1
 	var back: bool = l.friends[npc] % 3 == 0
 	if back: l.xu += 5
@@ -165,3 +167,10 @@ static func progress(D: Dictionary, l: Dictionary, kind: String, by := 1, day :=
 		l.daily.paid = true; xu += 5; line += ", thêm 5 xu vì xong cả ba!"
 	l.xu += xu
 	return {"xu": xu, "line": line}
+
+
+## A finished game counts for today's goals; a win pays 5 xu.
+static func game_done(won: bool) -> void:
+	var D: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DATA)); var l := load_life(D)
+	if won: l.xu += 5
+	progress(D, l, "game"); save(l)

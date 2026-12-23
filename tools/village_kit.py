@@ -314,8 +314,8 @@ def pagoda():
         for h in (0.35, 0.7): p.append((cube((a, b, F + h), (w, d, 0.08)), RED, 1.0))
     for x, y in [(sx * 2.3, sy * 2.3) for sx in (-1, 1) for sy in (-1, 1)] + [(-0.7, -2.3), (0.7, -2.3)]: p.append((cube((x, y, F + 0.42), (0.14, 0.14, 0.84)), RED, 1.0))
     n = 10
-    for k in range(n): h = F * (n - k) / (n + 1); p.append((cube((0, -2.65 - k * 0.46, h / 2 - 0.15), (1.5, 0.47, h + 0.3)), STONE, 1.0))
-    for sx in (-1, 1): p.append((slab([(sx * 0.85 - 0.11, -7.2, 0.55), (sx * 0.85 + 0.11, -7.2, 0.55), (sx * 0.85 + 0.11, -2.4, F + 0.35), (sx * 0.85 - 0.11, -2.4, F + 0.35)], 0.5), STONE, 1.0))
+    for k in range(n): h = F * (n - k) / (n + 1); p.append((cube((0, -2.6 - k * 0.35, h / 2 - 0.15), (1.5, 0.36, h + 0.3)), STONE, 1.0))
+    for sx in (-1, 1): p.append((slab([(sx * 0.85 - 0.11, -5.95, 0.55), (sx * 0.85 + 0.11, -5.95, 0.55), (sx * 0.85 + 0.11, -2.4, F + 0.35), (sx * 0.85 - 0.11, -2.4, F + 0.35)], 0.5), STONE, 1.0))
     body = new_obj('chua', p)
     r = new_obj('roof', [(b, TILE, 2.0) for b in hip_roof(2.75, F + 1.95, 1.9, 0.75, 0.14, 0.5)] + [(cyl((0, 0, F + 3.88), 0.13, 1.8, 8, axis='X'), TILE, 1.0)] + [(cyl((sx * 0.85, 0, F + 4.08), 0.12, 0.5, 6, 0.04), GOLD, 1.0) for sx in (-1, 1)] + [(cyl((0, 0, F + 4.1), 0.2, 0.26, 10, 0.05), GOLD, 1.0)]); r.parent = body
     export('chua', [body, r])

@@ -148,12 +148,15 @@ def ball(m, c, r, col, squash=1.0, seg=8): # a small smooth fruit
         for j in range(seg): d = V(math.sin(a) * math.cos(j * TAU / seg), math.cos(a), math.sin(a) * math.sin(j * TAU / seg)); P.append(V(*c) + d * r * V(1, squash, 1)); N.append(d)
     I = [t for i in range(4) for j in range(seg) for t in ((i * seg + j, i * seg + (j + 1) % seg, (i + 1) * seg + j), (i * seg + (j + 1) % seg, (i + 1) * seg + (j + 1) % seg, (i + 1) * seg + j))]
     I = [t for t in I if len({tuple(np.round(P[q], 5)) for q in t}) == 3]; k = hexc(col); N = np.array(N); m.add(P, N, k * (0.72 + 0.28 * (N[:, 1:2] * 0.5 + 0.5)), I)
-def cau(seed, h=8.2): # areca palm: straight as a pole, a small neat crown, a green neck
-    r = np.random.default_rng(seed); m = Mesh(); n = 15; t = np.linspace(0, 1, n); path = np.stack([0.10 * np.sin(t * 2.2), h * t, 0 * t], 1)
-    a, b = hexc('#a99a7c'), hexc('#cbbd9b'); tube(m, path, (0.125 - 0.03 * t) * np.where(np.arange(n) % 2, 1, 1.07), [mix(a, b, j % 2) for j in range(n)], 8)
-    top = path[-1]; tube(m, [top, top + V(0, .4, 0), top + V(0, .95, 0)], [0.105, 0.135, 0.07], [hexc('#6fa83e'), hexc('#8cc04a'), hexc('#8cc04a')], 8)
-    for i in range(8): frond(m, top + V(0, 0.9, 0), i * 2.399, 0.95 if i < 5 else 1.25, r.uniform(1.5, 1.75), 1.9, 0.62, 10, '#4c9a3a', '#86c44a')
-    for i in range(6): ball(m, top + V(math.cos(i) * 0.2, -0.05 - 0.07 * (i % 3), math.sin(i) * 0.2), 0.075, '#e08a35', 1.25, 6)
+def cau(seed, h=4.3): # areca palm: a slim straight trunk, green-grey with pale rings, a green neck, a crown low enough to be seen
+    r = np.random.default_rng(seed); m = Mesh(); n = 9; bark, old, ring = hexc('#8fa35c'), hexc('#a58f66'), hexc('#ece3bd'); at_ = lambda u: V(0.10 * math.sin(u * 2.2), h * u, 0); R = lambda u: (0.125 - 0.03 * u) * (1 + .5 * math.exp(-u * 14))
+    if LOW == 2: tube(m, [at_(0), at_(.5), at_(1)], [R(0), R(.5), R(1)], [old, bark, bark], 3)
+    else:
+        for j in range(n): # a length of trunk, then a raised pale ring
+            a, b = j / n, (j + .86) / n; c = mix(old, bark, min(1, a * 1.6)); tube(m, [at_(a), at_(b)], [R(a), R(b)], [c, c * 1.06], 7, False); tube(m, [at_(b), at_((j + 1) / n)], [R(b) * 1.16] * 2, ring, 7, True)
+    top = at_(1); tube(m, [top, top + V(0, .35, 0), top + V(0, .85, 0)], [0.11, 0.14, 0.07], [hexc('#6fa83e'), hexc('#8cc04a'), hexc('#8cc04a')], 8)
+    for i in range(8): frond(m, top + V(0, 0.8, 0), i * 2.399, 0.85 if i < 5 else 1.2, r.uniform(1.45, 1.7), 2.0, 0.62, 10, '#4c9a3a', '#86c44a')
+    for i in range(9): ball(m, top + V(math.cos(i) * 0.24, -0.02 - 0.09 * (i % 3), math.sin(i) * 0.24), 0.09, '#ef8f35', 1.25, 6)
     return m
 def banana_leaf(m, at, yaw, rise, L, droop, W, r, young=False):
     n = (7, 4, 3)[LOW]; n0 = len(m.p); P, S = arc(at, yaw, rise, L, droop, n); s = np.linspace(0, 1, n); a, b, rib = (hexc(c) for c in (('#8fc63f', '#b9dd5c', '#dbe98f') if young else ('#4c9f38', '#86c944', '#cfe37e')))
@@ -284,7 +287,7 @@ def sen(seed): # lotus: round pads on the water, two flowers
 
 MANGO = ('#2f7437', '#4f9a3e', '#8cc650'); DEEP = ('#35703a', '#559447', '#8fc258')
 PLANTS = {
-    'dua-1': lambda: dua(1), 'dua-2': lambda: dua(5, 8.6, 1.6), 'cau-1': lambda: cau(2), 'cau-2': lambda: cau(8, 7.2),
+    'dua-1': lambda: dua(1), 'dua-2': lambda: dua(5, 8.6, 1.6), 'cau-1': lambda: cau(2), 'cau-2': lambda: cau(8, 3.8),
     'chuoi-1': lambda: chuoi(3), 'chuoi-2': lambda: chuoi(21), 'tre-1': lambda: tre(4), 'tre-2': lambda: tre(14, 9), 'tre-xa': lambda: tre(4, 8, True),
     'xoai': lambda: tree(1, 2.6, 1.75, .85, MANGO, '#f3a92f'), 'cay-tron': lambda: tree(6, 2.6, 1.7, .95), 'da': lambda: tree(3, 5.6, 4.6, .55, DEEP, None, 6, .28, .85, 420, 9, .85),
     'bui-1': lambda: bush(1), 'bui-2': lambda: bush(5, .72, '#f2708f'), 'bui-3': lambda: bush(9, .62, '#ffd84a', .8), 'rao-dam-but': lambda: hedge(2), 'rao-xanh': lambda: hedge(7, flower='#f7a8c0'),

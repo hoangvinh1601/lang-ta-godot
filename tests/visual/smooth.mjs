@@ -10,8 +10,8 @@ const [dir, out, seconds = 60] = process.argv.slice(2), S = JSON.parse(readFileS
 mkdirSync(out, { recursive: true });
 const site = await serve(dir), browser = await launch();
 const { page, errors } = await open(browser, site.url + S.query, { width: 960, height: 540, saved: S.saved });
-if (S.click) { await page.waitForFunction(() => window.__step); await page.click(S.click); }
-let ready = false; for (let i = 0; i < 900 && !ready; i++) { ready = await page.evaluate((q) => { __step(2, 0); try { return !!eval(q); } catch { return false; } }, S.ready); await page.waitForTimeout(50); }
+await page.waitForFunction(() => window.__step);
+let ready = false; for (let i = 0; i < 900 && !ready; i++) { ready = await page.evaluate(([q, c]) => { __step(2, 0); const b = c && document.querySelector(c); if (c && (!b || b.disabled)) return false; try { if (!eval(q)) return false; } catch { return false; } if (b) b.click(); return true; }, [S.ready, S.click]); await page.waitForTimeout(50); }
 const why = ready ? [] : ['không mở được game'];
 await page.evaluate(() => __step(180, 2)); writeFileSync(`${out}/man-ban-xuat.png`, await page.screenshot());
 await page.evaluate(() => {

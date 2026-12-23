@@ -69,7 +69,7 @@ def candidate(site, dist, id, smooth=None):
     os.makedirs(f'{site}/b', exist_ok=True); open(f'{site}/.nojekyll', 'w').close(); adopt(site)
     if os.path.exists(f'{site}/b/{id}'): shutil.rmtree(f'{site}/b/{id}')
     shutil.copytree(dist, f'{site}/b/{id}')
-    point(site, 'thu', id, f'bản thử {id}'); write(f'{site}/thu/ban.json', {'id': id, 'date': time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime()), 'rough': read(smooth, {}).get('why', []) if smooth else ['chưa đo độ mượt']})
+    point(site, 'thu', id, f'bản thử {id}'); write(f'{site}/thu/ban.json', {'id': id, 'date': time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime()), 'rough': read(smooth or '', {}).get('why', ['chưa đo độ mượt'])})
     if not os.path.exists(f'{site}/ban.json'): first = {'version': '0.18.0', 'id': id, 'date': time.strftime('%Y-%m-%d')}; write(f'{site}/phien-ban.json', [first]); go_live(site, first)  # a new site has no live build yet
     prune(site)
 

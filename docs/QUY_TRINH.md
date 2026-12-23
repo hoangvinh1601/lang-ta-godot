@@ -1,0 +1,36 @@
+# Quy trình làm, kiểm và phát hành
+
+Hai repo (web và Godot) đi cùng một đường. File này giống nhau ở cả hai repo.
+
+```
+nhánh riêng → chốt tự động → gộp vào main → link thử /thu/ → bạn xem → bấm release → link chính
+                                                                      bấm rollback ← có lỗi
+```
+
+## 1. Làm trên nhánh riêng
+Lấy `main` mới nhất, làm trên nhánh, đẩy lên. Sửa lỗi thì viết bài kiểm đỏ vì đúng lỗi đó trước khi sửa.
+
+## 2. Chốt tự động (`.github/workflows/ci.yml`)
+| Chốt | Đỏ khi |
+|---|---|
+| rules | luật chơi, dữ liệu lưu, máy chủ sai; tầng code gọi ngược; có dòng lỗi trong log |
+| pictures + look | đồ vật bị cắt mất một phần, nhân vật bị che, chữ hoặc nút lòi ra ngoài hay bị đè, màn hình trống, vẽ quá nặng, hoặc hình khác ảnh đã duyệt |
+| package (Godot) | không xuất được, hoặc gói xuất ra không mở được |
+| smooth | 60 giây đi quanh làng trên máy yếu giả lập bị khựng. Bản khựng vẫn lên được link thử nhưng **không phát hành được** |
+
+Mức cho phép nằm ở `tests/visual/budget.json`, các chỗ đi chụp ở `tests/visual/tour.json`. Không nới mức để cho qua; mức sai thì sửa ở một commit riêng có ghi lý do. Có lỗi hình mới ở chỗ chưa ai chụp thì thêm chỗ đó vào `tour.json`.
+
+**Cố ý đổi hình:** tải `sheet.jpg` ở mục Artifacts của lần chạy (trái: ảnh đã duyệt, phải: bây giờ). Đúng ý thì đẩy một commit có chữ `[ảnh mới]` lên nhánh: máy chụp lại, lưu ảnh duyệt mới và GitHub hiện trước/sau. Ảnh có lỗi khác thì không được duyệt. Trên `main` không duyệt được.
+
+## 3. Link thử
+`main` xanh thì bản đó tự lên `/thu/`. `/thu/anh.jpg` là bảng ảnh của bản đó. Link chính chưa đổi.
+
+## 4. Phát hành và quay lại
+- **Phát hành:** Actions → release → nhập số phiên bản. Link chính trỏ tới đúng các file vừa thử, không dựng lại. Gói được cất vào Releases.
+- **Quay lại:** Actions → rollback (để trống là bản liền trước, hoặc nhập số phiên bản). Quay lại trước, tìm nguyên nhân sau.
+- Số phiên bản hiện trong Cài đặt của game.
+
+## 5. Luật an toàn
+- Không mở game trên máy hay trình duyệt của chủ dự án khi họ chưa đồng ý cho đúng lần đó.
+- Phát hành lên link chính cần chủ dự án đồng ý.
+- Máy ảo không thay được máy thật: trước bản lớn, thử trên một điện thoại và một máy tính thật, ghi vào `docs/PLAYTEST.md` của bản web.

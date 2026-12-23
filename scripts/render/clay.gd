@@ -36,7 +36,9 @@ static func light(on: Node, prefs: Node) -> Dictionary:
 	env.glow_enabled = true; env.glow_intensity = 0.3; env.glow_bloom = 0.03; env.glow_hdr_threshold = 1.1; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	var sun := DirectionalLight3D.new(); sun.light_color = Color("#ffe8c4"); sun.light_energy = 1.15; sun.position = Vector3(18, 30, 12); sun.basis = Basis.looking_at(-sun.position)
 	sun.shadow_enabled = prefs == null or prefs.shadows(); sun.directional_shadow_max_distance = 60; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.shadow_blur = 1.4
-	if prefs: prefs.level_changed.connect(func(): if is_instance_valid(sun): sun.shadow_enabled = sun.shadow_enabled and prefs.shadows())
+	if prefs:
+		var follow := func(): sun.shadow_enabled = prefs.shadows()
+		prefs.level_changed.connect(follow); sun.tree_exiting.connect(func(): prefs.level_changed.disconnect(follow))
 	on.add_child(sun)
 	return {"env": env, "sun": sun}
 

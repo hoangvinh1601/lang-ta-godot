@@ -11,8 +11,8 @@ var _scroll := Scroll.new()
 var _wide: float
 
 
-func _init(title: String, back: Callable, backdrop: Control, back_text := "‹ Về", wide := 560.0) -> void:
-	_wide = wide; add_child(backdrop); backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+func _init(title: String, back: Callable, back_text := "‹ Về", wide := 560.0) -> void:
+	_wide = wide; var backdrop := Style.background(); add_child(backdrop); backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bar := HBoxContainer.new(); bar.add_theme_constant_override("separation", 10)
 	if back.is_valid(): bar.add_child(Style.button(back_text, back))
 	bar.add_child(Style.chip(title, 24)); _scroll.box.add_child(bar)

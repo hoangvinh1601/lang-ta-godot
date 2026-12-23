@@ -13,12 +13,16 @@ func _init() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	for f in ["life.json", "avatar.json", "settings.json"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
 	FileAccess.open("user://avatar.json", FileAccess.WRITE).store_string("{}") # has been here before: no creator
+	DirAccess.copy_absolute(ProjectSettings.globalize_path("res://tests/visual/life.json"), ProjectSettings.globalize_path("user://life.json")) # a garden that is ripe, a house with furniture
 	var main: Node = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate(); root.add_child(main)
 	var v = main.village_node
 	while v == null or not v.open:
 		await process_frame; v = main.village_node
 		if main.prefs: main.prefs.set_process(false) # drawing in software is slow: that must not lower the level the pictures show
-	await process_frame; main.village_screen.enter(); await _run(420) # until the line about the keys has gone, or a picture shows it half faded
+	await process_frame; main.village_screen.enter()
+	if part[0] == "0": # the first moments: the line about the keys and the button for what is near, both there
+		await _goto(v, {"x": -4.2, "z": 22.3, "yaw": 270}); paused = true; await _snap("man-mo-lang"); info.screens["mo-lang"] = {"ui": _off_screen(main)}; paused = false
+	v.first_steps.emit(); await _run(60) # the line about the keys goes, or a picture shows it half faded
 	var tour: Array = JSON.parse_string(FileAccess.get_file_as_string("res://tests/visual/tour.json"))
 	for i in tour.size():
 		if i % int(part[1]) == int(part[0]): await _spot(main, v, tour[i])
@@ -40,12 +44,13 @@ func _snap(name: String) -> void:
 
 
 func _goto(v, s: Dictionary) -> void:
-	v.pos = Vector3(s.x, 0, s.z); v.yaw = deg_to_rad(s.yaw); v.face = v.yaw; v.player.rotation.y = v.yaw; v.follow.reset(); v.t = 40.0
+	v.stop_act(); v.pos = Vector3(s.x, 0, s.z); v.yaw = deg_to_rad(s.yaw); v.face = v.yaw; v.player.rotation.y = v.yaw; v.follow.reset(); v.t = 40.0
 	await _run(45)
 
 
 func _spot(main: Node, v, s: Dictionary) -> void:
 	await _goto(v, s)
+	if s.has("do"): main.find_child("hud", true, false).do_act(); await _run(int(s.do * 30))
 	paused = true
 	var P := Performance
 	await _snap(s.id)
@@ -64,7 +69,7 @@ func _spot(main: Node, v, s: Dictionary) -> void:
 	print(s.id, " draws ", row.draws, " tris ", row.tris, " ui ", row.ui)
 
 
-## Words and buttons that stick out of the window.
+## Words and buttons that stick out of the window or lie on each other.
 func _off_screen(n: Node) -> Array:
 	var bad := []; var view := Rect2(Vector2.ZERO, root.get_visible_rect().size).grow(1.0)
 	for c in n.find_children("*", "Control", true, false):
@@ -73,6 +78,10 @@ func _off_screen(n: Node) -> Array:
 		var clip := false; var q: Node = c.get_parent()
 		while q: clip = clip or q is ScrollContainer; q = q.get_parent()
 		if not clip and not view.encloses(c.get_global_rect()): bad.append("lòi ra ngoài: %s %s" % [c.text.left(40) if "text" in c else c.name, c.get_global_rect()])
+	var on: Array = n.find_children("*", "Control", true, false).filter(func(c): return c.is_visible_in_tree() and (c is BaseButton or c is Label and c.text.strip_edges() != "" or c.name == "minimap") and c.modulate.a > 0.1)
+	for i in on.size(): for k in range(i + 1, on.size()):
+		var both: Rect2 = on[i].get_global_rect().intersection(on[k].get_global_rect())
+		if both.size.x > 6 and both.size.y > 6 and not on[i].is_ancestor_of(on[k]) and not on[k].is_ancestor_of(on[i]): bad.append("đè lên nhau: %s và %s" % [on[i].get("text"), on[k].get("text")])
 	return bad
 
 

@@ -52,9 +52,9 @@ func tick(now: float, dt: float, pos: Vector3, reach: float, out: bool) -> void:
 			if not e.has("tag"): e.tag = _label(e.body, 2.35, 44)
 			var far: bool = Vector2(q.x - pos.x, q.z - pos.z).length() > 16
 			var bub = e.body.get_meta("bubble") if e.body.has_meta("bubble") else null
-			e.tag.visible = tags and not far and not (bub and bub.visible)
+			e.tag_on = tags and out and not far and not (bub and bub.visible)
 			var tag_text: String = ("Đang %s · %ds" % [e.n.activity.name, ceili(act.left)]) if act.busy else "%s rảnh, lại nói chuyện" % e.n.name
-			if e.tag.visible and e.tag.text != tag_text: e.tag.text = tag_text # a new text rebuilds the label: only when it changes
+			if e.tag_on and e.tag.text != tag_text: e.tag.text = tag_text # a new text rebuilds the label: only when it changes
 	for who in [me] + npcs.map(func(x): return x.body):
 		if who.has_meta("bubble"):
 			var b: Label3D = who.get_meta("bubble")
@@ -68,9 +68,9 @@ func dress(now: Dictionary) -> void:
 
 
 func _you() -> Node3D:
-	var body := Look.person(look, 3.0, _paint); Clay.blob(body)
+	var body := Look.person(look, 3.0, _paint); var mark := Node3D.new(); mark.name = "mark"; body.add_child(mark); Clay.blob(mark) # what lies on the ground under you
 	var ring := TorusMesh.new(); ring.inner_radius = 0.66; ring.outer_radius = 0.74; ring.rings = 32; ring.ring_segments = 6 # which one is you
-	var o := world.group([[world.shape(ring, "#ffd54a"), Transform3D(Basis.from_scale(Vector3(1, 0.4, 1)), Vector3(0, 0.05, 0))]]); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.name = "ring"; body.add_child(o)
+	var o := world.group([[world.shape(ring, "#ffd54a"), Transform3D(Basis.from_scale(Vector3(1, 0.4, 1)), Vector3(0, 0.05, 0))]]); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.name = "ring"; mark.add_child(o)
 	return body
 
 
@@ -101,6 +101,27 @@ func _label(parent: Node3D, y: float, size := 46) -> Label3D:
 	l.width = 520; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.position.y = y; l.pixel_size = 0.0055
 	parent.add_child(l)
 	return l
+
+
+## After the camera has moved: a name shows only whole, clear of the window's edges and of what lies on it (the buttons, the
+## map); what somebody says slides back into the window instead.
+func fit_words(cam: Camera3D, window: Vector2, covered: Array) -> void:
+	for e in npcs:
+		if not e.has("tag"): continue
+		var r := _on_screen(cam, window, e.tag); e.tag.visible = e.tag_on and r.has_area() and Rect2(Vector2.ZERO, window).encloses(r) and not covered.any(func(c): return c.intersects(r))
+	for who in [me] + npcs.map(func(x): return x.body):
+		if not who.has_meta("bubble") or not who.get_meta("bubble").visible: continue
+		var b: Label3D = who.get_meta("bubble"); var r := _on_screen(cam, window, b); if not r.has_area(): continue
+		var x := r.position.x - b.offset.x * b.pixel_size * r.size.x / b.get_aabb().size.x; var to := clampf(x, 8.0, maxf(8.0, window.x - r.size.x - 8.0))
+		var push := (to - x) * b.get_aabb().size.x / r.size.x / b.pixel_size
+		if absf(push - b.offset.x) > 6.0 or (push == 0.0 and b.offset.x != 0.0): b.offset.x = push # moving it rebuilds the words: only when it matters
+
+
+## Where a line of words is in the window; empty when it is behind you.
+func _on_screen(cam: Camera3D, window: Vector2, l: Label3D) -> Rect2:
+	var at := l.global_position; if cam.is_position_behind(at): return Rect2()
+	var a := l.get_aabb(); var k := window.y / (2.0 * tan(deg_to_rad(cam.fov) / 2) * maxf(0.1, -cam.to_local(at).z)); var p := cam.unproject_position(at)
+	return Rect2(p.x + a.position.x * k, p.y - a.end.y * k, a.size.x * k, a.size.y * k)
 
 
 ## Show a line over a villager (by id) or over the player ("me") for some seconds.

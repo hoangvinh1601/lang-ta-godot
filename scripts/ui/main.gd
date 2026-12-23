@@ -33,7 +33,6 @@ var village_node: Node3D: ## the village itself, once it has been opened
 var screen: Control ## what is on instead of the village, or null
 var session = null
 var prefs: Node
-var _still: ImageTexture ## the village as you left it, small: behind the menus it looks out of focus
 var _smoke := -1
 
 
@@ -86,19 +85,7 @@ func village() -> void:
 
 # --- menus -------------------------------------------------------------------------------------------
 func _page(title: String, back: Callable, back_text := "‹ Về") -> VBoxContainer:
-	var p := Page.new(title, back, _backdrop(), back_text); _swap(p); return p.box
-
-
-## The village behind a menu: one small picture of it, taken as you leave, not the village itself drawn all the while.
-func _backdrop() -> Control:
-	if village_screen and village_screen.is_inside_tree() and DisplayServer.get_name() != "headless":
-		var im := get_viewport().get_texture().get_image()
-		while im.get_height() > 60: im.shrink_x2() # out of focus: small, then larger again in soft steps
-		for k in 3: im.resize(im.get_width() * 2, im.get_height() * 2, Image.INTERPOLATE_BILINEAR)
-		_still = ImageTexture.create_from_image(im)
-	if _still == null: return Style.background()
-	var t := TextureRect.new(); t.texture = _still; t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; t.modulate = Color(0.78, 0.86, 0.8)
-	return t
+	var p := Page.new(title, back, back_text); _swap(p); return p.box
 
 
 ## All the games.
@@ -185,12 +172,12 @@ func settings(back: Callable) -> void:
 	var sure := HFlowContainer.new(); sure.visible = false; box.add_child(sure)
 	var ask := func(on: bool) -> void: wipe.visible = not on; sure.visible = on
 	wipe.pressed.connect(ask.bind(true)); sure.add_child(Style.button("Thôi, giữ lại", ask.bind(false), true))
-	sure.add_child(Style.button("Xoá hết nhân vật, xu, đồ đạc", func(): Store.wipe(); ask.call(false); _toast("Đã xoá cài đặt và dữ liệu chơi")))
+	sure.add_child(Style.button("Xoá hết nhân vật, xu, đồ đạc", func(): Store.wipe(); village_screen.free(); village_screen = null; player_name = Avatar.DEFAULT.name; ask.call(false); _toast("Đã xoá cài đặt và dữ liệu chơi")))
 
 
 ## Tạo nhân vật: the same choices as the web build; Xong goes back to the village wearing the new look.
 func creator() -> void:
-	var c := Creator.new(_backdrop()); c.closed.connect(village); c.done.connect(func(av): player_name = av.name; village()); _swap(c)
+	var c := Creator.new(); c.closed.connect(village); c.done.connect(func(av): player_name = av.name; village()); _swap(c)
 
 
 func _online(hello: Dictionary) -> void:

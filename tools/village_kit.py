@@ -73,31 +73,23 @@ def poly(pts):  # one face from points (closed outline)
         vs = [bm.verts.new(p) for p in pts]; bm.faces.new(vs)
     return b
 
-def slab(quad, t):  # a quad given by 4 corners, thickened downwards along its normal by t
+def sheet(low, high, t):  # one roof slope: points along its lower and upper edge, left to right, thickened along the slope's normal by t. One piece, so no seam shows; the underside is a copy of the top, so it never comes out through it
     def b(bm):
-        top = [bm.verts.new(p) for p in quad]
-        n = (Vector(quad[1]) - Vector(quad[0])).cross(Vector(quad[3]) - Vector(quad[0])).normalized()
-        bot = [bm.verts.new(Vector(p) - n * t) for p in quad]
-        bm.faces.new(top); bm.faces.new(list(reversed(bot)))
-        for i in range(4):
-            j = (i + 1) % 4; bm.faces.new([top[i], bot[i], bot[j], top[j]])
+        n = (Vector(low[1]) - Vector(low[0])).cross(Vector(high[0]) - Vector(low[0])).normalized() * t; edge = [*low, *reversed(high)]; m = len(edge)
+        top = [bm.verts.new(p) for p in edge]; bot = [bm.verts.new(Vector(p) - n) for p in edge]
+        for i in range(len(low) - 1):
+            for k in ((i, i + 1, m - 2 - i), (i, m - 2 - i, m - 1 - i)): bm.faces.new([top[q] for q in k]); bm.faces.new([bot[q] for q in reversed(k)])
+        for i in range(m): bm.faces.new([top[i], bot[i], bot[(i + 1) % m], top[(i + 1) % m]])
     return b
+def slab(quad, t): return sheet(quad[:2], [quad[3], quad[2]], t)
 
 def gable_roof(w, d, y_eave, rise, over, thick, curl=0.0):
     """Two sloped slabs meeting at a ridge along x. curl lifts the four corners (đầu đao on the đình)."""
     x0, x1 = -w / 2 - over, w / 2 + over; z_r = y_eave + rise
     yf, yb = -d / 2 - over, d / 2 + over
-    front = [(x0, yf, y_eave + curl), (x1, yf, y_eave + curl), (x1, 0, z_r), (x0, 0, z_r)]
-    back = [(x1, yb, y_eave + curl), (x0, yb, y_eave + curl), (x0, 0, z_r), (x1, 0, z_r)]
-    parts = [slab(front, thick), slab(back, thick)]
-    if curl:  # the middle of each eave stays low: split each slope in three so the corners rise
-        parts = []
-        xs = [x0, x0 + (x1 - x0) * 0.2, x1 - (x1 - x0) * 0.2, x1]
-        for a, b2 in zip(xs[:-1], xs[1:]):
-            ca = curl if a == x0 else 0; cb = curl if b2 == x1 else 0
-            parts.append(slab([(a, yf, y_eave + ca), (b2, yf, y_eave + cb), (b2, 0, z_r), (a, 0, z_r)], thick))
-            parts.append(slab([(b2, yb, y_eave + cb), (a, yb, y_eave + ca), (a, 0, z_r), (b2, 0, z_r)], thick))
-    return parts
+    eave = [(x0, curl), (x0 + (x1 - x0) * 0.2, 0), (x1 - (x1 - x0) * 0.2, 0), (x1, curl)] if curl else [(x0, 0), (x1, 0)]  # the middle of a curled eave stays low, the corners rise
+    front = [(x, yf, y_eave + up) for x, up in eave]; back = [(x, yb, y_eave + up) for x, up in reversed(eave)]; ridge = [(x, 0, z_r) for x, _ in eave]
+    return [sheet(front, ridge, thick), sheet(back, ridge[::-1], thick)]
 
 def gable_ends(w, d, y_eave, rise):  # the triangles of wall under the roof at each end
     out = []
@@ -218,6 +210,17 @@ def dinh():
     for sx in (-1, 1): p += flower_pot(sx * 2.6, -d / 2 - 1.5, 0.0, 1 + sx)  # potted kumquats by the steps, as at Tết
     p.append((cube((0, -d / 2 - 0.05, 3.55), (3.0, 0.12, 0.7)), RED, 1.0))  # board over the door (bức hoành)
     p.append((cube((0, -d / 2 - 0.12, 3.55), (2.6, 0.04, 0.5)), GOLD, 1.0))
+    # inside: the altar at the back under its board, with incense, fruit and two red lanterns; mats to sit on; the drum in the corner
+    p += [(cube((0, 2.55, 1.28), (3.4, 0.9, 1.1)), WOOD, 1.0), (cube((0, 2.55, 1.86), (3.6, 1.0, 0.07)), RED, 1.0), (cyl((0, 2.55, 2.04), 0.2, 0.3, 10, 0.26), GOLD, 1.0)]
+    for k, x in enumerate((-1.1, -0.6, 0.6, 1.1)): p.append((cyl((x, 2.5, 1.99), 0.14, 0.2, 8, 0.1), FRUIT[k], 1.0))
+    p += [(cube((0, 3.28, 3.0), (3.0, 0.06, 0.7)), RED, 1.0), (cube((0, 3.24, 3.0), (2.6, 0.04, 0.45)), GOLD, 1.0)]
+    for sx in (-1, 1):
+        p += lantern(sx * 2.3, 2.6, 3.5, 0.5)
+        p += [(cube((sx * 1.5, -0.4, 0.745), (1.7, 2.6, 0.03)), BAMBOO, 1.0), (cube((sx * 1.5, -0.4, 0.75), (1.45, 2.35, 0.035)), CLOTH[2], 1.0)]
+    p.append((cyl((3.9, 2.0, 1.55), 0.55, 0.8, 14, axis='X'), RED, 1.0))
+    for x in (3.48, 4.32): p.append((cyl((x, 2.0, 1.55), 0.48, 0.06, 14, axis='X'), CLOTH[2], 1.0))
+    for x in (3.6, 4.2):
+        for y in (1.5, 2.5): p.append((cube((x, y, 1.05), (0.1, 0.1, 0.65)), WOOD, 1.0))
     body = new_obj('dinh', p)
     roof = [(b, TILE, 2.0) for b in gable_roof(w, d, 3.93, 2.4, 1.6, 0.18, curl=0.7)]
     roof.append((cyl((0, 0, 6.38), 0.2, w + 3.0, 8, axis='X'), TILE, 1.0))
@@ -282,7 +285,7 @@ mb = new_obj('mieu', mieu); mr = new_obj('roof', [(b, TILE, 2.0) for b in gable_
 export('mieu', [mb, mr])
 kiln = [(cyl((0, 0, 1.0), 1.8, 2.0, 14, 1.3), BRICK, 1.5), (cyl((0, 0, 2.3), 1.3, 0.6, 14, 0.5), BRICK, 1.5), (cyl((0, 0, 3.0), 0.3, 1.4, 8, 0.25), BRICK, 1.0), (cube((0, -1.55, 0.55), (0.9, 0.5, 1.1)), DARK, 1.0)]
 export('lo-gom', [new_obj('lo-gom', kiln)])
-stage = [(cube((0, 0, 0.5), (7.0, 5.0, 1.0)), PLANK, 1.5)] + [(cyl((sx * 3.3, sy * 2.3, 2.6), 0.14, 3.2, 8), RED, 1.0) for sx in (-1, 1) for sy in (-1, 1)] + [(cube((0, 2.45, 2.6), (6.6, 0.1, 3.2)), CLOTH[0], 1.0), (cube((0, -2.3, 4.25), (7.0, 0.14, 0.5)), RED, 1.0)]
+stage = [(cube((0, 0, 0.5), (7.0, 5.0, 1.0)), PLANK, 1.5)] + [(cyl((sx * 3.3, sy * 2.3, 2.6), 0.14, 3.2, 8), RED, 1.0) for sx in (-1, 1) for sy in (-1, 1)] + [(cube((0, 2.45, 2.6), (6.6, 0.1, 3.2)), CLOTH[0], 1.0), (cube((0, -2.3, 4.25), (7.0, 0.14, 0.5)), RED, 1.0)] + [(cube((0, -2.5 - 0.35 * k - 0.175, (0.75 - 0.25 * k) / 2), (2.4, 0.35, 0.75 - 0.25 * k)), PLANK, 1.2) for k in range(3)]
 sb = new_obj('san-khau', stage); sr = new_obj('roof', [(b, TILE, 2.0) for b in gable_roof(7.0, 5.0, 4.4, 1.6, 0.6, 0.12, curl=0.4)]); sr.parent = sb
 export('san-khau', [sb, sr])
 sw, sd = 12.0, 5.0
@@ -300,7 +303,7 @@ def hip_roof(half, z, rise, ridge, thick, curl):  # four slopes to a short ridge
         long = turn % 2 == 0; c, s = [(1, 0), (0, 1), (-1, 0), (0, -1)][turn]; R = lambda x, y, h: (x * c - y * s, x * s + y * c, h)
         top = ridge if long else 0.0; back = 0.0 if long else -ridge  # where this side's slope meets the ridge
         eave = [(-half, curl), (-k, 0.0), (k, 0.0), (half, curl)]; tops = [-top, -top * k / half, top * k / half, top]
-        for a in range(3): parts.append(slab([R(eave[a][0], -half, z + eave[a][1]), R(eave[a + 1][0], -half, z + eave[a + 1][1]), R(tops[a + 1], back, z + rise), R(tops[a], back, z + rise)], thick))
+        parts.append(sheet([R(x, -half, z + up) for x, up in eave], [R(x, back, z + rise) for x in tops], thick))
     return parts
 def pagoda():
     F = 3.25; p = [(cyl((0, 0, 1.0), 0.75, 3.4, 14), STONE, 1.0), (cyl((0, 0, 2.6), 0.8, 0.9, 14, 2.1), WOOD, 1.0)]  # the pillar, and the brackets that open like a lotus

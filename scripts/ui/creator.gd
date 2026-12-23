@@ -21,7 +21,7 @@ var _body: VBoxContainer
 var _name: LineEdit
 
 
-func _init(backdrop: Control) -> void: add_child(backdrop); backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+func _init() -> void: var backdrop := Style.background(); add_child(backdrop); backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func _ready() -> void:

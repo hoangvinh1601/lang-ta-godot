@@ -3,7 +3,7 @@ extends SceneTree
 ## The user's rule: whoever stands outside sees a whole, closed house; the room is on the screen only for who is in it.
 ## godot --headless --path . -s tests/rooms.gd   (-- <folder> [place in PROPS]: with pictures, under xvfb)
 const Stick := preload("res://scripts/ui/joystick.gd")
-var v; var hand := Stick.new(); var bad := {}; var shots := ""; var n := 0; var frames := 0; var close := []; var lost := 0; var near := 0
+var v; var hand := Stick.new(); var bad := {}; var shots := ""; var n := 0; var frames := 0; var close := []; var lost := 0; var gone := 0; var tight := 0; var above := 0; var near := 0
 
 
 func _init() -> void:
@@ -37,7 +37,7 @@ func at(P: Dictionary, x: float, z: float) -> Vector3:
 
 func walk(i: int, P: Dictionary, W: Dictionary) -> void:
 	var name := "%s %d (%s, %s)" % [P.kind, i, P.x, P.z]; var x: float = W.w / 2 + 1.2; var z: float = W.d / 2 + 1.6; var off := 0.6 # the school has a post in the middle of its porch
-	var begun := frames; lost = 0; near = 0
+	var begun := frames; lost = 0; near = 0; above = 0; gone = 0
 	still(); v.yaw = v.door.facing(i); v.follow.reset()
 	var back := -z
 	if P.kind == "house": x = 7.4; back = -6.6 # round the hedge; behind it nobody can stand
@@ -54,6 +54,7 @@ func walk(i: int, P: Dictionary, W: Dictionary) -> void:
 	hand.value = Vector2.ZERO; for s in 30: await look(name)
 	if v.door.room >= 0: fault(name + ": you cannot get out")
 	if lost > (frames - begun) * 0.04: fault("%s: hidden in %d of %d frames" % [name, lost, frames - begun])
+	if above > (frames - begun) * 0.01: fault("%s: seen from above, only the hat, in %d frames" % [name, above])
 	if near > (frames - begun) * 0.02: fault("%s: the camera is on top of you in %d frames" % [name, near])
 
 
@@ -87,8 +88,14 @@ func look(name: String) -> void:
 		if room and not within(v.door.room): fault(name + ": its inside is seen from outside")
 		if not room and inside >= 0 and not v.door.going: fault(name + ": you are in it and see it from outside")
 		if v.world.visible == room: fault(name + ": the village and a room together")
-		if v.cam.position.distance_to(v.pos) < 2.2: near += 1; close.append(["close"] + state())
-	if not room and not v.follow.sees(v.pos) and v.follow._score < 10.0: lost += 1; close.append(["hidden"] + state())
+		tight = tight + 1 if v.follow.close else 0 # swinging past a wall you walk along: your head is not drawn, and it is over in a moment
+		if tight == 30: fault(name + ": squeezed against a wall for half a second")
+		if v.cam.position.distance_to(v.pos) < 2.2 and v.player.visible: near += 1; close.append(["close"] + state())
+	if not room and v._blink.color.a < 1.0:
+		var hid: bool = not v.follow.sees(v.pos); gone = gone + 1 if hid else 0
+		if hid: lost += 1; close.append(["hidden"] + state())
+		if gone == 24: fault(name + ": something stands before you for 0.4 seconds")
+		if atan2(v.cam.position.y - v.pos.y - 1.0, Vector2(v.cam.position.x - v.pos.x, v.cam.position.z - v.pos.z).length()) > 0.85: above += 1; close.append(["above"] + state())
 	if shots and frames % 6 == 0:
 		RenderingServer.render_loop_enabled = true; await process_frame; RenderingServer.render_loop_enabled = false
 		root.get_texture().get_image().save_jpg("%s/%04d.jpg" % [shots, n], 0.85); print(n, " ", v.pos.snapped(Vector3.ONE * 0.1), " ", v.door.room, " ", snappedf(v.door.dark, 0.01)); n += 1

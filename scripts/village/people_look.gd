@@ -42,7 +42,8 @@ static func _hex(v) -> Color:
 
 
 static func colours(look: Dictionary) -> Dictionary:
-	var outfit := str(look.get("outfit", "ba-ba")); var plain := outfit in ["ba-lo", "hoc-tro"]; var own := _hex(look.get("shirt", 0x2f80ed))
+	var outfit := str(look.get("outfit", "ba-ba")); var plain := outfit in ["ba-lo", "hoc-tro"] and not look.has("team") # in a match your shirt has the colour of your side, whatever you wear
+	var own := _hex(look.get("shirt", 0x2f80ed))
 	var skin := _hex(look.get("skin", 0xffcfa6)); var hair := _hex(look.get("hair", 0x3b2a1e)); var shirt := _hex(0xfaf7f0) if plain else own
 	var pants := _hex(look.get("pants", PANTS[posmod(int(look.get("variant", 1 if is_female(look) else 0)), PANTS.size())]))
 	match outfit:

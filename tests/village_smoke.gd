@@ -29,7 +29,7 @@ func _init():
 		ui.do_act()
 		for i in 5: await process_frame
 		print(id, ": ", label, " -> xu ", ui.life.xu, " route ", ui.life.get("route"), " home ", ui.life.get("home") != null, " riding ", v.riding)
-	ui._doing.left = 0.01; await process_frame; await process_frame
+	v.act.t = v.act.seconds; await process_frame; await process_frame
 	print("after work xu ", ui.life.xu)
 	var n = v.folk.npcs[1]
 	v.pos = n.body.position + Vector3(1, 0, 0); await process_frame; await process_frame

@@ -38,6 +38,10 @@ var stick: Control = null
 var prefs: Node = null
 var _step := 0.0
 var riding := false
+var on_window: Array = [] # what lies on the picture: names keep clear of it
+signal act_dropped
+signal first_steps # you have walked a few metres: no need to be told how
+var _walked := 0.0
 var seated := ""        # "bed" or "swing" while sitting; E stands up
 var seat_y := 0.0
 var _splash := 0.0
@@ -67,7 +71,7 @@ func _ready() -> void:
 	world = World.new(full); add_child(world)
 	_paint = world.clay.duplicate(); _paint.set_shader_parameter("alive", true)
 	if not full: shade = Shade.new(world); add_child(shade); world.others.append(_paint); _paint.set_shader_parameter("shade", shade.get_texture())
-	air = Air.new(world, data, prefs); places = Places.new(world, data, _paint); folk = Folk.new(world, door, data, _paint)
+	air = Air.new(world, data, prefs); places = Places.new(world, door, data, _paint); folk = Folk.new(world, door, data, _paint)
 	for o in [air, places, folk]: add_child(o)
 	player = folk.me; add_child(player); anim = Folk.Look.player_of(player)
 	cam = Camera3D.new(); cam.fov = 50; cam.near = 0.15; cam.far = 260; add_child(cam)
@@ -82,11 +86,28 @@ var _room: Node3D; var _blink: ColorRect
 func _go_through(left: int) -> void:
 	if prefs: prefs.sfx("door", 0.25)
 	if not first: _keep = yaw; yaw = door.facing(door.room if door.room >= 0 else left)
-	if _room: remove_child(_room); _room = null
-	if door.room >= 0: _room = world.room(data.PROPS[door.room]); add_child(_room)
+	if _room:
+		remove_child(_room); if _room == _mine: _mine.queue_free(); _mine = null
+		_room = null
+	if door.room >= 0: _room = _room_of(data.PROPS[door.room]); add_child(_room)
 	air.env.background_mode = Environment.BG_COLOR if _room else Environment.BG_SKY
 	for o in [world, air, places, folk]: o.visible = _room == null
 	for m in [world.clay, _paint]: m.set_shader_parameter("shadows", 0.0 if _room else maxf(_shaded, 0.0)) # in a room the roofs outside throw no shade
+
+
+## Your own house, with what you put in it: { P, decor }; the room is made anew when you go in or change something.
+var home := {}; var _mine: Node3D
+func _room_of(P: Dictionary) -> Node3D:
+	if home.get("P") != P: return world.room(P)
+	var list := []; for slot in home.decor: var at: Array = data.SLOT_AT[slot]; list.append({"item": home.decor[slot], "x": at[0], "y": 0.0 if slot == "ban" and not home.decor.has("giua") else at[1], "z": at[2], "turn": at[3]})
+	_mine = world.room(P, list, door.floor_of(P)); return _mine
+
+
+## P: the place that is your house now, or {}; decor: slot -> item.
+func set_home(P: Dictionary, decor: Dictionary) -> void:
+	if P.get("kind") == "build-plot": P.kind = "home"; door.settle(P); walk.settle(P); follow.raise(P, data.HOME.SOLIDS)
+	home = {} if P.is_empty() else {"P": P, "decor": decor.duplicate()}
+	if _room and _room == _mine: remove_child(_room); _mine.queue_free(); _room = _room_of(P); add_child(_room)
 
 
 ## Height of the floor under (x, z): house plinths and porches, the đình's terrace, the school's.
@@ -187,7 +208,8 @@ func _process(raw_dt: float) -> void:
 	_going = going
 	# move relative to the camera
 	var fwd := Vector2(sin(way), cos(way)); var to := fwd * -input.y + Vector2(-fwd.y, fwd.x) * input.x
-	if seated != "": to = Vector2.ZERO; walk.me.vx = 0.0; walk.me.vz = 0.0 # sitting on a bed or a swing: E gets up
+	if going and not act.is_empty(): stop_act(); act_dropped.emit() # walking off leaves it undone
+	if seated != "" or not act.is_empty(): to = Vector2.ZERO; walk.me.vx = 0.0; walk.me.vz = 0.0 # sitting on a bed or a swing: E gets up
 	walk.me.x = pos.x; walk.me.z = pos.z; walk.me.ride = riding; walk.me.sprint = Input.is_physical_key_pressed(KEY_SHIFT)
 	var roped := walk.walk(to.x, to.y, dt, t)
 	if roped != "": folk.say(roped, "Ui da! Dây đang quay mà, đợi tụi em nghỉ đã!", 2.5); folk.say("me", "Bị dây quất văng ra!", 1.5)
@@ -199,6 +221,9 @@ func _process(raw_dt: float) -> void:
 		face = yaw
 	elif to.length() > 0.05:
 		face = atan2(to.x, to.y)
+	if _walked < 4.0:
+		_walked += vel.length() * dt
+		if _walked >= 4.0: first_steps.emit()
 	if moving and prefs and not swimming and not riding:
 		_step -= dt
 		if _step <= 0.0:
@@ -206,10 +231,14 @@ func _process(raw_dt: float) -> void:
 	if (wading or swimming) and moving and prefs:
 		_splash -= dt
 		if _splash <= 0.0: prefs.sfx("splash", 0.35); _splash = 0.5
+	_act(dt)
 	var floor_y := ground_y(pos.x, pos.z) - (0.95 + sin(t * 4.0) * 0.06 if swimming else 0.45 if wading else 0.0)
 	pos.y = move_toward(pos.y, floor_y, dt * 3.0) # a step up, not a jump
 	player.position = pos + Vector3(0, seat_y, 0)
 	player.rotation.y = lerp_angle(player.rotation.y, face, min(1.0, dt * 12))
+	var mark: Node3D = player.get_node("mark"); var lie := door.lie(pos.x, pos.z); mark.visible = not swimming and act.get("kind") != "climb"
+	mark.position.y = 0.0 if seated != "" or riding or wading else lie.y - pos.y
+	mark.basis = Basis(Quaternion(Vector3.UP, Vector3(-lie.x, 1, -lie.z).normalized().rotated(Vector3.UP, -player.rotation.y)))
 	_use_things(dt)
 	air.tick(dt, pos)
 	places.tick(t)
@@ -226,7 +255,7 @@ func _process(raw_dt: float) -> void:
 		cam.position = pos + Vector3(0, EYE + (0.6 if riding else 0.0), 0) # fixed to the eyes: easing here makes the view swim
 		cam.look_at(cam.position + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)), Vector3.UP)
 		return
-	follow.follow(Vector3(pos.x, maxf(0.0, player.position.y + (0.95 if riding else 0.0)), pos.z), yaw, dt, vel, _held, door.room)
+	follow.follow(Vector3(pos.x, maxf(0.0, player.position.y + (0.95 if riding else 0.0)), pos.z), yaw, dt, vel if act.is_empty() else Acts.pace(data.ACTS[act.kind], act.at, act.t), _held, door.room)
 	cam.position = follow.spot; cam.look_at(follow.look, Vector3.UP); player.visible = not follow.close
 	_show_world(level)
 
@@ -237,6 +266,7 @@ func _show_world(level: int) -> void:
 		var gone: Array = [false, false, false, false] if first else follow.open_walls()
 		for i in 4: _room.get_child(i + 1).visible = not gone[i]
 		return
+	folk.fit_words(cam, get_viewport().get_visible_rect().size, on_window.map(func(c: Control): return c.get_global_rect()))
 	world.show_near(pos.x, pos.z, level)
 	if shade and open:
 		var on := 1.0 if level > 0 else 0.0
@@ -293,12 +323,31 @@ func _use_things(dt: float) -> void:
 		gt.a = move_toward(gt.a, 1.6 if near else 0.0, dt * 3.0); gt.node.rotation.y = gt.a
 
 
-## Climb a fruit tree: up the trunk with the climbing move, a moment in the branches, then down.
-func climb(tree: Dictionary) -> void:
-	var d := Vector2(pos.x - tree.x, pos.z - tree.z).normalized()
-	pos = Vector3(tree.x + d.x * 0.55, 0, tree.z + d.y * 0.55); face = atan2(-d.x, -d.y)
-	seated = "tree"; action_anim = "climb"
-	var tw := create_tween(); tw.tween_property(self, "seat_y", 2.2, 1.2); tw.tween_interval(0.8)
-	tw.tween_property(self, "seat_y", 0.0, 0.7); tw.tween_callback(func(): seated = ""; action_anim = "")
+# --- what you do at a place (acts.gd): your body goes where the act has it, with what it holds in your hands ---------------
+const Acts := preload("res://scripts/game/acts.gd")
+var act := {} # {kind, at, t, seconds, done}
+var _tools: Array = []; var _team: Node3D; var _tufts: Array = []
+func start_act(kind: String, at: Dictionary, done := Callable(), seconds := -1.0) -> void:
+	stop_act(); for o in _tufts: o.queue_free()
+	_tufts = []; var A: Dictionary = data.ACTS[kind]; act = {"kind": kind, "at": at, "t": 0.0, "seconds": float(A.seconds) if seconds < 0 else seconds, "done": done}; action_anim = A.clip
+	if A.has("hold"): _tools = Extras.hold(A.hold, player, world)
+	if kind == "plough": _team = Extras.make_buffalo(_paint); add_child(_team); Extras.walk(_team, true)
+	if kind == "transplant":
+		for k in 9:
+			var q := Acts.pose(A, at, k * data.TUFT); var f := Vector3(sin(q.face), 0, cos(q.face)); var side := Vector3(f.z, 0, -f.x) * 0.3; var mid := Vector3(q.x, 0, q.z) + f * 0.75
+			var o := world.group([-1.0, 1.0].map(func(w): return [int(world.head.names["lua-non"]), Transform3D(Basis.from_scale(Vector3.ONE * 0.7), mid + side * w)])); o.visible = false; places.add_child(o); _tufts.append(o)
 
 
+func stop_act() -> void:
+	act = {}; action_anim = ""; seat_y = 0.0
+	for o in _tools: o.queue_free()
+	_tools = []; if _team: _team.queue_free(); _team = null
+
+
+func _act(dt: float) -> void:
+	if act.is_empty(): return
+	act.t += dt; var A: Dictionary = data.ACTS[act.kind]; var q := Acts.pose(A, act.at, act.t); var to := Vector2(q.x, q.z)
+	var now := Vector2(pos.x, pos.z).move_toward(to, maxf(3.0, float(A.get("speed", 0.0))) * dt); pos.x = now.x; pos.z = now.y; face = q.face; seat_y = q.up # the first step over to it is walked, not jumped
+	if _team: var b := Acts.pose(A, act.at, act.t + Extras.AHEAD / A.speed); _team.position = Vector3(b.x, 0, b.z); _team.rotation.y = b.face
+	for k in _tufts.size(): _tufts[k].visible = act.t >= (k + 1) * data.TUFT
+	if act.t >= act.seconds: var done: Callable = act.done; stop_act(); if done.is_valid(): done.call()

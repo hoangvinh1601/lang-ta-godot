@@ -3,8 +3,9 @@ extends Node3D
 ## marks over jobs, your building plot. What you do there is in village_ui.gd and jobs.gd.
 const World := preload("res://scripts/village/world.gd")
 const Extras := preload("res://scripts/village/extras.gd")
+const Door := preload("res://scripts/village/door.gd")
 const Look := preload("res://scripts/village/people_look.gd")
-var world: World; var data: Dictionary; var _paint: ShaderMaterial
+var world: World; var door: Door; var data: Dictionary; var _paint: ShaderMaterial
 var swings: Array = []
 var bells: Array = []
 var gates: Array = []
@@ -14,7 +15,7 @@ var tied: Node3D     # the buffalo by its signpost
 var _marks := {}     # house id -> a "giao báo" sign
 
 
-func _init(village: World, d: Dictionary, paint: ShaderMaterial) -> void: world = village; data = d; _paint = paint; _things(); _spots()
+func _init(village: World, doors: Door, d: Dictionary, paint: ShaderMaterial) -> void: world = village; door = doors; data = d; _paint = paint; _things(); _spots()
 
 
 func tick(t: float) -> void:
@@ -59,12 +60,13 @@ func _mark(parent: Node3D, y: float, r: float) -> void:
 func _spots() -> void:
 	var N: Dictionary = world.head.names; var up := func(k: float, at: Vector3, turn := 0.0) -> Transform3D: return Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * k), at)
 	var block := func(size: Vector3, c: String) -> int: var b := BoxMesh.new(); b.size = size; return world.shape(b, c)
-	var soil: int = block.call(Vector3(2, 0.22, 2), "#8a5f42"); var ridge: int = block.call(Vector3(1.8, 0.1, 0.34), "#9c7152"); var plank: int = block.call(Vector3(1.6, 0.15, 1.2), "#b98352")
+	var soil: int = block.call(Vector3(2, 0.22, 2), "#8a5f42"); var ridge: int = block.call(Vector3(1.8, 0.1, 0.34), "#9c7152"); var plank: int = block.call(Vector3(1.2, 0.15, 1.6), "#b98352")
 	var ball := SphereMesh.new(); ball.radius = 0.2; ball.height = 0.42; ball.radial_segments = 8; ball.rings = 5; var slice := world.shape(ball, "#f28a2e")
 	var stalk := CylinderMesh.new(); stalk.top_radius = 0.03; stalk.bottom_radius = 0.045; stalk.height = 0.16; stalk.radial_segments = 5; stalk.rings = 0; var stem := world.shape(stalk, "#5f8a3a")
 	for sp in data.get("SPOTS", []):
 		var g := Node3D.new(); g.position = Vector3(sp.x, 0, sp.z); add_child(g)
 		if sp.kind in JOBS:
+			g.position.y = door.ground(sp.x, sp.z)
 			_mark(g, 2.2, 0.2)
 			if sp.kind == "ride": tied = Extras.make_buffalo(_paint); tied.position.x = -1.6; g.add_child(tied)
 		elif sp.kind in ["pile", "big"]:
@@ -73,7 +75,7 @@ func _spots() -> void:
 			else:
 				for k in 11: var top := k >= 7; var r := 0.12 if top else 0.18 + k * 0.05; list.append([int(N["da-%d" % (1 + k % 3)]), up.call(0.17, Vector3(cos(k * 2.4) * r, 0.12 if top else 0.0, sin(k * 2.4) * r), k)])
 			heap.add_child(world.group(list)); _mark(heap, 1.4, 0.18)
-		elif sp.kind == "fish": g.add_child(world.group([[plank, Transform3D(Basis(), Vector3(0.6, 0.1, 0))]]))
+		elif sp.kind == "fish": g.add_child(world.group([[plank, Transform3D(Basis(), Vector3(0, 0.1, 0.6))]])); g.rotation.y = sp.rot
 		elif sp.kind == "plot":
 			g.add_child(world.group([[soil, Transform3D(Basis(), Vector3(0, 0.1, 0))]] + [-1, 0, 1].map(func(k): return [ridge, Transform3D(Basis(), Vector3(0, 0.24, k * 0.6))])))
 			var rows := func(n: String, k: float, xs: Array) -> Array:

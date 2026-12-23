@@ -153,8 +153,8 @@ func menus() -> void:
 	# an invitation ends when you walk away from it
 	if button("Chơi Caro với Tí Lém"):
 		name = "lời mời"; await there_and_back(func(): await press("Chơi Caro với Tí Lém"); await side("Nhân vật"); await wait(2.0); check(main.screen is Control and button("Xong") != null, "bị kéo khỏi màn nhân vật"); await press("‹ Về làng"); await wait(2.0))
-	name = "bảng trong làng"; var h = main.village_screen.hud; var D: Dictionary = main.village_node.data; h.life.home = {"kind": "rent", "at": 0.0, "decor": {"giua": "ban-ghe"}}
-	h.home_panel(); await look("nha"); h.bag(D.NPCS.filter(func(n): return n.get("shop", false))[0]); await look("cho"); h.quiz(h.Jobs.song_quiz(D), "Hát đối", "Liền chị hát: {first}"); await look("hat-doi"); h.panel.visible = false; h.life.home = null
+	name = "bảng trong làng"; var h = main.village_screen.hud; var D: Dictionary = main.village_node.data; h.life.home = {"kind": "rent", "at": 0.0, "decor": {"giua": "ban-ghe"}}; main.village_node.set_home(D.PROPS.filter(func(p): return p.get("rent", false))[0], h.life.home.decor)
+	h.home_panel(); await look("nha"); h.bag(D.NPCS.filter(func(n): return n.get("shop", false))[0]); await look("cho"); h.quiz(h.Jobs.song_quiz(D), "Hát đối", "Liền chị hát: {first}"); await look("hat-doi"); h.panel.visible = false; h.life.home = null; main.village_node.set_home({}, {})
 	# catching fish: the green part is there, and stopping in it catches
 	name = "bắt cá"; var hud = main.village_screen.hud; hud.catch_panel(); await look("bat-ca"); var z: Array = main.village_node.data.CATCH_ZONE; var fish: int = _fish(); var t := 0
 	while t < 600 and not (hud._swing > z[0] + 0.06 and hud._swing < z[1] - 0.06): await process_frame; t += 1

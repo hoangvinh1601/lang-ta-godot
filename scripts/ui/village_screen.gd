@@ -47,8 +47,10 @@ func _ready() -> void:
 	var lines := VBoxContainer.new(); lines.mouse_filter = Control.MOUSE_FILTER_IGNORE; lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL; under.add_child(lines)
 	hud.next.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; lines.add_child(hud.next); _keys = Style.chip("Đi: WASD hoặc phím mũi tên. Xoay: kéo chuột. Đổi góc nhìn: phím V", 17); _keys.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; lines.add_child(_keys)
 	_map.view = view; under.add_child(_map)
+	hud.name = "hud"; _map.name = "minimap"; view.on_window = [_map, _bar, hud.next, _keys, hud.buttons, stick]
 	Style.pin(stick, self, Control.PRESET_BOTTOM_LEFT, 24); add_child(hud)
 	_more = Popup_.new(260); _more.visible = false; add_child(_more); _more.foot.add_child(Style.button("Đóng", func(): _more.visible = false, true))
+	view.first_steps.connect(func(): _keys.create_tween().tween_property(_keys, "modulate:a", 0.0, 0.6)) # you can walk: out of the way
 	_title(); resized.connect(_fit); music.minimum_size_changed.connect(_fit); hud.xu.minimum_size_changed.connect(_fit); _fit()
 
 
@@ -83,7 +85,6 @@ func _playing(on: bool) -> void:
 func enter() -> void:
 	if intro == null or _enter.disabled: return
 	intro.queue_free(); intro = null; _playing(true); _fit(); entered.emit()
-	_keys.create_tween().tween_property(_keys, "modulate:a", 0.0, 1.0).set_delay(12.0) # long enough to read, then out of the way
 
 
 func _process(_dt: float) -> void:

@@ -289,7 +289,7 @@ MANGO = ('#2f7437', '#4f9a3e', '#8cc650'); DEEP = ('#35703a', '#559447', '#8fc25
 PLANTS = {
     'dua-1': lambda: dua(1), 'dua-2': lambda: dua(5, 8.6, 1.6), 'cau-1': lambda: cau(2), 'cau-2': lambda: cau(8, 3.8),
     'chuoi-1': lambda: chuoi(3), 'chuoi-2': lambda: chuoi(21), 'tre-1': lambda: tre(4), 'tre-2': lambda: tre(14, 9), 'tre-xa': lambda: tre(4, 8, True),
-    'xoai': lambda: tree(1, 2.6, 1.75, .85, MANGO, '#f3a92f'), 'cay-tron': lambda: tree(6, 2.6, 1.7, .95), 'da': lambda: tree(3, 5.6, 4.6, .55, DEEP, None, 6, .28, .85, 420, 9, .85),
+    'xoai': lambda: tree(1, 3.6, 1.75, .85, MANGO, '#f3a92f'), 'cay-tron': lambda: tree(6, 2.6, 1.7, .95), 'da': lambda: tree(3, 5.6, 4.6, .55, DEEP, None, 6, .28, .85, 420, 9, .85),
     'bui-1': lambda: bush(1), 'bui-2': lambda: bush(5, .72, '#f2708f'), 'bui-3': lambda: bush(9, .62, '#ffd84a', .8), 'rao-dam-but': lambda: hedge(2), 'rao-xanh': lambda: hedge(7, flower='#f7a8c0'),
     'co-1': lambda: grass(1), 'co-2': lambda: grass(4, 12, .3), 'hoa-vang': lambda: flower(1, '#ffd23f'), 'hoa-hong': lambda: flower(2, '#f58fb0'), 'hoa-trang': lambda: flower(3, '#fffaf0'),
     'mon': lambda: mon(1), 'rau-1': lambda: rau(1), 'rau-2': lambda: rau(2, ('#6b3f78', '#a9cf5c')), 'lua-chin': lambda: lua(1, True), 'lua-non': lambda: lua(2, False),

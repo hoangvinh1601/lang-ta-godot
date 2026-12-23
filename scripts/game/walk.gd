@@ -16,11 +16,22 @@ var _squares := {} # the solid things you could touch from each 6 m square: a st
 
 func _init(village: Dictionary) -> void:
 	data = village; put(data.SPAWN.x, data.SPAWN.z)
-	for c in data.COLLIDERS:
-		var far: float = c.r + HAT + 2.0
-		for i in range(floori((c.x - far) / SQUARE), floori((c.x + far) / SQUARE) + 1):
-			for j in range(floori((c.z - far) / SQUARE), floori((c.z + far) / SQUARE) + 1):
-				_squares.get_or_add(Vector2i(i, j), []).append(c)
+	for c in data.COLLIDERS: _mind(c)
+
+
+func _mind(c: Dictionary) -> void:
+	var far: float = c.r + HAT + 2.0
+	for i in range(floori((c.x - far) / SQUARE), floori((c.x + far) / SQUARE) + 1):
+		for j in range(floori((c.z - far) / SQUARE), floori((c.z + far) / SQUARE) + 1):
+			_squares.get_or_add(Vector2i(i, j), []).append(c)
+
+
+## Your own house stands: walls in place of the closed plot.
+func settle(P: Dictionary) -> void:
+	for l: Array in _squares.values():
+		for c in l.duplicate():
+			if c.get("kind") == "build-plot": l.erase(c)
+	for c in data.HOME.COLLIDERS: _mind(c)
 
 
 func put(x: float, z: float) -> void:

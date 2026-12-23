@@ -4,17 +4,18 @@ extends SceneTree
 ## godot --headless --path . -s tests/closing.gd
 func _init() -> void:
 	for f in ["life.json", "avatar.json", "settings.json"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
+	await process_frame; root.size = Vector2i(1280, 720)
 	var P := Performance; var count := func(): return [P.OBJECT_ORPHAN_NODE_COUNT, P.OBJECT_NODE_COUNT, P.OBJECT_COUNT].map(func(k): return int(P.get_monitor(k)))
 	var main: Node; var bad := 0; var closed := []
-	for r in 3: # opened and closed whole
+	for r in 4: # opened and closed whole
 		main = load("res://scenes/main.tscn").instantiate(); root.add_child(main)
 		while not main.village_node or not main.village_node.open: await process_frame
 		main.village_screen.enter(); await process_frame; main.home(); for k in 3: await process_frame
-		if r < 2: main.free()
+		if r < 3: main.free()
 		for k in 5: await process_frame
 		closed.append(count.call())
-	if closed[1] != closed[0]: bad += 1
-	print("%s the whole game, closed twice: %s" % ["ok  " if closed[1] == closed[0] else "FAIL", closed.slice(0, 2)])
+	if closed[2] != closed[1]: bad += 1
+	print("%s the whole game, closed three times: %s" % ["ok  " if closed[2] == closed[1] else "FAIL", closed.slice(0, 3)])
 	main.village(); await process_frame; var v = main.village_node; var at := Vector3(3.5, 0, 12.0); v.pos = at; v.yaw = 1.0
 	for q in v.data.PROPS: if v.data.WALLED.has(q.kind): v.world.room(q)
 	var pick := func(o: Dictionary): return func(): main.pick.merge({"style": "classic", "pk": "solo", "teamSize": 1, "level": 1, "paper": false}, true); main.pick.merge(o, true); main.start()

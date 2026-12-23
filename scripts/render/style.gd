@@ -102,13 +102,8 @@ static func label(text: String, size := 20, wrap := true) -> Label:
 
 
 static func background() -> Control:
-	var bg := ColorRect.new()
-	bg.color = Color("#8fd8ff")
-	var grass := ColorRect.new()
-	grass.color = Color("#7fd26a")
-	grass.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	grass.offset_top = -200
-	bg.add_child(grass)
+	var bg := TextureRect.new(); bg.texture = preload("res://assets/ui/nen-lang.webp") # the village out of focus, as behind the web build's menus
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	return bg
 
 

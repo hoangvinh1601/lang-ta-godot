@@ -55,7 +55,7 @@ func t_xây_nhà_thì_thấy_nhà() -> void:
 	var stage := func(): var h: Dictionary = main.village_node.places._home; return h.keys().filter(func(k): return h[k].visible)
 	is_so(stage.call(), ["none"] if main.village_node.places._home.has("none") else [], "trước khi xây"); await press("Xây nhà"); await wait(1.2)
 	is_so([hud().life.xu, stage.call()], [40, ["building"]], "đang xây"); hud().life.home.at -= 61.0; await wait(1.2); is_so(stage.call(), ["built"], "xây xong")
-	await press("Nhà của bạn"); await press("Bày vào nhà"); is_so(saved().home.decor, {"giua": "ban-ghe"}, "đồ trong nhà")
+	var P: Dictionary = main.village_node.home.P; await stand(P.x, P.z); await wait(1.0); await press("Trang trí nhà"); await press("Bày vào nhà"); is_so(saved().home.decor, {"giua": "ban-ghe"}, "đồ trong nhà")
 
 func t_ngồi_chõng_và_xích_đu() -> void:
 	await open()
@@ -108,6 +108,8 @@ func t_tắt_nhạc_lần_sau_vẫn_tắt() -> void:
 func t_xoá_dữ_liệu_thì_hỏi_lại() -> void:
 	await open({"xu": 77}); await press("Cài đặt"); await press("Xoá dữ liệu"); is_so(saved().get("xu"), 77, "bấm một lần")
 	await press("Xoá hết"); is_so([FileAccess.file_exists("user://life.json"), FileAccess.file_exists("user://avatar.json")], [false, false], "đồng ý xoá")
+	await press("‹ Về"); while not main.village_node.open: await process_frame
+	await wait(0.1); await press("Vào làng"); await wait(0.1); is_so([has("Xong, vào làng"), main.village_screen.hud.life.xu], [true, 10], "chơi lại từ đầu")
 
 func t_báo_lỗi_nói_rõ_ai_cũng_đọc_được() -> void:
 	await open(); await press("Cài đặt"); is_so(texts().contains("ai cũng đọc được"), true, "câu nhắc")

@@ -41,7 +41,7 @@ func aim(from: Vector3, to: Vector3, more: Array = [], rise := false) -> void:
 	if low and low.visible: # in the corner of a low window, else along the bottom
 		if low.anchor_left == 1.0: free.end.x = minf(free.end.x, low.position.x)
 		else: free.end.y = minf(free.end.y, low.position.y)
-	var wide := tall * free.size.x / size.y; var high := tall * free.size.y / size.y
+	var wide := tall * maxf(0.1, free.size.x / size.y); var high := tall * maxf(0.1, free.size.y / size.y)
 	for c in people.values(): more = more + [c.position + Vector3(-0.8, 2.2, 0), c.position + Vector3(0.8, 0, 0)]
 	var least := from.distance_to(to); var d := (from - to).normalized(); var at := (free.get_center() - size / 2.0) * Vector2(2, -2) * tall / size.y # the middle of what is free
 	var far := _back(d, to, more, wide, high, at, least)
@@ -82,6 +82,7 @@ func start_by_key() -> bool:
 func person(p: Dictionary) -> Node3D:
 	if not people.has(p.id):
 		var look := Avatar.load_saved() if p.id == "me" else {"outfit": "ba-ba", "shirt": SHIRT[p.team], "hat": "none", "variant": p.id.hash()}
+		look.merge({"shirt": SHIRT[p.team], "team": true}, true)
 		var c := Look.person(look, 3.0, Clay.mat()); add_child(c); Clay.blob(c); people[p.id] = c
 		if p.id == "me":
 			var r := TorusMesh.new(); r.inner_radius = 0.62; r.outer_radius = 0.8; mesh(r, Clay.mat(Color("#ffd54a")), Vector3(0, 0.04, 0), c).scale.y = 0.1

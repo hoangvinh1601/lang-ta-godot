@@ -46,7 +46,7 @@ for (const level of [1, 3]) {
   const bench = Math.min(...[await page.evaluate(() => __bench()), await page.evaluate(() => __bench()), await page.evaluate(() => __bench())]), scale = S.bench / bench;
   const row = (what, opening, play, back) => {
     const r = { level, what, opening: Math.round(at(opening, 0, 1) * scale), shadersOpening: opening.reduce((s, f) => s + f[3], 0), mid: +(at(play, 0, 0.5) * scale).toFixed(1), p95: +(at(play, 0, 0.95) * scale).toFixed(1), worst: Math.round(at(play, 0, 1) * scale), draws: at(play, 1, 1), tris: Math.round(at(play, 2, 0.85)), peak: Math.round(at(play, 2, 1)), shaders: play.reduce((s, f) => s + f[3], 0), back: Math.round(at(back, 0, 1) * scale) };
-    rows.push(r); say(r); const over = (k, most) => { if (r[k] > most) why.push(`mức ${level}, ${what}: ${k} ${r[k]}, mức cho phép ${most}`); };
+    r.frames = { opening: opening.map((f) => Math.round(f[0] * scale)), play: play.map((f) => Math.round(f[0] * scale)), back: back.map((f) => Math.round(f[0] * scale)) }; rows.push(r); say(r); const over = (k, most) => { if (r[k] > most) why.push(`mức ${level}, ${what}: ${k} ${r[k]}, mức cho phép ${most}`); };
     over('opening', OPENING); over('shadersOpening', 0); over('p95', S.p95); over('shaders', 0); over('back', OPENING); for (const k in MOST[level]) over(k, MOST[level][k]);
   };
   await page.keyboard.down('w'); await frames(60); const foot = await frames(200); await page.keyboard.up('w'); row('đi trong làng', [[0, 0, 0, 0]], foot, [[0, 0, 0, 0]]);

@@ -41,12 +41,13 @@ static func make_buffalo(paint: Material) -> Node3D:
 	return g
 
 
-static var _hides := {}
+static var _hides := {} # for the paint in use: a new village brings its own, and the old one's go
+static var _of := 0
 static func _hide(paint: Material, c: String) -> Material:
 	if not paint is ShaderMaterial: var s := StandardMaterial3D.new(); s.albedo_color = Color(c); return s
-	var k := "%s %d" % [c, paint.get_instance_id()]
-	if not _hides.has(k): var m: ShaderMaterial = paint.duplicate(); m.set_shader_parameter("tint", Color(c)); _hides[k] = m
-	return _hides[k]
+	if _of != paint.get_instance_id(): _of = paint.get_instance_id(); _hides = {}
+	if not _hides.has(c): var m: ShaderMaterial = paint.duplicate(); m.set_shader_parameter("tint", Color(c)); _hides[c] = m
+	return _hides[c]
 
 
 static func _under(o: Node3D, top: Node) -> Transform3D:

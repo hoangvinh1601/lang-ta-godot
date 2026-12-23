@@ -27,14 +27,16 @@ func point_out(on: bool) -> void: for e in _marks_over: e[0].visible = on
 
 
 ## The swing, the bell, the garden gate, your building plot, two scarecrows in the rice.
-var _home := {}
+var _home := {}; var _rent := {}
 func _things() -> void:
 	var M: Dictionary = world.head.moving
 	for w in M.swings: var o := _hung(w); swings.append({"p": data.PROPS[int(w.p)], "seat": o, "a": 0.0, "v": 0.0})
 	for w in M.bells: var o := _hung(w); bells.append({"p": data.PROPS[int(w.p)], "node": o, "a": 0.0, "v": 0.0})
 	for w in M.gates: var o := world.piece(int(w.m)); var h := Node3D.new(); h.transform = World.place(w.at); h.add_child(o); add_child(h); gates.append({"x": w.x, "z": w.z, "node": h, "a": 0.0})
 	for k in M.home: var o := world.piece(int(M.home[k].m), M.home[k].at); o.visible = k == "none"; add_child(o); _home[k] = o
-	_home.none.add_child(world.board())
+	_home.none.add_child(world.board("plot"))
+	for k in ["free", "yours"]: _rent[k] = world.board(k); add_child(_rent[k])
+	set_rented(false)
 	for p in data.PROPS:
 		if p.kind != "field": continue
 		for k in 2: # bù nhìn: villagers' clothes on a pole, arms out (without a move playing the body stands like that)
@@ -51,6 +53,11 @@ func _hung(w: Dictionary) -> MeshInstance3D:
 ## What stands on your building plot: "none" (the board), "building" (scaffolding), "built" (your house).
 func set_home(state: String) -> void:
 	for k in _home: _home[k].visible = k == state
+
+
+## The board in front of the house to let: still to let, or yours.
+func set_rented(yours: bool) -> void:
+	for k in _rent: _rent[k].visible = (k == "yours") == yours
 
 
 # --- places to do things: garden plots, fishing spots, pebble piles, jobs -------------------------

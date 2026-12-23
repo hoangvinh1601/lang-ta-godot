@@ -144,6 +144,7 @@ func _list() -> Array:
 func set_home(P: Dictionary, decor: Dictionary) -> void:
 	if P.get("kind") == "build-plot": P.kind = "home"; door.settle(P); walk.settle(P); follow.raise(P, data.HOME.SOLIDS)
 	home = {} if P.is_empty() else {"P": P, "decor": decor.duplicate()}
+	places.set_rented(P.get("rent", false))
 	if not P.is_empty(): walk.furnish(data.PROPS.find(P), _list())
 	if _room and _room == _mine: remove_child(_room); _mine.queue_free(); _room = _room_of(P); add_child(_room)
 

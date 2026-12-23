@@ -45,6 +45,7 @@ func _snap(name: String) -> void:
 
 func _goto(v, s: Dictionary) -> void:
 	v.stop_act(); v.pos = Vector3(s.x, 0, s.z); v.yaw = deg_to_rad(s.yaw); v.face = v.yaw; v.player.rotation.y = v.yaw; v.follow.reset(); v.t = 40.0
+	for b in v.folk.find_children("*", "Label3D", true, false) + v.player.find_children("*", "Label3D", true, false): b.set_meta("until", 0.0) # the clock goes back for each picture: nothing said before it is still in the air
 	await _run(45)
 
 

@@ -57,6 +57,12 @@ func t_xây_nhà_thì_thấy_nhà() -> void:
 	is_so([hud().life.xu, stage.call()], [40, ["building"]], "đang xây"); hud().life.home.at -= 61.0; await wait(1.2); is_so(stage.call(), ["built"], "xây xong")
 	var P: Dictionary = main.village_node.home.P; await stand(P.x, P.z); await wait(1.0); await press("Trang trí nhà"); await press("Bày vào nhà"); is_so(saved().home.decor, {"giua": "ban-ghe"}, "đồ trong nhà")
 
+func t_lời_nói_tự_tắt_cả_khi_vào_nhà() -> void:
+	await open({"home": {"kind": "rent", "at": 0.0, "decor": {}}}); await wait(1.2); await spot("fish-river"); await press("Câu cá"); await wait(0.2)
+	var v = main.village_node; var said := func() -> bool: return v.player.has_meta("bubble") and v.player.get_meta("bubble").visible
+	is_so(said.call(), true, "đang nói"); v.stop_act(); await stand(v.home.P.x, v.home.P.z); await wait(1.0); is_so(v.door.room >= 0, true, "đã vào nhà"); await wait(2.0); is_so(said.call(), false, "vẫn nói")
+	is_so([v.places._rent.free.visible, v.places._rent.yours.visible], [false, true], "biển trước nhà đã thuê")
+
 func t_ngồi_chõng_và_xích_đu() -> void:
 	await open()
 	for q in main.village_node.data.PROPS.filter(func(q): return q.kind in ["chong", "swing"]):

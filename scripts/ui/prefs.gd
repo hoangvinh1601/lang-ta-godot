@@ -141,6 +141,6 @@ func report(text: String) -> String:
 
 ## Wipe everything this game keeps on the device.
 func wipe() -> void:
-	for f in ["user://settings.json", "user://life.json"]:
+	for f in ["user://settings.json", "user://life.json", "user://avatar.json"]: # the character carries the player's name
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)

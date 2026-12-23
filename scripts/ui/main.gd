@@ -19,7 +19,7 @@ const Creator := preload("res://scripts/ui/creator.gd")
 const TugView := preload("res://scripts/render/tug_view.gd")
 const VillageUI := preload("res://scripts/village/village_ui.gd")
 const Life := preload("res://scripts/village/life.gd")
-const CREDITS := "Mô hình: Kenney, Quaternius (CC0), Polygon World Vietnam. Bề mặt và bầu trời: Poly Haven (CC0). Nhạc: Pixabay. Âm thanh: Kenney RPG Audio (CC0)."
+const CREDITS := "Mô hình: Kenney, Quaternius (CC0), Polygon World Vietnam; nón lá, ấm trà, gáo dừa, guốc: Tripo AI (tripo3d.ai, CC BY 4.0, đã sửa màu). Bề mặt, trời: Poly Haven (CC0). Nhạc: Pixabay. Âm thanh: Kenney (CC0). Chữ: Nunito (OFL). Godot Engine (MIT, godotengine.org/license)."
 
 const GAMES := [
 	{"id": "caro", "name": "Caro", "ready": true},

@@ -1,6 +1,6 @@
 #!/bin/bash
 # The checks of this repo, one by one or all together; CI runs the same lines.
-#   tools/gate.sh rules | pictures <part>/<of> <out> | look <out> | export <folder> | play <folder> <out> | heavy <folder>
+#   tools/gate.sh rules | pictures <part>/<of> <out> | look <out> | scan <out> | export <folder> | play <folder> <out> | heavy <folder>
 # GODOT names the 4.3 binary (default: godot). A script error in the log fails the step even when Godot exits with 0.
 set -euo pipefail; cd "$(dirname "$0")/.."; G=${GODOT:-godot}
 KNOWN='resources still in use|ObjectDB instances leaked|Parameter "m" is null|MIME type|V-Sync|tex/Bark_|index [0-9]* couldn'
@@ -19,6 +19,7 @@ case ${1:-} in
     run "$G" --headless --path . --script tests/folk_smoke.gd
     run screen --resolution 640x360 --script tests/village_smoke.gd ;;
   pictures) import; run screen --fixed-fps 30 --resolution 960x540 --script tests/visual/shoot.gd -- "$3" "$2" ;;
+  scan) import; for i in 0 1 2; do screen --fixed-fps 30 --resolution 480x270 --script tests/visual/scan.gd -- "$2" $i/3 | grep "chỗ\|che" & sleep 1; done; wait; ls "$2"/scan{0,1,2}.json ;; # over the limit is written there: such a build is not released
   look) python3 tests/visual/check.py "$2" ;;
   export) import; rm -rf "$2"; mkdir -p "$2/music" "$2/tai-ve" build/win; touch "$2/.gdignore" # or the editor imports the package into the game, and now and then crashes on it
     "$G" --headless --path . --export-release "Web" "$2/index.html"; cp assets/audio/music/bai-2.mp3 assets/audio/music/bai-4.mp3 "$2/music/"

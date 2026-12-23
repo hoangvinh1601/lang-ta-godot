@@ -2,7 +2,7 @@
 
 - Tạo ngày 2026-12-21 trên Tripo Studio (tài khoản của chủ dự án), bản AI H2.5 Legacy, bằng mô tả chữ (text-to-3D), texture 2K, không PBR.
 - Gói miễn phí: mô hình để Công khai; chủ dự án đồng ý ngày 2026-12-21.
-- Giấy phép: trang giá của Tripo3D ghi mô hình gói miễn phí theo CC BY 4.0 (dùng được, kể cả thương mại, nếu ghi công). Ghi công khi phát hành: "3D models made with Tripo AI (tripo3d.ai), CC BY 4.0". Kiểm tra lại điều khoản trước khi phát hành.
+- Giấy phép: trang giá của Tripo3D ghi mô hình gói miễn phí theo CC BY 4.0 (dùng được, kể cả thương mại, nếu ghi công). Ghi công khi phát hành: "3D models made with Tripo AI (tripo3d.ai), CC BY 4.0". Đã ghi trong màn Cài đặt (`CREDITS` ở `scripts/ui/main.gd`), có bài kiểm canh. Kiểm tra lại điều khoản trước khi phát hành.
 - File GLB được xuất từ Chrome của chủ dự án (thư mục Tải xuống, tên đuôi .glb). Chép các file vào thư mục này; Godot tự nhập.
 - Ảnh xem trước: preview.png.
 

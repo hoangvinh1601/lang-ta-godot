@@ -253,12 +253,9 @@ func sit(kind: String, at: Dictionary) -> void:
 		seated = ""; seat_y = 0.0; action_anim = ""; _seat = {}
 		return
 	seated = kind; action_anim = "sit"
-	var r: float = at.p.get("rot", 0.0)
-	if kind == "swing":
-		_seat = at; at.v = 1.4 # a push to start
-		pos = Vector3(at.p.x, 0, at.p.z); face = r + PI
-	else:
-		pos = Vector3(at.x, 0, at.z) + Vector3(sin(r + PI / 2), 0, cos(r + PI / 2)) * 0.25; face = r + PI; seat_y = 0.08
+	var r: float = at.p.get("rot", 0.0); pos = Vector3(at.p.x, 0, at.p.z); face = r + PI
+	if kind == "swing": _seat = at; at.v = 1.4 # a push to start
+	else: pos += Vector3(sin(r + PI / 2), 0, cos(r + PI / 2)) * 0.25; seat_y = 0.08
 
 
 func ring(b: Dictionary) -> void:

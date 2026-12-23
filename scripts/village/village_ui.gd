@@ -1,11 +1,11 @@
 extends Control
 ## The village HUD: xu, the action button (E), bag and market, today's goals, talking to villagers.
-## Same rules as the web build's village screen, on the shared life save (scripts/village/life.gd).
+## Same rules as the web build's village screen, on the shared life save (scripts/game/life.gd).
 
-const Life := preload("res://scripts/village/life.gd")
+const Life := preload("res://scripts/game/life.gd")
 const Style := preload("res://scripts/ui/style.gd")
 const Interior := preload("res://scripts/village/interior.gd")
-const Jobs := preload("res://scripts/village/jobs.gd")
+const Jobs := preload("res://scripts/game/jobs.gd")
 
 signal play_game(game: String)
 
@@ -17,9 +17,9 @@ var act: Button
 var panel: PanelContainer
 var list: VBoxContainer
 var _target := {}
-var _fishing := false
 var _tick := 0.0
-var _work := {}   # timed work under way: {"spot", "left"}
+var _doing := {} # the one thing in hand that takes a while: {"at", "left", "name", "end"}
+var _soon := {}  # what was begun and has yet to happen, by the village's own time: name -> [seconds left, what]; one thing under each name
 var _needle: ProgressBar # catching fish by hand: swings while that panel is open
 var _beds: Array
 
@@ -27,9 +27,9 @@ var _beds: Array
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
 	life = Life.load_life(view.data)
-	_beds = view.data.PROPS.filter(func(q): return q.kind in ["chong", "bench"])
+	_beds = view.data.PROPS.filter(func(q): return q.kind in ["chong", "bench"]).map(func(q): return {"p": q})
 	var bar := HBoxContainer.new(); bar.set_anchors_preset(Control.PRESET_TOP_RIGHT); bar.position = Vector2(-470, 12); add_child(bar)
-	bar.add_child(Style.button("Túi đồ", bag)); bar.add_child(Style.button("Việc làng", jobs))
+	bar.add_child(Style.button("Túi đồ", func(): bag(_target.get("npc", {}).get("n", {})))); bar.add_child(Style.button("Việc làng", jobs))
 	xu = Style.chip(); bar.add_child(xu)
 	act = Style.button("", do_act, true); act.visible = false
 	act.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); act.position = Vector2(-300, -110); act.custom_minimum_size = Vector2(260, 64); add_child(act)
@@ -38,7 +38,7 @@ func _ready() -> void:
 	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(400, 440); panel.add_child(sc)
 	list = VBoxContainer.new(); list.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(list)
 	_save()
-	if life.get("route") is Dictionary: view.places.mark_houses(life.route.left)
+	if life.route: view.places.mark_houses(life.route.left)
 
 
 func _save() -> void:
@@ -50,9 +50,14 @@ func _save() -> void:
 
 func goal(kind: String, by := 1) -> void:
 	var r := Life.progress(view.data, life, kind, by)
-	if r.xu:
-		get_tree().create_timer(1.5).timeout.connect(func(): view.folk.say("me", r.line, 4.0))
-		_save()
+	if r.xu: after("goal", 1.5, func(): view.folk.say("me", r.line, 4.0)); _save()
+
+
+func after(name: String, secs: float, what: Callable) -> void: _soon[name] = [secs, what]
+
+
+## Something that takes a while: walk away and it was not done.
+func _begin(name: String, secs: float, end: Callable) -> void: _doing = {"at": view.pos, "left": secs, "name": name, "end": end}
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -73,9 +78,9 @@ func _near() -> Dictionary:
 	for sw in view.places.swings:
 		if Vector2(sw.p.x - p.x, sw.p.z - p.z).length() < 2.0 and d > 1.0: t = {"swing": sw}; d = 1.0
 	for q in _beds:
-		var e := Vector2(q.x - p.x, q.z - p.z).length()
+		var e := Vector2(q.p.x - p.x, q.p.z - p.z).length()
 		if e < 1.9 and e < d: t = {"bed": q}; d = e
-	if life.get("route") is Dictionary:
+	if life.route:
 		for h in D.HOUSES:
 			var e := Vector2(h.x - p.x, h.z - p.z).length()
 			if h.id in life.route.left and e < D.DOOR_RANGE and e < d: t = {"house": h}; d = e
@@ -83,26 +88,26 @@ func _near() -> Dictionary:
 
 
 func _process(dt: float) -> void:
-	if not _work.is_empty(): # hold on: timed work counts down, then pays
-		_work.left -= dt; act.visible = true
-		act.text = "%s… %ds" % [view.data.WORK[_work.spot.kind].doing, ceili(_work.left)]
-		if Vector2(_work.spot.x - view.pos.x, _work.spot.z - view.pos.z).length() > 3.0:
-			view.folk.say("me", "Bỏ dở rồi, quay lại làm tiếp nha.", 2.5); _work = {}
-		elif _work.left <= 0:
-			var r := Jobs.finish_work(view.data, life, _work.spot, Life.now())
-			view.folk.say("me", ("Xong! Được %d xu." % r.xu) if r.ok else r.reason, 3); _work = {}; _save()
-		if _work.is_empty(): view.action_anim = ""
+	for name in _soon.keys():
+		_soon[name][0] -= dt
+		if _soon[name][0] <= 0.0: var what: Callable = _soon[name][1]; _soon.erase(name); what.call()
+	if not _doing.is_empty():
+		_doing.left -= dt; act.visible = true; act.text = "%s… %ds" % [_doing.name, ceili(_doing.left)]
+		var gone: bool = view.pos.distance_to(_doing.at) > 3.0; var end: Callable = _doing.end
+		if gone: view.folk.say("me", "Bỏ dở rồi, quay lại làm tiếp nha.", 2.5)
+		if gone or _doing.left <= 0.0: _doing = {}; view.action_anim = ""
+		if _doing.is_empty() and not gone: end.call(); _save()
 		return
 	if is_instance_valid(_needle): _needle.value = pingpong(Time.get_ticks_msec() / 900.0, 1.0)
 	_target = _near()
-	act.visible = not _target.is_empty() and not _fishing
+	act.visible = not _target.is_empty()
 	if act.visible:
 		act.text = _label(_target)
 	_tick -= dt
 	if _tick <= 0.0: # the garden and pebble piles change with the clock
 		_tick = 1.0
-		var now := Life.now(); var home = life.get("home")
-		view.places.set_home("none" if not home is Dictionary or home.kind != "build" else "building" if Jobs.build_left(view.data, life, now) > 0 else "built")
+		var now := Life.now()
+		view.places.set_home({"building": "building", "yours": "built"}.get(Jobs.house_at(view.data, life, "build", now), "none"))
 		for sp in view.data.SPOTS:
 			if sp.kind == "plot":
 				var st := Life.plot_state(view.data, life, sp.id, now)
@@ -139,18 +144,19 @@ func _label(t: Dictionary) -> String:
 			var w := Jobs.work_wait(D, life, sp, now)
 			return "Nghỉ tay · %ds" % ceili(w) if w > 0 else "%s · %d xu  (E)" % [D.WORK[sp.kind].name, D.WORK[sp.kind].xu]
 		"ride": return ("Xuống trâu" if view.riding else "Cưỡi trâu") + "  (E)"
-		"paper": return ("Còn báo chưa giao" if life.get("route") is Dictionary else "Nhận báo đi giao") + "  (E)"
+		"paper": return ("Còn báo chưa giao" if life.route else "Nhận báo đi giao") + "  (E)"
 		"catch": return "Bắt cá bằng tay  (E)"
 		"rent", "build":
-			if life.get("home") is Dictionary:
-				if Jobs.can_enter(D, life, sp.kind, now): return "Nhà của bạn  (E)"
-				return "Bạn đã có nhà" if (life.home.kind == "rent") != (sp.kind == "rent") else "Nhà đang xây · %ds" % ceili(Jobs.build_left(D, life, now))
+			match Jobs.house_at(D, life, sp.kind, now):
+				"yours": return "Nhà của bạn  (E)"
+				"building": return "Nhà đang xây · %ds" % ceili(Jobs.build_left(D, life, now))
+				"other": return "Bạn đã có nhà"
 			return ("Thuê nhà · %d xu" % D.RENT if sp.kind == "rent" else "Xây nhà · %d xu" % D.BUILD) + "  (E)"
 	return str(D.SPOT_NAME.get(sp.kind, sp.kind))
 
 
 func do_act() -> void:
-	if _target.is_empty():
+	if _target.is_empty() or not _doing.is_empty():
 		return
 	var D: Dictionary = view.data
 	if _target.has("npc"):
@@ -171,7 +177,7 @@ func do_act() -> void:
 		var r := Jobs.deliver(life, _target.house.id)
 		if r.ok:
 			view.folk.say("me", "Giao xong cả vòng! +5 xu" if r.finished else "Giao báo xong nhà này, +2 xu", 3); prefs.sfx("page", 0.5)
-		view.places.mark_houses(life.route.left if life.get("route") is Dictionary else []); _save(); return
+		view.places.mark_houses(life.route.left if life.route else []); _save(); return
 	var sp: Dictionary = _target.spot; var now := Life.now()
 	match sp.kind:
 		"plot":
@@ -180,28 +186,27 @@ func do_act() -> void:
 				var r := Life.harvest(view.data, life, sp.id, now)
 				if r.ok: view.folk.say("me", "Thu được %d %s!" % [r.n, view.data.ITEMS[r.item].name.to_lower()], 3); goal("harvest")
 			elif st.stage == "empty":
-				var seed := "hat-bi" if life.bag.has("hat-bi") else "hat-rau"
-				var r := Life.plant(view.data, life, sp.id, seed, now)
+				var seed := Life.next_seed(D, life); var r := Life.plant(D, life, sp.id, seed, now)
 				view.folk.say("me", "Đã gieo %s, đợi rau lớn nhé." % view.data.ITEMS[seed].name.to_lower() if r.ok else r.reason, 3)
 			_save(); _tick = 0.0
 		"fish":
-			_fishing = true; view.folk.say("me", "Thả câu…", 2.5); prefs.sfx("drop", 0.4)
-			get_tree().create_timer(2.5).timeout.connect(func():
-				_fishing = false; var r := Life.fish(life)
-				view.folk.say("me", ("Câu được %s!" % view.data.ITEMS[r.item].name.to_lower()) if r.ok else r.reason, 3)
-				if r.ok: goal("fish")
-				_save())
+			view.folk.say("me", "Thả câu…", 2.5); prefs.sfx("drop", 0.4)
+			_begin("Đang câu", 2.5, func():
+				var r := Life.fish(life)
+				view.folk.say("me", ("Câu được %s!" % D.ITEMS[r.item].name.to_lower()) if r.ok else r.reason, 3)
+				if r.ok: goal("fish"))
 		"pile", "big":
-			var had := Life.has_oaq_set(view.data, life); var r := Life.pick_stones(life, sp, now)
+			var r := Life.pick_stones(D, life, sp, now)
 			view.folk.say("me", ("Nhặt được %d %s!" % [r.n, view.data.ITEMS[r.item].name.to_lower()]) if r.ok else r.reason, 3)
 			if r.ok and r.item == "soi": goal("stones", r.n)
-			if r.ok and not had and Life.has_oaq_set(view.data, life):
-				life.xu += 10; get_tree().create_timer(3.2).timeout.connect(func(): view.folk.say("me", "Có bộ sỏi riêng rồi, được thưởng 10 xu!", 3))
+			if r.get("set"): after("set", 3.2, func(): view.folk.say("me", "Có bộ sỏi riêng rồi, được thưởng %d xu!" % D.SET_XU, 3))
 			_save(); _tick = 0.0
 		"plough", "transplant", "dance":
 			if Jobs.work_wait(D, life, sp, now) > 0:
 				view.folk.say("me", "Nghỉ tay chút đã.", 2); return
-			_work = {"spot": sp, "left": float(D.WORK[sp.kind].seconds)}; view.action_anim = "interact-right"
+			view.action_anim = "interact-right"
+			_begin(D.WORK[sp.kind].doing, D.WORK[sp.kind].seconds, func():
+				var r := Jobs.finish_work(D, life, sp, Life.now()); view.folk.say("me", ("Xong! Được %d xu." % r.xu) if r.ok else r.reason, 3))
 		"ride":
 			view.set_riding(not view.riding); view.folk.say("me", "Lên trâu nào!" if view.riding else "Cảm ơn trâu nhé.", 2)
 		"paper":
@@ -212,8 +217,9 @@ func do_act() -> void:
 		"catch":
 			catch_panel()
 		"rent", "build":
-			if Jobs.can_enter(D, life, sp.kind, now): home_panel(); return
-			if life.get("home") is Dictionary: view.folk.say("me", _label(_target), 2.5); return
+			var at := Jobs.house_at(D, life, sp.kind, now)
+			if at == "yours": home_panel(); return
+			if at != "free": view.folk.say("me", _label(_target), 2.5); return
 			var r := Jobs.rent_house(D, life, now) if sp.kind == "rent" else Jobs.build_house(D, life, now)
 			view.folk.say("me", ("Thuê được nhà rồi!" if sp.kind == "rent" else "Thợ bắt đầu xây nhà cho bạn, 60 giây nữa xong.") if r.ok else r.reason, 3); _save()
 
@@ -231,10 +237,9 @@ func talk(n: Dictionary) -> void:
 	var lines: Array = n.get("lines", ["Chào cháu!"])
 	view.folk.say(n.id, lines[randi() % lines.size()], 5)
 	if n.get("game"):
-		var g: String = n.game
-		get_tree().create_timer(1.2).timeout.connect(func(): play_game.emit(g))
+		after("talk", 1.2, func(): play_game.emit(n.game))
 	if n.get("shop"):
-		bag()
+		bag(n)
 
 
 # --- panels --------------------------------------------------------------------------------------
@@ -255,18 +260,19 @@ func _close_button() -> void:
 	list.add_child(Style.button("Đóng", func(): panel.visible = false, true))
 
 
-func bag() -> void:
-	var D: Dictionary = view.data; var near: Dictionary = _target.get("npc", {}).get("n", {})
+## The bag, opened beside someone (or no one): it stays with them, wherever you walk meanwhile.
+func bag(near := {}) -> void:
+	var D: Dictionary = view.data
 	var market: bool = near.get("shop", false); var friend: Dictionary = near if not near.is_empty() and not market and not view.folk.activity(near).busy else {}
 	_open("Túi đồ · %d xu" % life.xu)
 	if life.bag.is_empty(): _row("Túi đang trống.")
 	for k in life.bag:
 		var it: Dictionary = D.ITEMS[k]
-		if market and not it.get("keep", false): _row("%s × %d" % [it.name, life.bag[k]], "Bán %d xu" % it.price, func(): Life.sell(D, life, k); _save(); bag())
+		if market and not it.get("keep", false): _row("%s × %d" % [it.name, life.bag[k]], "Bán %d xu" % it.price, func(): Life.sell(D, life, k); _save(); bag(near))
 		elif not friend.is_empty() and not it.get("keep", false): _row("%s × %d" % [it.name, life.bag[k]], "Tặng %s" % friend.name, func():
 			var r := Life.gift(D, life, friend.id, k)
 			if r.ok: goal("gift"); view.folk.say(friend.id, "Cảm ơn cháu nhiều! Cho cháu 5 xu mua bánh nè." if r.back else "Ôi quý quá, cảm ơn cháu nha!", 3.5)
-			_save(); bag())
+			_save(); bag(near))
 		else: _row("%s × %d" % [it.name, life.bag[k]])
 	if market:
 		var h := Label.new(); h.text = "Chợ của Cô Lan"; list.add_child(h)
@@ -274,7 +280,7 @@ func bag() -> void:
 			_row(D.ITEMS[k].name, "Mua %d xu" % D.ITEMS[k].price, func():
 				var r := Life.buy(D, life, k)
 				if not r.ok: view.folk.say("me", r.reason, 2)
-				_save(); bag())
+				_save(); bag(near))
 	else:
 		_row("Lại gần Cô Lan ở chợ để mua bán, lại gần dân làng để tặng quà.")
 	_close_button()
@@ -284,11 +290,11 @@ func jobs() -> void:
 	_open("Việc hôm nay")
 	for g in Life.goals(view.data, life):
 		_row("%s%s · %d/%d" % ["✓ " if g.have >= g.need else "", g.text, g.have, g.need])
-	_row("Xong cả ba được thêm 5 xu. Mai có việc mới.")
+	_row("Xong cả ba được thêm %d xu. Mai có việc mới." % view.data.GOAL_XU)
 	var h := Label.new(); h.text = "Việc làng"; h.add_theme_font_size_override("font_size", 22); list.add_child(h)
 	for row in [["Nói chuyện với dân làng", "Lại gần ai đó rồi bấm E. Người đang bận phải đợi xong việc."],
 			["Chơi Caro, Ô ăn quan, Cờ gánh", "Tí Lém ở sân đình, Bà Năm dưới gốc đa, Ông Tư ở sân đình."],
-			["Nhặt sỏi, đá quan", "Các đống sỏi có vòng vàng gần Bà Năm và bờ sông. Đủ bộ riêng được thưởng 10 xu."],
+			["Nhặt sỏi, đá quan", "Các đống sỏi có vòng vàng gần Bà Năm và bờ sông. Đủ bộ riêng được thưởng %d xu." % view.data.SET_XU],
 			["Trồng rau, thu hoạch", "Vườn rau cạnh nhà Bà Ba. Hạt giống mua ở chợ Cô Lan."],
 			["Câu cá", "Bến câu bên sông và bờ ao chùa."],
 			["Bán, mua, tặng quà", "Túi đồ: bán và mua ở chợ Cô Lan, tặng quà cho người đang đứng gần."]]:
@@ -303,9 +309,10 @@ func quiz(q: Dictionary, title: String, intro: String) -> void:
 	var buttons := []
 	for i in q.options.size():
 		var b := Style.button(q.options[i], func():
+			if q.get("done"): return
+			var r := Jobs.answer_quiz(view.data, life, q, i); _save()
 			for k in buttons.size(): buttons[k].modulate = Color("#8fe08f") if k == q.answer else Color("#ffb0a8")
-			if i == q.answer: life.xu += 3; _save(); _row("Hay quá! Được 3 xu.")
-			else: _row("Chưa đúng rồi, câu đúng tô xanh. Thử lần khác nha!"))
+			_row("Hay quá! Được %d xu." % r.xu if r.ok else "Chưa đúng rồi, câu đúng tô xanh. Thử lần khác nha!"))
 		buttons.append(b); list.add_child(b)
 	_close_button()
 

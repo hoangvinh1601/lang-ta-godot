@@ -1,5 +1,5 @@
 extends RefCounted
-## Character creator options, the same as the web build (src/game/avatar.js). Saved in user://avatar.json.
+## Character creator options, the same as the web build (src/game/avatar.js).
 
 const OPTIONS := {
 	"body": [["nam", "Dáng nam"], ["nu", "Dáng nữ"]],
@@ -26,7 +26,7 @@ const TABS := [["Dáng người", ["body", "height", "build"], ["skin"]], ["Khu�
 	["Tóc", ["hairStyle"], ["hair"]], ["Trang điểm", ["blush"], ["lips"]], ["Trang phục", ["outfit", "variant", "hat"], ["shirt"]]]
 const DEFAULT := {"name": "Bạn", "body": "nam", "variant": 0, "height": "vua", "build": "vua", "face": "tron", "eyes": "tron", "brows": "cong",
 	"mouth": "cuoi", "hairStyle": "ngan", "outfit": "ba-ba", "hat": "la", "blush": true, "skin": 0xffd2a8, "hair": 0x3b2a1e, "shirt": 0xeb4b3d, "lips": 0x8a2f2f}
-const PATH := "user://avatar.json"
+const Store := preload("res://scripts/game/store.gd")
 
 
 ## Keep only known values so a broken or old save never breaks the game (JSON numbers come back as floats).
@@ -42,11 +42,5 @@ static func normalize(a) -> Dictionary:
 	return out
 
 
-static func load_saved() -> Dictionary:
-	var f := FileAccess.open(PATH, FileAccess.READ)
-	return normalize(JSON.parse_string(f.get_as_text()) if f else null)
-
-
-static func save(a: Dictionary) -> void:
-	var f := FileAccess.open(PATH, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify(normalize(a)))
+static func load_saved() -> Dictionary: return normalize(Store.read("avatar"))
+static func save(a: Dictionary) -> void: Store.write("avatar", normalize(a))

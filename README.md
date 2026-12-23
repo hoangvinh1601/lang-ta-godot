@@ -18,12 +18,13 @@ Cùng luật, cùng chế độ và cùng máy chủ với bản web: https://gi
 
 ```bash
 godot --headless --path . -s tests/run_tests.gd     # test tự động
+godot --headless --path . --fixed-fps 60 -s tests/press.gd   # bấm thật vào từng nút, đếm xu và đồ
 godot --headless --path . -s tests/shader_kinds.gd -- --max=12   # quá nhiều loại bề mặt thì báo hỏng
 CHROMIUM=<chromium> node tests/perf/play.mjs godot <bản web đã xuất> <thư mục có node_modules>   # báo hỏng khi lúc chơi nặng lên
 godot --headless --path . --fixed-fps 60 -- --smoke # chạy thử 1 trận 2v2 với máy rồi thoát
 LANGTA_SERVER=ws://localhost:8787 godot --path .    # chơi mạng qua máy chủ thử của bản web
 ```
-Máy chủ thử nằm ở repo web (`npm run server`), giao thức ở `docs/PROTOCOL.md` bên đó.
+Không có `LANGTA_SERVER` (bản trình duyệt: `?server=`) thì không hiện phần chơi mạng. Máy chủ thử nằm ở repo web (`npm run server`), giao thức ở `docs/PROTOCOL.md` bên đó.
 
 ## Cấu trúc
 ```

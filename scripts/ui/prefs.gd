@@ -1,10 +1,10 @@
 extends Node
-## Settings, music and sound, kept in user://settings.json. One node under main, reached as Prefs.
+## Settings, music and sound, kept by Store. One node under main, reached as Prefs.
 ## Quality "thap" draws the 3D view at 70% and turns shadows off, for weak phones.
 
 ## Which build this is: tools/publish.py writes it into the page.
 static var VERSION: String = str(JavaScriptBridge.eval("(document.querySelector('meta[name=ban]') || {}).content || 'đang làm'")) if OS.has_feature("web") else "đang làm"
-const FILE := "user://settings.json"
+const Store := preload("res://scripts/game/store.gd")
 const TRACKS := [["bai-1", "Sáo trúc"], ["bai-2", "Làng quê lãng mạn"], ["bai-4", "Mặt hồ chiều"]]
 const SFX := {"step": ["footstep00", "footstep02", "footstep04", "footstep06"], "coin": ["handleCoins", "handleCoins2"],
 	"page": ["bookFlip1"], "door": ["doorOpen_1"], "drop": ["dropLeather"], "bell": ["bell.wav"], "splash": ["splash.wav"]}
@@ -15,11 +15,10 @@ var _fx: Array = []
 
 
 func _ready() -> void:
-	var saved = JSON.parse_string(FileAccess.get_file_as_string(FILE)) if FileAccess.file_exists(FILE) else null
-	if saved is Dictionary:
-		for k in data:
-			if saved.has(k) and typeof(saved[k]) == typeof(data[k]):
-				data[k] = saved[k]
+	var saved := Store.entries(Store.read("settings")) # each by what it may be: JSON knows no whole numbers
+	for k in ["music", "sfx"]: if Store.number(saved.get(k)) and saved[k] >= 0 and saved[k] <= 1: data[k] = float(saved[k])
+	if saved.get("quality") == "thap": data.quality = "thap"
+	if range(-1, TRACKS.size()).has(int(saved.track) if Store.number(saved.get("track")) else 0): data.track = int(saved.get("track", 0))
 	_read_level(); _start_level = level
 	if not OS.has_feature("web"): Engine.max_fps = 60
 	get_viewport().size_changed.connect(_resolution)
@@ -29,10 +28,7 @@ func _ready() -> void:
 	apply()
 
 
-func save() -> void:
-	var f := FileAccess.open(FILE, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(data))
+func save() -> void: Store.write("settings", data)
 
 
 func apply() -> void:
@@ -136,10 +132,3 @@ func sfx(kind: String, vol := 0.5) -> void:
 
 func report(text: String) -> String:
 	return "%s\n\nLàng Ta Godot %s\n%s %s\nđồ họa: %s" % [text if text != "" else "(chưa mô tả)", VERSION, OS.get_name(), OS.get_model_name(), data.quality]
-
-
-## Wipe everything this game keeps on the device.
-func wipe() -> void:
-	for f in ["user://settings.json", "user://life.json", "user://avatar.json"]: # the character carries the player's name
-		if FileAccess.file_exists(f):
-			DirAccess.remove_absolute(f)

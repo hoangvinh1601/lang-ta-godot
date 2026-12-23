@@ -18,14 +18,14 @@ const ActionView := preload("res://scripts/render/action_view.gd")
 const Creator := preload("res://scripts/ui/creator.gd")
 const TugView := preload("res://scripts/render/tug_view.gd")
 const VillageUI := preload("res://scripts/village/village_ui.gd")
-const Life := preload("res://scripts/village/life.gd")
-const CREDITS := "Mô hình: Kenney, Quaternius (CC0); nón lá, ấm trà, gáo dừa, guốc: Tripo AI (tripo3d.ai, CC BY 4.0, đã sửa màu). Nhạc: Pixabay. Âm thanh: Kenney (CC0). Chữ: Nunito (OFL). Godot Engine (MIT, godotengine.org/license)."
-
-const DEFAULT_SERVER := "ws://localhost:8787"
+const Life := preload("res://scripts/game/life.gd")
+const Store := preload("res://scripts/game/store.gd")
+const CREDITS := "Mô hình: nhà cửa, cây cối, dân làng tự làm; trâu và chó của Quaternius (CC0); nón lá, ấm trà, gáo dừa, guốc: Tripo AI (tripo3d.ai, CC BY 4.0, đã sửa màu). Nhạc: Pixabay. Âm thanh: Kenney (CC0). Chữ: Nunito (OFL). Godot Engine (MIT, godotengine.org/license)."
 
 var pick := {"style": "classic", "pk": "solo", "teamSize": 2, "level": 1}
 var player_name := "Bạn"
-var server_url := OS.get_environment("LANGTA_SERVER") if OS.has_environment("LANGTA_SERVER") else DEFAULT_SERVER
+## Nothing here, no online play on the screens: there is no public server yet. To try one: ?server=wss://… or LANGTA_SERVER.
+var server_url: String = str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('server') || ''")) if OS.has_feature("web") else OS.get_environment("LANGTA_SERVER")
 var ui: CanvasLayer
 var screen: Control
 var session = null
@@ -117,8 +117,14 @@ func settings(back: Callable) -> void:
 	var row2 := HBoxContainer.new()
 	row2.add_child(Style.button("Chép thông tin lỗi", func(): DisplayServer.clipboard_set(prefs.report(bug.text)); _toast("Đã chép, dán vào tin nhắn gửi nhóm làm game")))
 	row2.add_child(Style.button("Gửi lên GitHub", func(): OS.shell_open("https://github.com/hoangvinh1601/lang-ta-godot/issues/new?title=%s&body=%s" % [("Báo lỗi: " + bug.text.left(60)).uri_encode(), prefs.report(bug.text).uri_encode()])))
+	var open_to_all := Label.new(); open_to_all.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; open_to_all.add_theme_font_size_override("font_size", 15)
+	open_to_all.text = "Báo lỗi trên GitHub thì ai cũng đọc được, đừng ghi tên thật hay số điện thoại."; box.add_child(open_to_all)
 	box.add_child(row2)
-	box.add_child(Style.button("Xoá dữ liệu trên máy này", func(): prefs.wipe(); _toast("Đã xoá cài đặt và dữ liệu chơi")))
+	var wipe := Style.button("Xoá dữ liệu trên máy này", func(): pass); box.add_child(wipe)
+	var sure := HBoxContainer.new(); sure.visible = false; box.add_child(sure)
+	var ask := func(on: bool) -> void: wipe.visible = not on; sure.visible = on
+	wipe.pressed.connect(ask.bind(true)); sure.add_child(Style.button("Thôi, giữ lại", ask.bind(false), true))
+	sure.add_child(Style.button("Xoá hết nhân vật, xu, đồ đạc", func(): Store.wipe(); ask.call(false); _toast("Đã xoá cài đặt và dữ liệu chơi")))
 
 
 ## Dạo làng: the same village as the web build. Back returns to the menu.
@@ -211,6 +217,7 @@ func setup() -> void:
 	name_in.text_changed.connect(func(t): player_name = t.strip_edges() if t.strip_edges() != "" else "Bạn")
 	box.add_child(name_in)
 	box.add_child(Style.button("Chơi với máy", func(): play(LocalSession.new(Modes.make_config(pick), player_name)), true))
+	if server_url == "": return
 	var online := Label.new()
 	online.text = "Chơi với bạn qua mạng (thử nghiệm)"
 	box.add_child(online)
@@ -233,7 +240,10 @@ func _online(hello: Dictionary) -> void:
 	session = s
 	s.failed.connect(_toast)
 	s.room_changed.connect(func(room):
-		if not room.started: _lobby(s, room)
+		var game: String = room.config.get("game", "caro")
+		if game != "caro": # the other games have no online screen in this build yet
+			stop_session(); setup(); _toast("Phòng này chơi %s. Bản này chưa chơi trò đó qua mạng được, vào bằng bản web nhé." % Modes.GAMES.get(game, {"name": "trò khác"}).name)
+		elif not room.started: _lobby(s, room)
 		elif not screen is MatchScreen: play(s))
 
 
@@ -320,7 +330,8 @@ func folk(game: String, level: int) -> void:
 
 ## A finished game counts for today's goals, and a win pays 5 xu, as on the web build.
 func _reward(won: bool) -> void:
-	prefs.sfx("coin" if won else "drop", 0.6); Life.game_done(won)
+	prefs.sfx("coin" if won else "drop", 0.6)
+	var D: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Life.DATA)); var l := Life.load_life(D); Life.match_done(D, l, won); Life.save(l)
 
 
 func _finished(won: bool, root: Control, y: float, replay: Callable) -> void:

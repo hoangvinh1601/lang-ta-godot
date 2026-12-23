@@ -4,37 +4,44 @@ extends RefCounted
 ## D is the exported data (ITEMS, CROPS, SHOP, SPOTS, OAQ_SET, GOALS); l is one player's save.
 
 const DATA := "res://assets/data/village.json"
-const FILE := "user://life.json"
+const Store := preload("res://scripts/game/store.gd")
 const PILE_REGROW := 30.0
 const FISH := [["ca-ro", 0.4], ["ca-tre", 0.25], ["ca-loc", 0.12]]
 
 
 static func new_life() -> Dictionary:
-	return {"xu": 10, "bag": {"hat-rau": 2}, "plots": {}, "friends": {}, "picked": {}}
+	return {"xu": 10, "bag": {"hat-rau": 2}, "plots": {}, "friends": {}, "picked": {}, "home": null, "route": null}
 
 
-static func load_life(D: Dictionary) -> Dictionary:
-	var l := new_life()
-	var saved = JSON.parse_string(FileAccess.get_file_as_string(FILE)) if FileAccess.file_exists(FILE) else null
-	if not saved is Dictionary:
-		return l
-	if saved.get("xu") is float and saved.xu >= 0: l.xu = int(saved.xu)
-	l.bag = {} # the two first seeds are for a new life, not for every visit
-	for k in saved.get("bag", {}):
-		if D.ITEMS.has(k) and int(saved.bag[k]) > 0: l.bag[k] = int(saved.bag[k])
-	for k in saved.get("plots", {}):
-		var p = saved.plots[k]
-		if p is Dictionary and D.CROPS.has(p.get("seed", "")): l.plots[k] = {"seed": p.seed, "at": float(p.at)}
-	for k in ["friends", "picked"]:
-		if saved.get(k) is Dictionary: l[k] = saved[k]
-	for k in ["daily", "home", "route"]:
-		if saved.get(k) is Dictionary: l[k] = saved[k]
-	return l
+static func load_life(D: Dictionary) -> Dictionary: return normalize(D, Store.read("life"))
+static func save(l: Dictionary) -> void: Store.write("life", l)
 
 
-static func save(l: Dictionary) -> void:
-	var f := FileAccess.open(FILE, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify(l))
+const HOME := {"rent": "rent", "built": "built", "build": "built"} # "build": how the plot itself is called, taken for a house on it
+## Whatever was saved, by this version, an older one or by hand, comes out as a life the rules can go on with.
+static func normalize(D: Dictionary, l) -> Dictionary:
+	var out := new_life()
+	if not l is Dictionary: return out
+	var d = _goals_kept(D, l.get("daily"))
+	if d: out.daily = d
+	if Store.number(l.get("xu")) and l.xu >= 0: out.xu = Store.whole(floorf(l.xu))
+	out.bag = {} # the two first seeds are for a new life, not for every visit
+	var bag := Store.entries(l.get("bag")); var plots := Store.entries(l.get("plots")); var picked := Store.entries(l.get("picked")); var friends := Store.entries(l.get("friends"))
+	for k in bag: if D.ITEMS.has(k) and Store.whole(bag[k]): out.bag[k] = Store.whole(bag[k])
+	for k in plots:
+		var p := Store.entries(plots[k])
+		if D.CROPS.has(p.get("seed")) and Store.number(p.get("at")) and D.SPOTS.any(func(s): return s.id == k): out.plots[k] = {"seed": p.seed, "at": float(p.at)}
+	for k in friends: if Store.whole(friends[k]): out.friends[k] = Store.whole(friends[k])
+	for k in picked: if Store.number(picked[k]): out.picked[k] = float(picked[k])
+	var h := Store.entries(l.get("home")); var decor := Store.entries(h.get("decor"))
+	if HOME.has(h.get("kind")) and Store.number(h.get("at")):
+		out.home = {"kind": HOME[h.kind], "at": float(h.at), "decor": {}}
+		for slot in decor: if D.ITEMS.get(decor[slot], {}).get("decor", "") == slot: out.home.decor[slot] = decor[slot]
+	# a paper round: only houses that still stand, and a paper in the bag for each of them
+	var r := Store.entries(l.get("route")); var left: Array = D.HOUSES.map(func(x): return x.id).filter(func(id): return r.get("left") is Array and id in r.left).slice(0, 3)
+	out.bag.erase("bao")
+	if not left.is_empty(): out.route = {"left": left, "done": Store.whole(r.get("done"))}; out.bag.bao = left.size()
+	return out
 
 
 static func now() -> float:
@@ -76,19 +83,27 @@ static func stone_wait(l: Dictionary, spot: Dictionary, t: float) -> float:
 	return INF if spot.kind == "big" else maxf(0.0, PILE_REGROW - (t - float(l.picked[spot.id])))
 
 
-static func pick_stones(l: Dictionary, spot: Dictionary, t: float) -> Dictionary:
+static func pick_stones(D: Dictionary, l: Dictionary, spot: Dictionary, t: float) -> Dictionary:
 	var w := stone_wait(l, spot, t)
 	if w == INF: return {"ok": false, "reason": "Hòn đá này nhặt rồi"}
 	if w > 0: return {"ok": false, "reason": "Đống sỏi này hết rồi, %d giây nữa quay lại nhé" % ceili(w)}
 	var item := "da-quan" if spot.kind == "big" else "soi"; var n := 1 if spot.kind == "big" else 5
-	give(l, item, n); l.picked[spot.id] = t
-	return {"ok": true, "item": item, "n": n}
+	var had := has_oaq_set(D, l); give(l, item, n); l.picked[spot.id] = t
+	var full := not had and has_oaq_set(D, l)
+	if full: l.xu += int(D.SET_XU) # the stone that completes your own set
+	return {"ok": true, "item": item, "n": n, "set": full}
 
 
 static func plot_state(D: Dictionary, l: Dictionary, id: String, t: float) -> Dictionary:
 	if not l.plots.has(id): return {"stage": "empty"}
 	var p: Dictionary = l.plots[id]; var left: float = D.CROPS[p.seed].seconds - (t - p.at)
 	return {"stage": "growing", "left": left, "seed": p.seed} if left > 0 else {"stage": "ripe", "seed": p.seed}
+
+
+## The seed in your bag that goes into the ground next, "" when there is none.
+static func next_seed(D: Dictionary, l: Dictionary) -> String:
+	for k in D.CROPS: if l.bag.has(k): return k
+	return ""
 
 
 static func plant(D: Dictionary, l: Dictionary, id: String, seed: String, t: float) -> Dictionary:
@@ -159,18 +174,26 @@ static func progress(D: Dictionary, l: Dictionary, kind: String, by := 1, day :=
 	if g.is_empty() or g.have >= g.need: return {"xu": 0}
 	l.daily.n[kind] = int(l.daily.n.get(kind, 0)) + by
 	if l.daily.n[kind] < g.need: return {"xu": 0}
-	var xu := 5; var line: String = "Xong việc hôm nay: %s. +5 xu" % g.text.to_lower()
+	var xu := int(D.GOAL_XU); var line: String = "Xong việc hôm nay: %s. +%d xu" % [g.text.to_lower(), D.GOAL_XU]
 	var all := true
 	for x in goals(D, l, day):
 		if x.have < x.need: all = false
 	if all and not l.daily.paid:
-		l.daily.paid = true; xu += 5; line += ", thêm 5 xu vì xong cả ba!"
+		l.daily.paid = true; xu += int(D.GOAL_XU); line += ", thêm %d xu vì xong cả ba!" % D.GOAL_XU
 	l.xu += xu
 	return {"xu": xu, "line": line}
 
 
-## A finished game counts for today's goals; a win pays 5 xu.
-static func game_done(won: bool) -> void:
-	var D: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DATA)); var l := load_life(D)
-	if won: l.xu += 5
-	progress(D, l, "game"); save(l)
+## The goals as they were saved: a day, three known kinds, how far each got. Anything else: today's are picked anew.
+static func _goals_kept(D: Dictionary, d) -> Variant:
+	if not d is Dictionary or not d.get("day") is String or not d.get("kinds") is Array: return null
+	var kinds := []; var n := {}; var had := Store.entries(d.get("n"))
+	for k in d.kinds: if D.GOALS.has(k) and not k in kinds: kinds.append(k)
+	for k in D.GOALS: if Store.whole(had.get(k)): n[k] = Store.whole(had[k])
+	return {"day": d.day, "kinds": kinds, "n": n, "paid": is_same(d.get("paid"), true)} if kinds.size() == 3 else null
+
+
+## A match played to its end: a win pays, and it counts for today's goals. Returns what progress() says of the goal.
+static func match_done(D: Dictionary, l: Dictionary, won: bool, day := "") -> Dictionary:
+	if won: l.xu += int(D.WIN_XU)
+	return progress(D, l, "game", 1, day)

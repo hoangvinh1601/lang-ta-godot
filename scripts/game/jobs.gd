@@ -3,7 +3,7 @@ extends RefCounted
 ## timed work (ploughing, transplanting, dancing), mangoes, catching fish by hand, newspapers,
 ## quan họ and poetry quizzes, and a house of your own (rent or build, then decorate).
 
-const Life := preload("res://scripts/village/life.gd")
+const Life := preload("res://scripts/game/life.gd")
 
 
 static func _wait(l: Dictionary, id: String, t: float, secs: float) -> float:
@@ -36,14 +36,14 @@ static func grab_fish(D: Dictionary, l: Dictionary, needle: float) -> Dictionary
 
 
 static func start_route(D: Dictionary, l: Dictionary) -> Dictionary:
-	if l.get("route") is Dictionary and not l.route.left.is_empty(): return {"ok": false, "reason": "Còn báo chưa giao xong"}
+	if l.route and not l.route.left.is_empty(): return {"ok": false, "reason": "Còn báo chưa giao xong"}
 	var ids: Array = D.HOUSES.map(func(h): return h.id); ids.shuffle()
 	l.route = {"left": ids.slice(0, 3), "done": 0}; Life.give(l, "bao", 3)
 	return {"ok": true}
 
 
 static func deliver(l: Dictionary, house: String) -> Dictionary:
-	if not l.get("route") is Dictionary or not house in l.route.left or not Life.take(l, "bao"): return {"ok": false}
+	if not l.route or not house in l.route.left or not Life.take(l, "bao"): return {"ok": false}
 	l.route.left.erase(house); l.route.done += 1; l.xu += 2
 	var finished: bool = l.route.left.is_empty()
 	if finished: l.xu += 3; l.route = null
@@ -72,32 +72,44 @@ static func poem_quiz(D: Dictionary) -> Dictionary:
 	return {"first": v[0], "second": " ".join(words), "options": opts, "answer": opts.find(answer)}
 
 
-## Your house is ready to walk into, at the door of the one you have.
-static func can_enter(D: Dictionary, l: Dictionary, spot_kind: String, t: float) -> bool:
-	return l.get("home") is Dictionary and (l.home.kind == "rent") == (spot_kind == "rent") and build_left(D, l, t) == 0.0
+## One answer to a question.
+static func answer_quiz(D: Dictionary, l: Dictionary, quiz: Dictionary, pick: int) -> Dictionary:
+	if quiz.get("done", false): return {"ok": false}
+	quiz.done = true
+	if pick != quiz.answer: return {"ok": false}
+	l.xu += int(D.QUIZ_XU)
+	return {"ok": true, "xu": int(D.QUIZ_XU)}
+
+
+## Your house, asked at the place where one is let ("rent") or built ("build"): "free" to take, "building", "yours" to walk
+## into, or "other" when you have the other kind.
+static func house_at(D: Dictionary, l: Dictionary, kind: String, t: float) -> String:
+	if not l.home: return "free"
+	if (l.home.kind == "rent") != (kind == "rent"): return "other"
+	return "building" if build_left(D, l, t) > 0 else "yours"
 
 
 static func rent_house(D: Dictionary, l: Dictionary, t: float) -> Dictionary:
-	if l.get("home") is Dictionary: return {"ok": false, "reason": "Bạn đã có nhà rồi"}
+	if l.home: return {"ok": false, "reason": "Bạn đã có nhà rồi"}
 	if l.xu < D.RENT: return {"ok": false, "reason": "Thuê nhà cần %d xu" % D.RENT}
 	l.xu -= int(D.RENT); l.home = {"kind": "rent", "at": t, "decor": {}}
 	return {"ok": true}
 
 
 static func build_house(D: Dictionary, l: Dictionary, t: float) -> Dictionary:
-	if l.get("home") is Dictionary: return {"ok": false, "reason": "Bạn đã có nhà rồi"}
+	if l.home: return {"ok": false, "reason": "Bạn đã có nhà rồi"}
 	if l.xu < D.BUILD: return {"ok": false, "reason": "Xây nhà cần %d xu" % D.BUILD}
 	l.xu -= int(D.BUILD); l.home = {"kind": "built", "at": t, "decor": {}}
 	return {"ok": true}
 
 
 static func build_left(D: Dictionary, l: Dictionary, t: float) -> float:
-	var h = l.get("home")
-	return maxf(0.0, D.BUILD_SECONDS - (t - h.at)) if h is Dictionary and h.kind == "built" else 0.0
+	var h = l.home
+	return maxf(0.0, D.BUILD_SECONDS - (t - h.at)) if h and h.kind == "built" else 0.0
 
 
 static func undecorate(l: Dictionary, slot: String) -> Dictionary:
-	var item = l.get("home", {}).get("decor", {}).get(slot)
+	var item = l.home.decor.get(slot) if l.home else null
 	if not item: return {"ok": false}
 	l.home.decor.erase(slot); Life.give(l, item)
 	return {"ok": true, "item": item}
@@ -106,7 +118,7 @@ static func undecorate(l: Dictionary, slot: String) -> Dictionary:
 ## Put a piece of furniture from the bag into its place; whatever stood there goes back to the bag.
 static func decorate(D: Dictionary, l: Dictionary, item: String) -> Dictionary:
 	var slot: String = D.ITEMS.get(item, {}).get("decor", "")
-	if not l.get("home") is Dictionary or slot == "" or not Life.take(l, item): return {"ok": false, "reason": "Chưa có món này, mua ở chợ Cô Lan"}
+	if not l.home or slot == "" or not Life.take(l, item): return {"ok": false, "reason": "Chưa có món này, mua ở chợ Cô Lan"}
 	var old = l.home.decor.get(slot)
 	if old: Life.give(l, old)
 	l.home.decor[slot] = item

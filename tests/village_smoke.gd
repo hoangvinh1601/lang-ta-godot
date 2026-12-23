@@ -22,7 +22,7 @@ func _init():
 		ui.do_act()
 		print(id, ": ", label, " -> bag ", ui.life.bag)
 	ui.life.xu = 100
-	for id in ["paper", "rent", "buffalo", "plough"]:
+	for id in ["paper", "rent", "buffalo", "buffalo", "plough"]:
 		var sp = v.data.SPOTS.filter(func(s): return s.id == id)[0]
 		v.pos = Vector3(sp.x + 0.5, 0, sp.z); await process_frame; await process_frame
 		var label: String = ui.act.text

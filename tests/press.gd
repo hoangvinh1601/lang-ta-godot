@@ -93,6 +93,12 @@ func t_máy_chậm_vẫn_đi_đủ_đường() -> void:
 		went[fps] = v.pos.distance_to(from); v.stick.value = Vector2.ZERO; v.set_process(true); await wait(0.5)
 	is_so(went[20] > went[60] * 0.93 and went[4] > went[60] * 0.93, true, "đi 4 giây ở 60, 20 và 4 khung hình một giây: %s m" % went)
 
+func t_múa_quạt_giữa_liền_anh_liền_chị() -> void:
+	await open(); var v = main.village_node; v.pos = Vector3(55, 0, 11.4); v.yaw = PI; await wait(0.5); is_so(hud().act.visible and hud().talk_btn.visible, true, "hai nút"); hud().do_act(); await wait(2.5)
+	is_so([hud().act.visible, hud().talk_btn.visible], [true, false], "đang múa: chỉ còn nút đang làm"); var words := []; var window: Vector2 = root.get_visible_rect().size
+	for e in v.folk.npcs: if e.has("tag") and e.tag.visible: words.append(v.folk._on_screen(v.cam, window, e.tag))
+	is_so(words.size() >= 2, true, "tên hai người: %s" % [words]); for i in words.size(): for j in i: is_so(words[i].grow(20).intersects(words[j]), false, "hai cái tên chạm nhau: %s" % [words])
+
 func t_việc_tiếp_theo_theo_luật() -> void:
 	await open(); is_so(hud().next.is_visible_in_tree() and hud().next.text.contains("Tí Lém"), true, "người mới"); await open({"xu": 5, "played": 1}); is_so(hud().next.text.contains("thuê nhà"), true, "chơi rồi, chưa có nhà: " + hud().next.text)
 

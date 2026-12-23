@@ -18,7 +18,7 @@ var life := {}
 var xu := Style.chip()
 var next := Style.chip("", 17) ## what to do next, under the buttons at the top
 var act: Button  ## for the place you are at (E)
-var talk_btn: Button ## for the villager you are near (space bar; E too when there is nothing else to do)
+var talk_btn: Button ## for the villager you are near, while your hands are free (space bar; E too when there is nothing else to do)
 var buttons := VBoxContainer.new() ## those two, one over the other
 var panel: Popup_
 var list: VBoxContainer
@@ -112,7 +112,7 @@ func _process(dt: float) -> void:
 	for name in _soon.keys():
 		_soon[name][0] -= dt
 		if _soon[name][0] <= 0.0: var what: Callable = _soon[name][1]; _soon.erase(name); what.call()
-	_npc = view.near_npc(); talk_btn.visible = not _npc.is_empty()
+	_npc = view.near_npc(); talk_btn.visible = not _npc.is_empty() and view.act.is_empty()
 	if talk_btn.visible: talk_btn.text = _talk_label(_npc)
 	if not view.act.is_empty():
 		act.visible = true; act.text = "%s… %ds" % [_doing, ceili(view.act.seconds - view.act.t)]; return

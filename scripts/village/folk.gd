@@ -49,11 +49,11 @@ func tick(now: float, dt: float, pos: Vector3, reach: float, out: bool) -> void:
 			var sp := float(e.n.move.get("speed", 1.0))
 			e.ap.speed_scale = clampf(sp / {"run": RUN_CLIP_SPEED, "walk": 0.5, "carry": 0.56}[want], 0.7, 3.0) if walking and want in ["run", "walk", "carry"] else 1.0
 		if e.n.get("activity") is Dictionary: # a small tag: busy for how long, or free to talk
-			if not e.has("tag"): e.tag = _label(e.body, 2.35, 44)
+			if not e.has("tag"): e.tag = _label(e.body, 2.35, 44, 330) # no wider than the air around a person
 			var far: bool = Vector2(q.x - pos.x, q.z - pos.z).length() > 16
 			var bub = e.body.get_meta("bubble") if e.body.has_meta("bubble") else null
 			e.tag_on = tags and out and not far and not (bub and bub.visible)
-			var tag_text: String = ("Đang %s · %ds" % [e.n.activity.name, ceili(act.left)]) if act.busy else "%s rảnh, lại nói chuyện" % e.n.name
+			var tag_text: String = ("Đang %s · %ds" % [e.n.activity.name, ceili(act.left)]) if act.busy else "%s rảnh" % e.n.name
 			if e.tag_on and e.tag.text != tag_text: e.tag.text = tag_text # a new text rebuilds the label: only when it changes
 	for who in [me] + npcs.map(func(x): return x.body):
 		if who.has_meta("bubble"):
@@ -95,20 +95,22 @@ func _villagers() -> void:
 func activity(n: Dictionary) -> Dictionary: return Walk.activity(n, t)
 
 
-func _label(parent: Node3D, y: float, size := 46) -> Label3D:
+func _label(parent: Node3D, y: float, size := 46, width := 520) -> Label3D:
 	var l := Label3D.new(); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true
 	l.font = preload("res://scripts/render/style.gd").font(800); l.font_size = size; l.outline_size = 14; l.modulate = Color("#3b2412"); l.outline_modulate = Color("#fff8e1")
-	l.width = 520; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.position.y = y; l.pixel_size = 0.0055
+	l.width = width; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.position.y = y; l.pixel_size = 0.0055
 	parent.add_child(l)
 	return l
 
 
-## After the camera has moved: a name shows only whole, clear of the window's edges and of what lies on it (the buttons, the
-## map); what somebody says slides back into the window instead.
+## After the camera has moved: a name shows only whole, clear of the window's edges, of what lies on it (the buttons, the
+## map) and of the names already there; what somebody says slides back into the window instead.
 func fit_words(cam: Camera3D, window: Vector2, covered: Array) -> void:
+	var taken := covered.duplicate()
 	for e in npcs:
 		if not e.has("tag"): continue
-		var r := _on_screen(cam, window, e.tag); e.tag.visible = e.tag_on and r.has_area() and Rect2(Vector2.ZERO, window).encloses(r) and not covered.any(func(c): return c.intersects(r))
+		var r := _on_screen(cam, window, e.tag); e.tag.visible = e.tag_on and r.has_area() and Rect2(Vector2.ZERO, window).encloses(r) and not taken.any(func(c): return c.intersects(r))
+		if e.tag.visible: taken.append(r.grow(20))
 	for who in [me] + npcs.map(func(x): return x.body):
 		if not who.has_meta("bubble") or not who.get_meta("bubble").visible: continue
 		var b: Label3D = who.get_meta("bubble"); var r := _on_screen(cam, window, b); if not r.has_area(): continue

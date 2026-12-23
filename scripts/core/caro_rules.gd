@@ -13,8 +13,8 @@ static func empty_board(n: int) -> Array:
 	return b
 
 
-## Returns Vector2i(count of same-team cells in this direction, 1 if the end is open).
-static func _run(b: Array, n: int, i: int, dr: int, dc: int, t: int) -> Vector2i:
+## How many stones of team t follow cell i in one direction.
+static func _run(b: Array, n: int, i: int, dr: int, dc: int, t: int) -> int:
 	var r := i / n + dr
 	var c := i % n + dc
 	var k := 0
@@ -22,8 +22,7 @@ static func _run(b: Array, n: int, i: int, dr: int, dc: int, t: int) -> Vector2i
 		k += 1
 		r += dr
 		c += dc
-	var open := 1 if r >= 0 and r < n and c >= 0 and c < n and b[r * n + c] == 0 else 0
-	return Vector2i(k, open)
+	return k
 
 
 ## Cells of the 5+ line through i for the team that owns i, or [] if none.
@@ -34,32 +33,39 @@ static func win_line(b: Array, n: int, i: int) -> Array:
 	for d in DIRS:
 		var a := _run(b, n, i, d.x, d.y, t)
 		var z := _run(b, n, i, -d.x, -d.y, t)
-		if 1 + a.x + z.x < WIN:
+		if 1 + a + z < WIN:
 			continue
 		var cells := [i]
-		for j in range(1, a.x + 1):
+		for j in range(1, a + 1):
 			cells.append(i + j * (d.x * n + d.y))
-		for j in range(1, z.x + 1):
+		for j in range(1, z + 1):
 			cells.append(i - j * (d.x * n + d.y))
 		return cells
 	return []
 
 
-static func _value(k: int, open: int) -> float:
-	if k >= WIN: return 1e6
-	if open == 0: return 0.0
-	if k == 4: return 1e5 if open == 2 else 1e4
-	if k == 3: return 5e3 if open == 2 else 400.0
-	if k == 2: return 150.0 if open == 2 else 30.0
-	return 8.0 if open == 2 else 2.0
-
-
-static func _score_at(b: Array, n: int, i: int, t: int) -> float:
+## What cell i is worth to team t: every row of five cells through it that only one side has stones in, by how many.
+const OWN := [7.0, 35.0, 800.0, 15000.0, 800000.0]
+const THEIRS := [0.0, 15.0, 400.0, 1800.0, 100000.0]
+static func worth(b: Array, n: int, i: int, t: int) -> float:
+	var r := i / n
+	var c := i % n
 	var s := 0.0
 	for d in DIRS:
-		var a := _run(b, n, i, d.x, d.y, t)
-		var z := _run(b, n, i, -d.x, -d.y, t)
-		s += _value(1 + a.x + z.x, a.y + z.y)
+		for k in range(-4, 1):
+			var r0: int = r + k * d.x
+			var c0: int = c + k * d.y
+			var c4: int = c0 + 4 * d.y
+			if r0 < 0 or r0 + 4 * d.x >= n or c0 < 0 or c0 >= n or c4 < 0 or c4 >= n:
+				continue
+			var own := 0
+			var theirs := 0
+			for j in 5:
+				var v: int = b[(r0 + j * d.x) * n + c0 + j * d.y]
+				if v == t: own += 1
+				elif v: theirs += 1
+			if theirs == 0: s += OWN[own]
+			elif own == 0: s += THEIRS[theirs]
 	return s
 
 
@@ -75,16 +81,14 @@ static func _has_neighbour(b: Array, n: int, i: int) -> bool:
 	return false
 
 
-## Best cell for team t. level 1 = dễ, 2 = khó.
+## Best cell for team t. Level 2 (khó) always takes the best cell; level 1 (dễ) overlooks it three times in ten.
 static func ai_move(b: Array, n: int, t: int, level: int, rng: RandomNumberGenerator) -> int:
-	var opp := 3 - t
-	var best := -1
-	var best_score := -1.0
+	var list := []
 	for i in n * n:
-		if b[i] != 0 or not _has_neighbour(b, n, i):
-			continue
-		var s := _score_at(b, n, i, t) + (0.95 if level == 2 else 0.55) * _score_at(b, n, i, opp) + rng.randf() * (1.0 if level == 2 else 60.0)
-		if s > best_score:
-			best_score = s
-			best = i
-	return (n * n) / 2 if best < 0 else best
+		if b[i] == 0 and _has_neighbour(b, n, i):
+			list.append([worth(b, n, i, t) + rng.randf(), i])
+	if list.is_empty():
+		return (n * n) / 2
+	list.sort_custom(func(x, y): return x[0] > y[0])
+	var slip := rng.randi_range(1, 3) if level == 1 and rng.randf() < 0.3 else 0
+	return list[mini(slip, list.size() - 1)][1]

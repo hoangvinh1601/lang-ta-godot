@@ -28,8 +28,8 @@ func _init() -> void:
 		"test_team_fill_with_bots", "test_turns", "test_pk_team", "test_pk_solo",
 		"test_items_spawn_off_board", "test_pick_and_place", "test_turn_timeout",
 		"test_bot_matches_finish", "test_classic_session_finishes",
-		"test_oaq_same_as_web", "test_oaq_bots_finish", "test_ganh_same_as_web", "test_ganh_bots_finish",
-		"test_life_same_goals_as_web", "test_life_garden_and_market", "test_action_games_finish",
+		"test_rules_same_as_web", "test_oaq_bots_finish", "test_ganh_bots_finish", "test_ai_hard_beats_easy",
+		"test_action_games_finish",
 		"test_tug_beat_beats_mashing", "test_tug_minis_random_and_distinct", "test_tug_harder_bots_win_more", "test_minis_can_be_won",
 		"test_avatar_keeps_only_known_values", "test_undecorate_returns_item",
 		"test_camera_same_as_web", "test_camera_keeps_player_in_view", "test_every_look_finds_its_pieces", "test_a_tree_fades_whole",
@@ -176,10 +176,119 @@ func test_classic_session_finishes() -> void:
 	check(s.state().over and s.state().winner == 2, "classic bot beats naive scan")
 
 
-## Same move, same board as the web build's rules (numbers from node on src/games).
-func test_oaq_same_as_web() -> void:
-	var g := Oaq.initial(); var v := Oaq.sow(g, 1, {"pit": 3, "dir": -1})
-	check(v == 6 and g.c == [1, 6, 0, 0, 6, 6, 1, 6, 6, 0, 6, 6] and g.score[1] == 6, "oaq sow matches web: %s %s" % [v, g.c])
+
+## The rules here and in lang-ta-web give the same answers: scenes played and written down by its tools/rule-cases.mjs.
+func test_rules_same_as_web() -> void:
+	var W: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/same_as_web.json")); var D := _data()
+	for c in W.caro:
+		var n := int(c.n); var b := Array(c.board.split("")).map(func(x): return int(x))
+		_same(range(n * n).map(func(i): return 0 if b[i] else Caro.worth(b, n, i, 1)), c.worth, "caro: what each cell is worth")
+		_same(range(n * n).map(func(i): return Caro.win_line(b, n, i).size()), c.lines, "caro: lines of five")
+	for c in W.arena: _same(_arena_case(c), c.after, "arena: " + c.about)
+	for c in W.oaq:
+		var g := Oaq.initial(); var team := 1
+		for m in c.moves: Oaq.refill(g, team); Oaq.sow(g, team, {"pit": int(m.pit), "dir": int(m.dir)}); team = 3 - team
+		_same({"c": g.c, "big": [g.big[0], g.big[6]], "score": [g.score[1], g.score[2]]}, c.after, "ô ăn quan")
+	for c in W.ganh:
+		var g := Ganh.initial(); var team := 1
+		for m in c.moves: Ganh.apply(g, team, {"from": int(m.from), "to": int(m.to)}); team = 3 - team
+		_same({"b": g.b}, c.after, "cờ gánh")
+	for c in W.action: _same(_action_case(c), c.after, c.game)
+	_same(range(11).map(func(i): return Action.throw_height(i / 10.0)), W.throws, "ném còn: how high a throw goes")
+	var m := Minis.create("xep")
+	for y in Minis.B:
+		for x in Minis.B: m.mat[y][x] = y == 2 and x > 1
+	m.pieces = [Minis.SHAPES[3], Minis.SHAPES[0], Minis.SHAPES[4]]
+	_same(W.mat.tries.map(func(t): return Minis.place(m, int(t[0]), Vector2i(int(t[1][0]), int(t[1][1])))), W.mat.got, "xếp gạch"); check(m.ok == W.mat.ok, "xếp gạch is won")
+	var k := Minis.create("nut"); k.zone = 0.3; var hits := []
+	for i in 12: Minis.step(k, 0.05)
+	hits.append(Minis.tap(k)); k.zone = 0.8
+	for i in 3: hits.append(Minis.tap(k))
+	_same({"hits": hits, "x": k.x, "speed": k.speed, "done": k.done, "ok": k.ok}, W.knot, "thắt nút")
+	var l := Life.new_life()
+	_same(W.day.acts.map(func(a): return _act(D, l, a)), W.day.did, "a day in the village, act by act")
+	_same({"xu": l.xu, "bag": l.bag, "friends": l.friends, "decor": l.home.decor, "home": l.home.kind}, W.day.after, "and what you have at the end of it")
+	l = Life.new_life(); var last: String = W.goals.days[-1]
+	_same(W.goals.days.map(func(d): return Life.goals(D, l, d).map(func(g): return g.kind)), W.goals.kinds, "the three goals of each day")
+	_same(W.goals.kinds[-1].map(func(g): return Life.progress(D, l, g, 10, last).xu), W.goals.paid, "what they pay")
+
+
+func _same(got, want, what: String) -> void:
+	if _differ(got, want): check(false, "%s\n  here %s\n  web  %s" % [what, JSON.stringify(got), JSON.stringify(want)])
+
+
+func _differ(a, b) -> bool:
+	if a is Array and b is Array: return a.size() != b.size() or range(a.size()).any(func(i): return _differ(a[i], b[i]))
+	if a is Dictionary and b is Dictionary: return a.size() != b.size() or b.keys().any(func(k): return not a.has(k) or _differ(a[k], b[k]))
+	if typeof(a) in [TYPE_INT, TYPE_FLOAT] and typeof(b) in [TYPE_INT, TYPE_FLOAT]: return absf(a - b) > 0.0003
+	return typeof(a) != typeof(b) or a != b
+
+
+func _arena_case(c: Dictionary) -> Dictionary:
+	var a := Arena.create(Modes.make_config({"style": "team", "teamSize": 2}), [["a", 1], ["b", 1], ["c", 2], ["d", 2]].map(func(p): return {"id": p[0], "name": p[0], "team": p[1]}))
+	a.items = []; var at := {"b": [12, 12], "c": [14, 14], "d": [14, 16]}; at.merge(c.bodies, true)
+	for i in c.get("items", []): a.items.append({"id": 100 + a.items.size(), "team": int(i[0]), "kind": "non-la", "x": i[1], "z": i[2]})
+	for id in at: a.bodies[id].merge({"x": float(at[id][0]), "z": float(at[id][1]), "carry": at[id][2] if at[id].size() > 2 else ""}, true)
+	a.match.turnTime = float(c.get("turnTime", 0.0)); var events := []
+	for k in int(c.steps):
+		var inputs: Dictionary = c.get("inputs", {}).duplicate(true)
+		if k > 0:
+			for id in inputs: inputs[id].shove = false
+		Arena.step(a, c.dt, inputs); events.append_array(a.events.map(func(e): return e.type)); a.events = []
+	var bodies := {}
+	for id in a.bodies: var b: Dictionary = a.bodies[id]; bodies[id] = [b.x, b.z, b.carry, b.stun]
+	return {"turn": a.match.turn, "board": "".join(a.match.board.map(func(v): return str(v))), "events": events, "items": a.items.size(), "bodies": bodies}
+
+
+func _action_case(c: Dictionary) -> Dictionary:
+	var g := Action.create(c.game, 2, 1); var ids := ["a", "b", "c", "d"]
+	for i in 4: g.players[i].id = ids[i]; g.players[i].bot = false
+	if c.game == "keo-co": g.s.next = 1e9
+	for k in int(c.ticks):
+		for i in 4:
+			if c.taps.has(ids[i]) and k % int(c.taps[ids[i]]) == int(c.taps[ids[i]]) - 1: Action.act(g, g.players[i], {"tap": true})
+			if c.brace.has(ids[i]) and k == int(c.brace[ids[i]]): Action.act(g, g.players[i], {"brace": true})
+		Action.step(g, 0.05)
+	var out := {"over": g.over, "winner": g.winner, "points": g.players.map(func(p): return p.points)}
+	if c.game == "nhay-day": out.merge({"phase": g.s.phase, "period": g.s.period, "jumps": g.s.jumps, "out": g.s.out.keys()}); return out
+	var stam := {}
+	for p in g.players: stam[p.id] = p.stam
+	out.merge({"rope": g.s.rope, "tension": g.s.tension, "stam": stam}); return out
+
+
+## One act of the day: [what, ...], as rule-cases.mjs names them.
+func _act(D: Dictionary, l: Dictionary, a: Array) -> bool:
+	var spot := func(id): return D.SPOTS.filter(func(s): return s.id == id)[0]
+	match a[0]:
+		"xu": l.xu += int(a[1]); return true
+		"plant": return Life.plant(D, l, a[1], a[2], a[3]).ok
+		"harvest": return Life.harvest(D, l, a[1], a[2]).ok
+		"pickStones": return Life.pick_stones(l, spot.call(a[1]), a[2]).ok
+		"sell": return Life.sell(D, l, a[1]).ok
+		"buy": return Life.buy(D, l, a[1]).ok
+		"gift": return Life.gift(D, l, a[1], a[2]).ok
+		"finishWork": return Jobs.finish_work(D, l, spot.call(a[1]), a[2]).ok
+		"pickFruit": return Jobs.pick_fruit(l, D.FRUIT_TREES[int(a[1])], a[2]).ok
+		"grabFish": return Jobs.grab_fish(D, l, a[1]).ok
+		"rentHouse": return Jobs.rent_house(D, l, a[1]).ok
+		"buildHouse": return Jobs.build_house(D, l, a[1]).ok
+		"decorate": return Jobs.decorate(D, l, a[1]).ok
+		"undecorate": return Jobs.undecorate(l, a[1]).ok
+	return false
+
+
+func test_ai_hard_beats_easy() -> void:
+	var won := 0; var rng := _rng(4)
+	for g in 20:
+		var b := Caro.empty_board(15); var t := g % 2 + 1
+		for k in 225:
+			var m := Caro.ai_move(b, 15, t, 2 if t == 1 else 1, rng); b[m] = t
+			if not Caro.win_line(b, 15, m).is_empty():
+				if t == 1: won += 1
+				break
+			t = 3 - t
+	check(won >= 16, "Khó wins %d of 20 against Dễ" % won)
+
 
 
 func test_oaq_bots_finish() -> void:
@@ -191,11 +300,6 @@ func test_oaq_bots_finish() -> void:
 	Oaq.finish(g)
 	check(g.score[1] + g.score[2] == 70 and moves < 400, "oaq ends with every stone counted: %s" % [g.score])
 
-
-func test_ganh_same_as_web() -> void:
-	var g := Ganh.initial(); var m: Dictionary = Ganh.legal(g, 1)[2]
-	Ganh.apply(g, 1, m)
-	check(m.from == 14 and m.to == 8 and g.b == [2,2,2,2,2,2,0,0,1,2,2,0,0,0,0,1,0,0,0,1,1,1,1,1,1], "ganh matches web: %s" % [g.b])
 
 
 func test_ganh_bots_finish() -> void:
@@ -211,26 +315,6 @@ func test_ganh_bots_finish() -> void:
 func _data() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/village.json"))
 
-
-## Same three goals on the same day as the web build (numbers from node on src/game/daily.js).
-func test_life_same_goals_as_web() -> void:
-	var D := _data(); var l := Life.new_life()
-	var a := Life.goals(D, l, "2026-12-21").map(func(g): return g.kind)
-	var b := Life.goals(D, l, "2026-12-22").map(func(g): return g.kind)
-	check(a == ["gift", "harvest", "talk"] and b == ["stones", "harvest", "talk"], "daily goals match web: %s %s" % [a, b])
-	var start: int = l.xu
-	for g in Life.goals(D, l, "2026-12-22"):
-		Life.progress(D, l, g.kind, g.need, "2026-12-22")
-	check(l.xu == start + 20, "three goals pay 20 xu")
-
-
-func test_life_garden_and_market() -> void:
-	var D := _data(); var l := Life.new_life()
-	check(Life.plant(D, l, "plot-0", "hat-rau", 0.0).ok, "plant a seed")
-	check(not Life.harvest(D, l, "plot-0", 10.0).ok and Life.harvest(D, l, "plot-0", 41.0).ok, "rau muống is ripe after 40 s")
-	check(Life.sell(D, l, "rau-muong").ok and l.xu == 13, "sell rau muống for 3 xu")
-	check(Life.buy(D, l, "hat-bi").ok and l.xu == 11, "buy hạt bí for 2 xu")
-	check(not Life.sell(D, l, "soi").ok, "sỏi is not for sale")
 
 
 ## Bots on both sides: every real-time game ends, and the còn ring sits where 0.55 power goes through.

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Plays a match on this device with bots. Same interface as OnlineSession:
-## update(dt), state(), events(), move(mx, mz), place(cell = -1), close(), me.
+## update(dt), state(), events(), move(mx, mz), place(cell = -1), shove(), close(), me.
 
 const Modes := preload("res://scripts/core/modes.gd")
 const Match := preload("res://scripts/core/match_state.gd")
@@ -78,6 +78,10 @@ func place(cell: int = -1) -> void:
 		_input.place = true
 	else:
 		_input.cell = cell
+
+
+func shove() -> void:
+	_input.shove = true
 
 
 func close() -> void:

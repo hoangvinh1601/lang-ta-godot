@@ -70,6 +70,11 @@ func place(cell: int = -1) -> void:
 	_send({"t": "input", "mx": 0, "mz": 0, "place": true} if cell < 0 else {"t": "place", "cell": cell})
 
 
+func shove() -> void:
+	_sent_move = ""
+	_send({"t": "input", "mx": 0, "mz": 0, "shove": true})
+
+
 func start() -> void:
 	_send({"t": "start"})
 

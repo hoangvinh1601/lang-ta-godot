@@ -309,6 +309,9 @@ func play(s) -> void:
 		var drop := Style.button("Đặt quân", func(): session.place(), true)
 		drop.custom_minimum_size = Vector2(140, 90)
 		actions.add_child(drop)
+		if config.style == "team": # team play: knock the piece out of an opponent's hands
+			actions.add_child(Style.button("Xô (F)", func(): session.shove()))
+			actions.position.x -= 100
 		root.add_child(actions)
 	else:
 		root.add_child(Style.background()); root.get_child(-1).set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -379,6 +382,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_SPACE: session.place()
+		if event.keycode == KEY_F: session.shove()
 		if event.keycode == KEY_V: arena.first_person = not arena.first_person
 	if event is InputEventScreenDrag:
 		arena.yaw -= event.relative.x * 0.008

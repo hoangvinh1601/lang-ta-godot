@@ -8,6 +8,12 @@ static func input(a: Dictionary, p: Dictionary, b: Dictionary) -> Dictionary:
 	var m: Dictionary = a.match
 	if m.over:
 		return {}
+	# team play: shove an opponent who is carrying a piece close by (hard bots more often)
+	if m.config.teamSize > 1 and b.cool == 0.0:
+		for q in m.players:
+			var o: Dictionary = a.bodies[q.id]
+			if q.team != p.team and o.carry != "" and Vector2(o.x - b.x, o.z - b.z).length() < 1.2 and a.rng.randf() < (0.08 if m.config.level == 2 else 0.03):
+				return {"shove": true}
 	if b.carry == "":
 		var best := {}
 		var bd := INF

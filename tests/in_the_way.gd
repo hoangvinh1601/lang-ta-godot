@@ -31,7 +31,7 @@ func _init():
 	for i in VIEWS:
 		var a := rng.randf() * TAU; var r: float = sqrt(rng.randf()) * (v.data.RADIUS - 2.0); var p := Vector3(cos(a) * r, 0, sin(a) * r)
 		if i % 2: var T: Dictionary = trees[rng.randi() % trees.size()]; p = Vector3(T.x + rng.randf_range(-4, 4), 0, T.z + rng.randf_range(-4, 4)) # half of them beside a tree
-		for c in v.near_colliders(p.x, p.z):
+		for c in v.walk.solids_near(p.x, p.z):
 			var d := Vector2(p.x - c.x, p.z - c.z)
 			if d.length() < c.r + 0.35: d = d.normalized() * (c.r + 0.35); p.x = c.x + d.x; p.z = c.z + d.y
 		if v.inside_of(p.x, p.z): continue

@@ -29,20 +29,11 @@ function ownClock() {
   const later = new Map(), real = window.setTimeout.bind(window), unreal = window.clearTimeout.bind(window); let tid = 1e9; // notes that vanish after 2 seconds: seconds of the game's clock too
   window.setTimeout = (f, d = 0, ...a) => { if (!(d >= 100) || typeof f !== 'function') return real(f, d, ...a); later.set(++tid, [now + d, () => f(...a)]); return tid; };
   window.clearTimeout = (i) => { if (!later.delete(i)) unreal(i); };
-  window.__box = () => (o) => { // an object's box in the world, from its meshes' own boxes (three.js is not a global here)
-    let out = null; o.updateWorldMatrix(true, true);
-    o.traverse((m) => {
-      if (!m.visible || !m.geometry?.attributes.position?.count) return;
-      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
-      const each = (mat) => { const b = m.geometry.boundingBox.clone().applyMatrix4(mat); if (out) out.union(b); else out = b; };
-      if (m.isInstancedMesh) { const a = m.matrixWorld.clone(); for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, a); each(a.premultiply(m.matrixWorld)); } } else each(m.matrixWorld);
-    });
-    return out;
-  };
   window.__step = (n, draw = 1) => { // n frames of 1/60 s, only the last ones drawn
     for (let i = 0; i < n; i++) { window.__quiet = i < n - draw; now += 1000 / 60; for (const [k, [t, f]] of [...later]) if (t <= now) { later.delete(k); f(); } const due = [...queue.values()]; queue.clear(); for (const f of due) f(now); }
     window.__quiet = false;
   };
+  window.__at = (s) => { __step(Math.round((s * 1000 - now) * 0.06)); seed = 7; }; // loading takes a different number of frames each time: start from the same moment
 }
 
 // The page, its errors, and three.js from node_modules (same version as the CDN) with one line added: remember who drew last.

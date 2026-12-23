@@ -9,11 +9,11 @@ func _init():
 	var ui = load("res://scripts/village/village_ui.gd").new(); ui.view = v; ui.prefs = P; root.add_child(ui)
 	for i in 30:
 		await process_frame
-	print("village ok: colliders ", v.colliders.size(), " npcs ", v.npcs.size(), " anim ", v.anim != null, " player at ", v.pos)
+	print("village ok: colliders ", v.colliders.size(), " npcs ", v.folk.npcs.size(), " anim ", v.anim != null, " player at ", v.pos)
 	for i in 3: v._use_things(8.0) # a long first frame (the web build after loading) must not blow the swing and bell up
-	for s in v.swings + v.bells:
+	for s in v.places.swings + v.places.bells:
 		assert(is_finite(s.a) and absf(s.a) < 4.0, "swing or bell angle blew up")
-	print("long frame ok: swings ", v.swings.size(), " bells ", v.bells.size())
+	print("long frame ok: swings ", v.places.swings.size(), " bells ", v.places.bells.size())
 	var xu0: int = ui.life.xu
 	for id in ["plot-0", "pile-0"]:
 		var sp = v.data.SPOTS.filter(func(s): return s.id == id)[0]
@@ -31,7 +31,7 @@ func _init():
 		print(id, ": ", label, " -> xu ", ui.life.xu, " route ", ui.life.get("route"), " home ", ui.life.get("home") != null, " riding ", v.riding)
 	ui._work.left = 0.01; await process_frame; await process_frame
 	print("after work xu ", ui.life.xu)
-	var n = v.npcs[1]
+	var n = v.folk.npcs[1]
 	v.pos = n.body.position + Vector3(1, 0, 0); await process_frame; await process_frame
 	print("near npc: ", ui.act.text)
 	quit()

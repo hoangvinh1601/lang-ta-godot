@@ -22,7 +22,7 @@ case ${1:-} in
   scan) import; for i in 0 1 2; do screen --fixed-fps 30 --resolution 480x270 --script tests/visual/scan.gd -- "$2" $i/3 | grep "chỗ\|che" & sleep 1; done; wait; ls "$2"/scan{0,1,2}.json ;; # over the limit is written there: such a build is not released
   look) python3 tests/visual/check.py "$2" ;;
   export) import; rm -rf "$2"; mkdir -p "$2/music" "$2/tai-ve" build/win; touch "$2/.gdignore" # or the editor imports the package into the game, and now and then crashes on it
-    "$G" --headless --path . --export-release "Web" "$2/index.html"; cp assets/audio/music/bai-2.mp3 assets/audio/music/bai-4.mp3 "$2/music/"
+    "$G" --headless --path . --export-release "Web" "$2/index.html"; cp web/camera.js "$2/"; cp assets/audio/music/bai-2.mp3 assets/audio/music/bai-4.mp3 "$2/music/"
     "$G" --headless --path . --export-release "Windows Desktop" build/win/LangTa.exe; (cd build/win && zip -q -9 "$OLDPWD/$2/tai-ve/LangTa-Windows.zip" LangTa.exe)
     rm "$2/.gdignore"; test -s "$2/index.pck" ;;
   play) [ -d tests/visual/node_modules ] || npm --prefix tests/visual i --no-audit --no-fund -s; node tests/visual/smooth.mjs "$2" "$3" ;;

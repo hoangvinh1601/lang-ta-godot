@@ -15,8 +15,8 @@ func _init() -> void:
 	RenderingServer.render_loop_enabled = false
 	while not v.open: await process_frame
 	for l in main.find_children("*", "CanvasLayer", true, false): l.visible = l == v._blink.get_parent()
-	for e in v.npcs: e.body.position.y = -50.0
-	v.npcs = [] # nobody in the way
+	for e in v.folk.npcs: e.body.position.y = -50.0
+	v.folk.npcs = [] # nobody in the way
 	var seen := 0
 	for i in v.data.PROPS.size():
 		var P: Dictionary = v.data.PROPS[i]; var W = v.data.WALLED.get(P.kind)

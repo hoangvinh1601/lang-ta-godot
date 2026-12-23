@@ -411,3 +411,13 @@ func test_every_look_finds_its_pieces() -> void:
 		for piece in Look.pieces(l):
 			if not have.has(piece): missing[piece] = true
 	check(looks.size() > 200 and missing.is_empty(), "pieces missing from the model: %s" % [missing.keys()])
+
+
+## The browser page carries the safe start (web/guard.js, web/glue.js; put there by tools/page_head.py) and never reloads by itself.
+func test_page_carries_the_safe_start() -> void:
+	var cfg := ConfigFile.new(); check(cfg.load("res://export_presets.cfg") == OK, "presets read")
+	var head: String = cfg.get_value("preset.0.options", "html/head_include")
+	for f in ["guard", "glue"]:
+		var lines := Array(FileAccess.get_file_as_string("res://web/%s.js" % f).split("\n")).filter(func(l): return l.strip_edges() != "" and not l.strip_edges().begins_with("//"))
+		check(lines.size() > 8 and lines.all(func(l): return l in head), "%s.js is in the page head as it is in web/ (run tools/page_head.py)" % f)
+	check(head.count("location.reload") == 1 and "function () { location.reload(); });" in head, "the only reload is the button's")

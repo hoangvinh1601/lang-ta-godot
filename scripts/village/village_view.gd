@@ -46,7 +46,6 @@ var npcs: Array = []
 var t := 0.0
 var _drag := false
 var _vc_mat: StandardMaterial3D = null
-var _smooth := 0 # seconds in a row at 45 frames or more (browser): after six, the finer shadow map
 var _sun: DirectionalLight3D
 
 
@@ -201,7 +200,9 @@ func _world() -> void:
 	sun.light_color = Color("#ffcf92"); sun.light_energy = 0.95 if full else 0.3 # warm mid-afternoon: golden, without dark sides
 	sun.rotation_degrees = Vector3(-36, 50, 0)
 	sun.shadow_enabled = (prefs == null or prefs.shadows()) and not _off("shadow"); sun.directional_shadow_max_distance = 26 if OS.has_feature("web") else 32; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if _t("pssm") else DirectionalLight3D.SHADOW_ORTHOGONAL
-	if not sun.shadow_enabled: sun.light_energy = 0.62 # the web renderer lights a shadowless sun far more weakly: same look either way
+	var no_shadow := func(): sun.shadow_enabled = false; _blob_mat.albedo_color.a = 0.32; sun.light_energy = 1.45 if not full else sun.light_energy # the web renderer lights a shadowless sun far more weakly: this keeps the sunlit grass as bright as with shadows (measured)
+	if not sun.shadow_enabled: no_shadow.call()
+	elif prefs: prefs.level_changed.connect(func(): if not prefs.shadows() and sun.shadow_enabled: no_shadow.call())
 	add_child(sun)
 	cam = Camera3D.new(); cam.fov = 55; cam.near = 0.15; cam.far = 260; add_child(cam) # near 0.15: no walls cut open close to the lens
 
@@ -780,8 +781,20 @@ const Avatar := preload("res://scripts/ui/avatar.gd")
 const Look := preload("res://scripts/village/people_look.gd")
 
 
+## A soft round shade under each villager, seen only while real shadows are off, so nobody seems to float.
+var _blob_mat := StandardMaterial3D.new()
+func _blob(body: Node3D) -> void:
+	if _blob_mat.albedo_texture == null:
+		var g := GradientTexture2D.new(); g.width = 64; g.height = 64; g.fill = GradientTexture2D.FILL_RADIAL; g.fill_from = Vector2(0.5, 0.5); g.fill_to = Vector2(1.0, 0.5)
+		g.gradient = Gradient.new(); g.gradient.offsets = [0.0, 0.45, 1.0]; g.gradient.colors = [Color.WHITE, Color(1, 1, 1, 0.8), Color(1, 1, 1, 0)]
+		_blob_mat.albedo_texture = g; _blob_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _blob_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_blob_mat.albedo_color = Color(0.13, 0.16, 0.05, _blob_mat.albedo_color.a if _blob_mat.albedo_color.a < 1.0 else 0.0)
+	var m := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(1.25, 1.25); m.mesh = q; m.material_override = _blob_mat
+	m.position.y = 0.07; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; body.add_child(m)
+
+
 func _people_player_only() -> void:
-	player = Look.person(Avatar.load_saved()); add_child(player); anim = Look.player_of(player)
+	player = Look.person(Avatar.load_saved()); add_child(player); _blob(player); anim = Look.player_of(player)
 
 
 func _people() -> void:
@@ -789,7 +802,7 @@ func _people() -> void:
 	for i in data.NPCS.size():
 		var n: Dictionary = data.NPCS[i]
 		var body := Look.person(n.look, 3.0 * n.look.get("scale", 1.0))
-		add_child(body)
+		add_child(body); _blob(body)
 		var e := {"n": n, "body": body, "ap": Look.player_of(body), "last": Vector3.ZERO}
 		if e.ap:
 			e.ap.play("idle" if n.move.type == "still" else "walk"); e.ap.seek(randf() * 1.0, true)
@@ -901,8 +914,6 @@ func _process(dt: float) -> void:
 	_fps_t += dt
 	if _fps_t > 1.0 and OS.has_feature("web"):
 		_fps_t = 0.0
-		_smooth = _smooth + 1 if Engine.get_frames_per_second() >= 45 or _smooth > 6 else 0
-		if _smooth == 6: RenderingServer.directional_shadow_atlas_set_size(2048, true)
 		var P := Performance
 		JavaScriptBridge.eval("window.langtaFps = %d; window.langtaPerf = %s" % [Engine.get_frames_per_second(), JSON.stringify({"process_ms": P.get_monitor(P.TIME_PROCESS) * 1000.0, "physics_ms": P.get_monitor(P.TIME_PHYSICS_PROCESS) * 1000.0,
 			"draws": P.get_monitor(P.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), "prims": P.get_monitor(P.RENDER_TOTAL_PRIMITIVES_IN_FRAME), "objects": P.get_monitor(P.RENDER_TOTAL_OBJECTS_IN_FRAME), "nodes": P.get_monitor(P.OBJECT_NODE_COUNT),

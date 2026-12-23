@@ -21,6 +21,9 @@ func _ready() -> void:
 		for k in data:
 			if saved.has(k) and typeof(saved[k]) == typeof(data[k]):
 				data[k] = saved[k]
+	_read_level(); _start_level = level
+	if not OS.has_feature("web"): Engine.max_fps = 60
+	get_viewport().size_changed.connect(_resolution)
 	add_child(_music)
 	for i in 4:
 		var p := AudioStreamPlayer.new(); add_child(p); _fx.append(p)
@@ -41,8 +44,7 @@ func apply() -> void:
 		var id: String = TRACKS[data.track][0]; var path := "res://assets/audio/music/%s.mp3" % id
 		if ResourceLoader.exists(path): _play(load(path))
 		else: _fetch(id) # the web build ships only the first song; the others download when picked (a smaller first load)
-	var vp := get_viewport()
-	vp.scaling_3d_scale = 0.7 if data.quality == "thap" else 1.0
+	_resolution()
 
 
 func _play(st: AudioStream) -> void:
@@ -60,8 +62,51 @@ func _fetch(id: String) -> void:
 	_http.request("music/%s.mp3" % id)
 
 
+## How much to draw. In the browser the page's guard (web/guard.js) picks the level: it starts light, rises only while
+## frames stay smooth and drops when they come late. A PC starts at the top and steps down here.
+const PIXELS := [0.6e6, 1.0e6, 1.6e6, 3.0e6] # the most 3D pixels a frame may have at each level, whatever the screen
+var level := 3
+var _start_level := 3
+var _tick := 0.0
+var _late := 0
+signal level_changed
+
+
+func _read_level() -> void:
+	if OS.has_feature("web"):
+		var l = JavaScriptBridge.eval("window.langtaGuard ? window.langtaGuard.level : 3")
+		_set_level(int(l) if l != null else 3)
+
+
+func _set_level(l: int) -> void:
+	if l == level: return
+	level = l; _resolution(); level_changed.emit()
+
+
+func _resolution() -> void:
+	var px := get_viewport().get_visible_rect().size * get_viewport().get_screen_transform().get_scale()
+	get_viewport().scaling_3d_scale = clampf(sqrt(PIXELS[mini(level, 1) if data.quality == "thap" else level] / maxf(px.x * px.y, 1.0)), 0.4, 1.0)
+
+
+func _process(dt: float) -> void:
+	_tick += dt
+	if _tick < 1.0: return
+	_tick = 0.0
+	if OS.has_feature("web"): _read_level()
+	elif DisplayServer.get_name() != "headless" and get_window().has_focus(): # three slow seconds in a row: one level down
+		_late = _late + 1 if Engine.get_frames_per_second() < 45 else 0
+		if _late >= 3 and level > 0: _late = 0; _set_level(level - 1)
+
+
+func _notification(what: int) -> void:
+	if OS.has_feature("web"): return
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT: Engine.max_fps = 15 # another window is in use
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN: Engine.max_fps = 60
+
+
+## Shadows need their own shaders, so whether there are any is settled when a scene opens; a drop in level turns them off.
 func shadows() -> bool:
-	return data.quality != "thap"
+	return data.quality != "thap" and _start_level > 1 and level > 1
 
 
 func next_track() -> String:

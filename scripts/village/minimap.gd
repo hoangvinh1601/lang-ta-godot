@@ -7,10 +7,12 @@ const LABELS := [["Đình làng", 0, -33], ["Làng Ta", 0, 30], ["Chùa Một C�
 
 var view: Node3D # the village view: data, pos, face, npc bodies
 var big := false
+var land := Control.new()
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	land.show_behind_parent = true; land.mouse_filter = Control.MOUSE_FILTER_IGNORE; land.set_anchors_preset(Control.PRESET_FULL_RECT); land.draw.connect(_land); add_child(land)
 	_place()
 
 
@@ -33,22 +35,30 @@ func _process(dt: float) -> void:
 		_wait = 0.1; queue_redraw()
 
 
+## The land, drawn once: redrawing it ten times a second made about 40 new graphics buffers each time.
+func _land() -> void:
+	if view == null or view.data.is_empty():
+		return
+	var d: Dictionary = view.data; var R: float = d.RADIUS; var n := size.x; var k := n / (R * 2 + 8)
+	var X := func(v: float) -> float: return n / 2 + v * k
+	land.draw_circle(Vector2(n / 2, n / 2), n / 2, Color("#2fa8dc"))
+	land.draw_circle(Vector2(n / 2, n / 2), R * k, Color("#86d86a"))
+	var rv: Dictionary = d.RIVER
+	land.draw_rect(Rect2(X.call(rv.x0), X.call(-R), (rv.x1 - rv.x0) * k, R * 2 * k), Color("#3fb8e6"))
+	for r in d.ROADS:
+		land.draw_line(Vector2(X.call(r[0]), X.call(r[1])), Vector2(X.call(r[2]), X.call(r[3])), Color("#e8c98e"), maxf(2, r[4] * k))
+	for p in d.PROPS:
+		if p.kind == "field":
+			land.draw_rect(Rect2(X.call(p.x - p.w / 2), X.call(p.z - p.d / 2), p.w * k, p.d * k), Color("#5aa848")); continue
+		if COL.has(p.kind) and p.get("r", 0) > 0:
+			var rr: float = maxf(2, p.r * k); land.draw_rect(Rect2(X.call(p.x) - rr, X.call(p.z) - rr, rr * 2, rr * 2), Color(COL[p.kind]))
+
+
 func _draw() -> void:
 	if view == null or view.data.is_empty():
 		return
 	var d: Dictionary = view.data; var R: float = d.RADIUS; var n := size.x; var k := n / (R * 2 + 8)
 	var X := func(v: float) -> float: return n / 2 + v * k
-	draw_circle(Vector2(n / 2, n / 2), n / 2, Color("#2fa8dc"))
-	draw_circle(Vector2(n / 2, n / 2), R * k, Color("#86d86a"))
-	var rv: Dictionary = d.RIVER
-	draw_rect(Rect2(X.call(rv.x0), X.call(-R), (rv.x1 - rv.x0) * k, R * 2 * k), Color("#3fb8e6"))
-	for r in d.ROADS:
-		draw_line(Vector2(X.call(r[0]), X.call(r[1])), Vector2(X.call(r[2]), X.call(r[3])), Color("#e8c98e"), maxf(2, r[4] * k))
-	for p in d.PROPS:
-		if p.kind == "field":
-			draw_rect(Rect2(X.call(p.x - p.w / 2), X.call(p.z - p.d / 2), p.w * k, p.d * k), Color("#5aa848")); continue
-		if COL.has(p.kind) and p.get("r", 0) > 0:
-			var rr: float = maxf(2, p.r * k); draw_rect(Rect2(X.call(p.x) - rr, X.call(p.z) - rr, rr * 2, rr * 2), Color(COL[p.kind]))
 	for e in view.npcs:
 		var q: Vector3 = e.body.position; var game: bool = e.n.has("game")
 		draw_circle(Vector2(X.call(q.x), X.call(q.z)), (5.0 if big else 3.5) if game else 2.0, Color("#ffd54a") if game else Color.WHITE)

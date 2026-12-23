@@ -1,6 +1,6 @@
 #!/bin/bash
 # The checks of this repo, one by one or all together; CI runs the same lines.
-#   tools/gate.sh rules | pictures <part>/<of> <out> | look <out> | scan <out> | export <folder> | play <folder> <out> | heavy <folder>
+#   tools/gate.sh rules | screens | pictures <part>/<of> <out> | look <out> | scan <out> | export <folder> | play <folder> <out> | heavy <folder>
 # GODOT names the 4.3 binary (default: godot). A script error in the log fails the step even when Godot exits with 0.
 set -euo pipefail; cd "$(dirname "$0")/.."; G=${GODOT:-godot}
 KNOWN='resources still in use|ObjectDB instances leaked|Parameter "m" is null|MIME type|V-Sync'
@@ -9,6 +9,10 @@ run() { # run Godot, show the log, fail on any error line that is not a known ha
   if grep -E '^(SCRIPT )?ERROR|Parse Error|Assertion failed' "$log" | grep -Ev "$KNOWN"; then echo "HỎNG: có lỗi trong log"; exit 1; fi
 }
 screen() { xvfb-run -a -s "-screen 0 1280x720x24" "$G" --audio-driver Dummy --rendering-driver opengl3 --rendering-method gl_compatibility --path . "$@"; }
+screens() { # the whole game by touch at four sizes of window, side by side, each with a save of its own
+  local d w=() i; d=$(mktemp -d); for i in 0 1 2 3; do (XDG_DATA_HOME=$d/$i run "$G" --headless --path . --fixed-fps 60 -s tests/screens.gd -- $i > "$d/$i.txt") & w+=($!); done
+  local bad=0; for i in 0 1 2 3; do wait "${w[$i]}" || bad=1; cat "$d/$i.txt"; done; return $bad
+}
 import() { "$G" --headless --path . --import > /dev/null 2>&1 || true; }
 case ${1:-} in
   rules) import; python3 tools/publish_test.py; python3 tools/layers.py
@@ -18,8 +22,8 @@ case ${1:-} in
     run "$G" --headless --path . --fixed-fps 60 -s tests/press.gd # every button does what it says
     run "$G" --headless --path . --fixed-fps 60 -- --smoke
     "$G" --headless --path . --script tests/shader_kinds.gd -- --max=12 | tail -1
-    run "$G" --headless --path . --script tests/folk_smoke.gd
-    run screen --resolution 640x360 --script tests/village_smoke.gd ;;
+    run screen --resolution 640x360 --script tests/village_smoke.gd; screens ;;
+  screens) import; screens ;;
   pictures) import; run screen --fixed-fps 30 --resolution 960x540 --script tests/visual/shoot.gd -- "$3" "$2" ;;
   scan) import; for i in 0 1 2; do screen --fixed-fps 30 --resolution 480x270 --script tests/visual/scan.gd -- "$2" $i/3 | grep "chỗ\|che" & sleep 1; done; wait; ls "$2"/scan{0,1,2}.json ;; # over the limit is written there: such a build is not released
   look) python3 tests/visual/check.py "$2" ;;

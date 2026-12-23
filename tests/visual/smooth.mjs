@@ -13,6 +13,7 @@ const { page, errors } = await open(browser, site.url + S.query, { width: 960, h
 await page.waitForFunction(() => window.__step);
 let ready = false; for (let i = 0; i < 900 && !ready; i++) { ready = await page.evaluate(([q, c]) => { __step(2, 0); const b = c && document.querySelector(c); if (c && (!b || b.disabled)) return false; try { if (!eval(q)) return false; } catch { return false; } if (b) b.click(); return true; }, [S.ready, S.click]); await page.waitForTimeout(50); }
 const why = ready ? [] : ['không mở được game'];
+for (const key of S.keys ?? []) { await page.keyboard.press(key); await page.evaluate(() => __step(40, 10)); } // past the title
 await page.evaluate(() => __step(180, 2)); writeFileSync(`${out}/man-ban-xuat.png`, await page.screenshot());
 await page.evaluate(() => {
   const P = WebGL2RenderingContext.prototype, n = (window.__n = { shaders: 0, uploads: 0 }), link = P.linkProgram, tex = P.texImage2D;

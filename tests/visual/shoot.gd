@@ -12,12 +12,13 @@ func _init() -> void:
 	var a := OS.get_cmdline_user_args(); out = a[0]; var part := (a[1] if a.size() > 1 else "0/1").split("/") # 1/3: the second third, so three can run side by side
 	DirAccess.make_dir_recursive_absolute(out)
 	for f in ["life.json", "avatar.json", "settings.json"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
+	FileAccess.open("user://avatar.json", FileAccess.WRITE).store_string("{}") # has been here before: no creator
 	var main: Node = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate(); root.add_child(main)
 	var v = main.village_node
 	while v == null or not v.open:
 		await process_frame; v = main.village_node
 		if main.prefs: main.prefs.set_process(false) # drawing in software is slow: that must not lower the level the pictures show
-	await _run(420) # until the line about the keys has gone, or a picture shows it half faded
+	await process_frame; main.village_screen.enter(); await _run(420) # until the line about the keys has gone, or a picture shows it half faded
 	var tour: Array = JSON.parse_string(FileAccess.get_file_as_string("res://tests/visual/tour.json"))
 	for i in tour.size():
 		if i % int(part[1]) == int(part[0]): await _spot(main, v, tour[i])
@@ -76,8 +77,8 @@ func _off_screen(n: Node) -> Array:
 
 
 func _screens(main: Node) -> void:
-	main.village_node.queue_free(); main.village_node = null # as the game's own buttons do, or its sun shines on every board
-	for q in [["menu", func(): main.home()], ["cai-dat", func(): main.settings(main.home)], ["ban-caro", func(): main.play(load("res://scripts/game/local_session.gd").new(main.Modes.make_config({"style": "classic", "pk": "solo", "teamSize": 2, "level": 1}), "Bạn", 1))],
+	var board := func(game: String): main.pick.merge({"game": game, "style": "classic", "level": 1, "paper": false}, true); main.start()
+	for q in [["menu", func(): main.home()], ["cai-dat", func(): main.settings(main.home)], ["nhan-vat", func(): main.creator()], ["o-an-quan", board.bind("o-an-quan")], ["co-ganh", board.bind("co-ganh")], ["keo-co", board.bind("keo-co")], ["ban-caro", func(): main.play(load("res://scripts/game/local_session.gd").new(main.Modes.make_config({"style": "classic", "pk": "solo", "teamSize": 2, "level": 1}), "Bạn", 1))],
 			["san-caro", func(): main.play(load("res://scripts/game/local_session.gd").new(main.Modes.make_config({"style": "team", "pk": "team", "teamSize": 2, "level": 1}), "Bạn", 1))]]:
 		seed(7); q[1].call()
 		await _run(60)

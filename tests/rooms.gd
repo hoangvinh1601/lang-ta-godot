@@ -9,11 +9,13 @@ var v; var hand := Stick.new(); var bad := {}; var shots := ""; var n := 0; var 
 func _init() -> void:
 	var a := OS.get_cmdline_user_args(); if a.size() > 0: shots = a[0]; DirAccess.make_dir_recursive_absolute(shots)
 	for f in ["life.json", "avatar.json", "settings.json"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
+	FileAccess.open("user://avatar.json", FileAccess.WRITE).store_string("{}") # has been here before: no creator
 	var main: Node = load("res://scenes/main.tscn").instantiate(); root.add_child(main); await process_frame
 	v = main.village_node; v.stick = hand
 	if main.prefs: main.prefs.set_process(false); main.prefs.level = 3
 	RenderingServer.render_loop_enabled = false
 	while not v.open: await process_frame
+	await process_frame; main.village_screen.enter()
 	for l in main.find_children("*", "CanvasLayer", true, false): l.visible = l == v._blink.get_parent()
 	for e in v.folk.npcs: e.body.position.y = -50.0
 	v.folk.npcs = []; v.walk.data = v.data.duplicate(); v.walk.data.NPCS = [] # nobody in the way

@@ -1,23 +1,33 @@
 extends SceneTree
-## A screen takes everything it opened with it: the village with all its rooms, a match, the settings page, four times over.
+## The village is made once and kept: going to a screen or a game and back, over and over, leaves no node or object more than
+## before, and it is the same village, where you stood. When the game closes nothing of it stays.
 ## godot --headless --path . -s tests/closing.gd
 func _init() -> void:
 	for f in ["life.json", "avatar.json", "settings.json"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
-	var main: Node = load("res://scenes/main.tscn").instantiate(); root.add_child(main); await process_frame
-	var Local := load("res://scripts/game/local_session.gd"); var bad := 0
-	var screens := {"village": main.village, "settings": main.settings.bind(main.home), "creator": main.creator,
-		"caro": func(): main.play(Local.new(main.Modes.make_config({"style": "duel", "pk": "solo", "teamSize": 1, "level": 1}), "Bạn", 1)),
-		"tug": main.action.bind("keo-co", 2, 1), "folk": main.folk.bind("co-ganh", 1)}
+	var P := Performance; var count := func(): return [P.OBJECT_ORPHAN_NODE_COUNT, P.OBJECT_NODE_COUNT, P.OBJECT_COUNT].map(func(k): return int(P.get_monitor(k)))
+	var main: Node; var bad := 0; var closed := []
+	for r in 3: # opened and closed whole
+		main = load("res://scenes/main.tscn").instantiate(); root.add_child(main)
+		while not main.village_node or not main.village_node.open: await process_frame
+		main.village_screen.enter(); await process_frame; main.home(); for k in 3: await process_frame
+		if r < 2: main.free()
+		for k in 5: await process_frame
+		closed.append(count.call())
+	if closed[1] != closed[0]: bad += 1
+	print("%s the whole game, closed twice: %s" % ["ok  " if closed[1] == closed[0] else "FAIL", closed.slice(0, 2)])
+	main.village(); await process_frame; var v = main.village_node; var at := Vector3(3.5, 0, 12.0); v.pos = at; v.yaw = 1.0
+	for q in v.data.PROPS: if v.data.WALLED.has(q.kind): v.world.room(q)
+	var pick := func(o: Dictionary): return func(): main.pick.merge({"style": "classic", "pk": "solo", "teamSize": 1, "level": 1, "paper": false}, true); main.pick.merge(o, true); main.start()
+	var screens := {"settings": func(): main.settings(main.village), "creator": main.creator, "games": main.home, "lesson": func(): main.pick.game = "co-ganh"; main.lesson(),
+		"caro on paper": pick.call({"game": "caro"}), "caro in the yard": pick.call({"game": "caro", "style": "team", "teamSize": 2}), "ô ăn quan 3D": pick.call({"game": "o-an-quan"}), "ô ăn quan on paper": pick.call({"game": "o-an-quan", "paper": true}),
+		"cờ gánh 3D": pick.call({"game": "co-ganh"}), "kéo co": pick.call({"game": "keo-co", "style": "team", "teamSize": 2}), "ném còn": pick.call({"game": "nem-con", "style": "team", "teamSize": 2}), "nhảy dây": pick.call({"game": "nhay-day", "style": "team", "teamSize": 2})}
 	for name in screens:
 		var had := []
 		for r in 4: # the first time some things are loaded to stay
-			seed(1); screens[name].call(); await process_frame; var v = main.village_node
-			if is_instance_valid(v):
-				while not v.open: await process_frame
-				for P in v.data.PROPS: if v.data.WALLED.has(P.kind): v.world.room(P)
-			for k in 10: await process_frame
-			main.home(); for k in 5: await process_frame
-			had.append([Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT)])
-		var ok: bool = had[3] == had[2]; bad += int(not ok)
+			seed(1); screens[name].call(); for k in 10: await process_frame
+			var away: bool = not main.village_screen.is_inside_tree(); main.village(); for k in 5: await process_frame
+			had.append(count.call())
+			if not away or main.village_node != v or v.pos.distance_to(at) > 0.1 or absf(v.yaw - 1.0) > 0.01: bad += 1; print("FAIL %s: the village stayed on: %s, the same one: %s, you at %s" % [name, not away, main.village_node == v, v.pos]); break
+		var ok: bool = had[-1] == had[-2]; bad += int(not ok)
 		print("%s %s: nodes left behind, nodes, objects after each time %s" % ["ok  " if ok else "FAIL", name, had])
 	quit(1 if bad else 0)

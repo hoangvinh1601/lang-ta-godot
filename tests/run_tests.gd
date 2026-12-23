@@ -177,6 +177,24 @@ func test_classic_session_finishes() -> void:
 	check(s.state().over and s.state().winner == 2, "classic bot beats naive scan")
 
 
+## Two computers at the same board: every move is one the rules allow, and the points at the end are what lies on the board.
+func test_board_games_finish() -> void:
+	var Turn := preload("res://scripts/game/turn_game.gd"); seed(5)
+	for game in ["o-an-quan", "co-ganh"]:
+		for level in [1, 2]:
+			var g := Turn.create(Modes.make_config({"game": game, "level": level}), []); var n := 0
+			while not g.over and n < 4000: Turn.step(g, 0.5, {"pit": 99, "from": 99}); n += 1
+			check(g.over, "%s, level %d, comes to an end" % [game, level]); check(g.players.map(func(p): return p.points) == [Turn.points(g, 1), Turn.points(g, 2)], "%s: points at the end" % game)
+			if game == "o-an-quan": check(g.players[0].points + g.players[1].points == 70, "ô ăn quan: 50 stones and two big ones, all counted")
+	var g := Turn.create(Modes.make_config({"game": "co-ganh"}), [{"id": "me", "name": "Me", "team": 1}]); Turn.step(g, 0.1, {"from": 0, "to": 24}); check(g.move_no == 0, "a move the rules do not allow is not played")
+
+
+## One size of words and buttons for the hand and the eye, whatever the window: [width, height, pixel ratio of the display] -> scale.
+func test_screen_scale() -> void:
+	var Fit := preload("res://scripts/ui/fit.gd")
+	for c in [[1280, 720, 1.0, 1.0], [1366, 768, 1.0, 1.067], [1920, 1080, 1.25, 1.5], [2532, 1170, 3.0, 3.0], [1170, 2532, 3.0, 3.0], [844, 390, 1.0, 1.0], [2560, 1440, 1.0, 2.0]]:
+		check(absf(Fit.scale(Vector2(c[0], c[1]), c[2]) - c[3]) < 0.01, "%dx%d at %s: %s" % [c[0], c[1], c[2], Fit.scale(Vector2(c[0], c[1]), c[2])])
+
 
 ## The rules here and in lang-ta-web give the same answers: scenes played and written down by its tools/rule-cases.mjs.
 func test_rules_same_as_web() -> void:

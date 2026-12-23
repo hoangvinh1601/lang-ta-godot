@@ -6,6 +6,7 @@ var main: Node; var bad := 0; var ran := 0
 
 
 func _init() -> void:
+	await process_frame; root.size = Vector2i(1280, 720); await process_frame
 	RenderingServer.render_loop_enabled = false
 	var only := " ".join(OS.get_cmdline_user_args())
 	for m in get_method_list():
@@ -29,7 +30,8 @@ func open(life := {}, files := {}, server := "") -> void:
 	put("avatar", {"name": "An"})
 	for f in files: put(f, files[f])
 	OS.set_environment("LANGTA_SERVER", server); main = load("res://scenes/main.tscn").instantiate(); root.add_child(main); await wait(0.1)
-	while main.village_node and not main.village_node.open: await process_frame
+	while not main.village_node.open: await process_frame
+	await wait(0.05); await press("Vào làng")
 
 
 func wait(secs: float) -> void: for i in maxi(1, roundi(secs * 60)): await process_frame
@@ -66,6 +68,14 @@ func t_hát_đối_trả_lời_một_lần() -> void:
 	hud().quiz(quiz, "Hát đối", "{first}"); for i in 3: await press("đúng")
 	is_so(hud().life.xu, 13, "bấm câu đúng ba lần"); hud().quiz(quiz.duplicate().merged({"done": false}, true), "Hát đối", "{first}"); await wait(0.1); await press("sai nữa"); await press("đúng"); is_so(hud().life.xu, 13, "sai rồi mới bấm câu đúng")
 
+func t_phím_cách_nói_chuyện_phím_E_làm_việc_tại_chỗ() -> void:
+	var key := func(code: Key) -> void: var e := InputEventKey.new(); e.physical_keycode = code; e.pressed = true; Input.parse_input_event(e); await wait(0.1); e = e.duplicate(); e.pressed = false; Input.parse_input_event(e); await wait(0.1)
+	await open(); await spot("buffalo"); await key.call(KEY_SPACE); is_so(main.village_node.riding, true, "phím cách khi chỉ có một việc"); await key.call(KEY_E); is_so(main.village_node.riding, false, "phím E xuống trâu")
+	await beside("ti-lem"); await key.call(KEY_SPACE); await wait(1.5); is_so(texts().contains("Caro") and main.screen != null, true, "phím cách nhận lời Tí Lém")
+
+func t_việc_tiếp_theo_theo_luật() -> void:
+	await open(); is_so(hud().next.is_visible_in_tree() and hud().next.text.contains("Tí Lém"), true, "người mới"); await open({"xu": 5, "played": 1}); is_so(hud().next.text.contains("thuê nhà"), true, "chơi rồi, chưa có nhà: " + hud().next.text)
+
 func t_quà_và_chợ() -> void:
 	await open({"xu": 9, "bag": {"ca-ro": 1, "banh-bo": 1}}); await beside("ti-lem"); await press("Túi đồ"); await press("Tặng Tí Lém"); await press("Đóng")
 	await beside("co-lan"); await press("Cô Lan"); await wait(0.8); await press("Bán "); is_so(hud().life.xu > 9, true, "bán được"); await press("Mua %d xu" % main.village_node.data.ITEMS["ban-ghe"].price); is_so([saved().friends, saved().bag], [{"ti-lem": 1}, {"ban-ghe": 1}], "bạn và túi")
@@ -85,8 +95,8 @@ func t_xuống_trâu_ở_bất_cứ_đâu() -> void:
 	await open(); await spot("buffalo"); await press("Cưỡi trâu"); await stand(0, 30); await press("Xuống trâu"); is_so(main.village_node.riding, false, "còn cưỡi")
 
 func t_bảng_kết_quả_không_che_bàn() -> void:
-	await open(); main.play(main.LocalSession.new(main.Modes.make_config({"style": "classic", "pk": "solo", "teamSize": 1, "level": 1}), "An", 1)); await wait(0.2); var m = main.screen; var s: Dictionary = main.session.state().duplicate(true)
-	s.over = true; s.winner = 1; m._result(s); await wait(0.1); var p: Control = m.find_children("*", "PanelContainer", false, false)[0]; var b: Rect2 = m.board.get_global_rect(); var side := minf(b.size.x, b.size.y); var grid := Rect2(b.get_center() - Vector2.ONE * side / 2, Vector2.ONE * side)
+	await open(); main.pick.game = "caro"; main.start(); await wait(0.2); var m = main.screen
+	m.over(1, true, main.session.state().players); await wait(m.LOOK + 0.2); var p: Control = m._result; var b: Rect2 = m.board.get_global_rect(); var side := minf(b.size.x, b.size.y); var grid := Rect2(b.get_center() - Vector2.ONE * side / 2, Vector2.ONE * side)
 	is_so(p.get_global_rect().intersection(grid).get_area() / grid.get_area() < 0.1, true, "bảng %s, bàn %s" % [p.get_global_rect(), grid]); is_so(m.get_global_rect().encloses(p.get_global_rect()), true, "bảng nằm trong màn")
 
 # --- settings --------------------------------------------------------------------------------------
@@ -104,20 +114,21 @@ func t_báo_lỗi_nói_rõ_ai_cũng_đọc_được() -> void:
 
 # --- matches and the net ---------------------------------------------------------------------------
 func t_thắng_một_ván_trả_một_lần() -> void:
-	await open({"xu": 10}); main.action("nhay-day", 1, 1); await wait(0.1); var yard = main.find_children("*", "Node3D", true, false).filter(func(n): return n.has_signal("done"))[0]
-	yard.done.emit(1, ""); await wait(0.1); var goal := 5 if "game" in saved().get("daily", {}).get("kinds", []) else 0; is_so(saved().xu, 15 + goal, "xu sau khi thắng")
+	await open({"xu": 10}); main.pick.game = "nhay-day"; main.start(); await wait(0.1); var yard = main.screen.yard
+	yard.g.over = true; yard.g.winner = 1; await wait(3.0); var goal := 5 if "game" in saved().get("daily", {}).get("kinds", []) else 0; is_so(saved().xu, 15 + goal, "xu sau khi thắng")
 
 func t_nước_đi_sai_luật_không_tính() -> void:
-	await open(); main.folk("o-an-quan", 1); await wait(0.1); var fb = main.find_children("*", "Control", true, false).filter(func(n): return n.has_method("_human"))[0]; var was = fb.s.duplicate(true)
-	fb._human({"pit": 8, "dir": 1}); fb._human({"pit": 0, "dir": 1}); is_so([fb.s, fb.turn], [was, 1], "bàn cờ")
+	await open(); main.pick.merge({"game": "o-an-quan", "paper": true}, true); main.start(); await wait(0.1); var m = main.screen; var was = m.g.s.duplicate(true)
+	for pit in [8, 0]: m.board.moved.emit({"pit": pit, "dir": 1}); await wait(0.1)
+	is_so([m.g.s, m.g.turn], [was, 1], "bàn cờ")
 
 func t_chưa_có_máy_chủ_thì_không_mời_chơi_mạng() -> void:
-	await open(); main.setup(); await wait(0.1); is_so([has("Tạo phòng"), texts().contains("mạng")], [false, false], "chơi mạng")
+	await open(); main.pick.game = "caro"; main.setup("Đơn truyền thống"); await wait(0.1); is_so([has("Tạo phòng"), texts().contains("mạng")], [false, false], "chơi mạng")
 
 func t_phòng_sai_mã_và_trò_không_chơi_mạng_được() -> void:
 	var tcp := TCPServer.new(); tcp.listen(0, "127.0.0.1"); await open({}, {}, "ws://127.0.0.1:%d" % tcp.get_local_port())
 	var asked := func(answer: Dictionary) -> void: # one player comes, says hello, gets this answer
-		main.setup(); await wait(0.1); await press("Vào phòng"); var ws := WebSocketPeer.new()
+		main.pick.game = "caro"; main.setup("Đơn truyền thống"); await wait(0.1); await press("Vào phòng"); var ws := WebSocketPeer.new()
 		for i in 600:
 			if ws.get_ready_state() == WebSocketPeer.STATE_CLOSED and tcp.is_connection_available(): ws.accept_stream(tcp.take_connection())
 			ws.poll(); if ws.get_available_packet_count(): break

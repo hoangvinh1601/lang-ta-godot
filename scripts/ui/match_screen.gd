@@ -13,7 +13,7 @@ var arena: Node3D ## the yard, or null on the paper board
 var board: Control ## the paper board, or the small map in the yard
 var stick: Control
 var _finished := false
-var _doing := BoxContainer.new() ## the yard's buttons
+var _doing: BoxContainer ## the yard's buttons
 
 
 func _init(s) -> void:
@@ -32,7 +32,7 @@ func _yard(config: Dictionary) -> void:
 	arena = ArenaView.new(); add_child(arena); arena.build(config.boardSize); open_hud()
 	board.mini = true; board.mouse_filter = Control.MOUSE_FILTER_IGNORE; board.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; head.add_child(board)
 	stick = Joystick.new(); Style.pin(stick, self, Control.PRESET_BOTTOM_LEFT, 24)
-	_doing.alignment = BoxContainer.ALIGNMENT_END; _doing.add_theme_constant_override("separation", 10); Style.pin(_doing, self, Control.PRESET_BOTTOM_RIGHT, 20)
+	_doing = BoxContainer.new(); _doing.alignment = BoxContainer.ALIGNMENT_END; _doing.add_theme_constant_override("separation", 10); Style.pin(_doing, self, Control.PRESET_BOTTOM_RIGHT, 20)
 	_doing.add_child(Style.button("Góc nhìn", _turn_view))
 	if config.style == "team": _doing.add_child(Style.button("Xô (F)", session.shove)) # team play: knock the piece out of an opponent's hands
 	var drop := Style.button("Đặt quân", func(): session.place(), true); drop.custom_minimum_size = Vector2(130, 84); _doing.add_child(drop)
@@ -99,4 +99,4 @@ func _chips(s: Dictionary) -> void:
 
 
 func can_repeat() -> bool: return not session.online()
-func ended() -> void: _doing.visible = false
+func ended() -> void: if _doing: _doing.visible = false

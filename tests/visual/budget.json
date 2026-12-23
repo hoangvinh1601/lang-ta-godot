@@ -4,6 +4,10 @@
  "screens": [
   "menu",
   "cai-dat",
+  "nhan-vat",
+  "o-an-quan",
+  "co-ganh",
+  "keo-co",
   "ban-caro",
   "san-caro",
   "ban-xuat"
@@ -16,6 +20,7 @@
   "saved": {},
   "click": "",
   "ready": "window.langtaOpen",
+  "keys": ["Enter", "Enter"],
   "p95": 33,
   "worst": 100,
   "late": 3,

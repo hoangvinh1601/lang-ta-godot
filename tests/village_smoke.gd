@@ -33,5 +33,5 @@ func _init():
 	print("after work xu ", ui.life.xu)
 	var n = v.folk.npcs[1]
 	v.pos = n.body.position + Vector3(1, 0, 0); await process_frame; await process_frame
-	print("near npc: ", ui.act.text)
+	print("near npc: ", ui.talk_btn.text)
 	quit()

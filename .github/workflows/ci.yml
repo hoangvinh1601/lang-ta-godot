@@ -45,14 +45,14 @@ jobs:
         with: { name: dist, path: dist, retention-days: 5 }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm --prefix tests/visual i --no-audit --no-fund && cd tests/visual && npx playwright install --with-deps --only-shell chromium
+      - run: npm --prefix tests/visual i --no-audit --no-fund && cd tests/visual && npx playwright install --only-shell chromium
       - name: The package itself, sixty seconds of play on a weak laptop (a rough build can be tried, but not released)
         run: tools/gate.sh play dist "$PWD/play"
         continue-on-error: true
         timeout-minutes: 15
       - run: test -s play/man-ban-xuat.png # it opened
       - name: Did play get heavier? Counted at the light level weak machines get and at the full look
-        run: export CHROMIUM=$(find ~/.cache/ms-playwright -type f -name "*headless*shell" | head -1); tools/gate.sh heavy dist
+        run: export CHROMIUM=$(find ~/.cache/ms-playwright -type f -name "*headless*shell" -perm -u+x | head -1); tools/gate.sh heavy dist
         timeout-minutes: 8
       - uses: actions/upload-artifact@v4
         with: { name: shots-play, path: play, retention-days: 5 }

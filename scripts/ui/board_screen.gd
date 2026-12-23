@@ -9,21 +9,20 @@ const HowTo := preload("res://scripts/ui/howto.gd")
 var g := {}
 var board: Node
 var flat := false
-var prefs: Node
 var _move := {}
 var _ended := false
 
 
-func _init(config: Dictionary, player_name: String, on_paper: bool, p: Node) -> void:
-	super(); flat = on_paper; prefs = p; g = Turn.create(config, [{"id": "me", "name": player_name, "team": 1}])
+func _init(config: Dictionary, player_name: String, on_paper: bool, village: Node3D) -> void:
+	super(); flat = on_paper; outdoors = not flat; board = FlatBoard.new() if flat else HandBoard.new(); if not flat: board.village = village
+	g = Turn.create(config, [{"id": "me", "name": player_name, "team": 1}])
 
 
 func _ready() -> void:
-	board = FlatBoard.new() if flat else HandBoard.new()
 	if flat:
 		var paper := ColorRect.new(); paper.color = Style.PAPER; add_child(paper); paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		open_hud(); stage.add_child(board)
-	else: board.game = g.game; board.prefs = prefs; board.hud = self; add_child(board); open_hud()
+	else: board.game = g.game; board.hud = self; add_child(board); open_hud()
 	board.moved.connect(func(m): _move = m)
 
 

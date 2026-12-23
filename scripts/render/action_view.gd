@@ -23,7 +23,7 @@ func _ready() -> void:
 			var rgm := mesh(ring, Clay.mat(Color("#eb4b3d")), Vector3(0, Action.H, -Action.D + 0.15)); rgm.rotation.x = PI / 2
 			var paper := CylinderMesh.new(); paper.top_radius = 0.48; paper.bottom_radius = 0.48; paper.height = 0.02
 			target = mesh(paper, Clay.mat(Color("#ffd54a")), Vector3(0, Action.H, -Action.D + 0.12)); target.rotation.x = PI / 2
-			var b := SphereMesh.new(); b.radius = 0.2; b.height = 0.4; ball = mesh(b, Clay.mat(Color("#eb4b3d")), Vector3.ZERO); shade = Clay.under(ball, self, GRASS); ball.visible = false
+			var b := SphereMesh.new(); b.radius = 0.2; b.height = 0.4; ball = mesh(b, Clay.mat(Color("#eb4b3d")), Vector3.ZERO); shade = Clay.under(ball, self, SAND); ball.visible = false
 		"nhay-day":
 			for x in [-5.5, 5.5]:
 				var h := Look.person({"outfit": "ba-ba", "shirt": 0x8e5aa8, "hat": "la"}, 3.0, Clay.mat()); Clay.blob(h); h.position = Vector3(x, 0, 0); h.rotation.y = PI / 2 if x < 0 else -PI / 2; add_child(h)
@@ -35,7 +35,7 @@ func _ready() -> void:
 				var at := func(k: int): return Vector3(-cos(PI * k / 24.0) * 5.2, sin(PI * k / 24.0) * 1.3, 0)
 				var a: Vector3 = at.call(i); var b: Vector3 = at.call(i + 1); var piece := mesh(seg, rm, (a + b) / 2.0, arc)
 				piece.basis = Basis(Quaternion(Vector3.UP, (b - a).normalized())) * Basis.from_scale(Vector3(1, a.distance_to(b) + 0.04, 1))
-			shade = Clay.under(arc, self, GRASS)
+			shade = Clay.under(arc, self, SAND)
 	_hud()
 
 
@@ -66,7 +66,7 @@ func _press() -> void:
 
 
 func _process(dt: float) -> void:
-	_t += dt
+	_t += dt; round_it(dt)
 	var ev := Action.step(g, dt) if started else []
 	for e in ev:
 		if e == "out:me": hud.status.text = "Bạn bị dây vướng chân rồi!"

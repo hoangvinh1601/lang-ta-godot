@@ -10,6 +10,7 @@ const Turn := preload("res://scripts/game/turn_game.gd")
 const Folk := preload("res://scripts/render/folk2d.gd")
 const Hand := preload("res://scripts/render/hand.gd")
 const TOP := 1.0        # height of the board
+const TIPS := 0.62     # from the middle of the hand to its fingertips: they are at the place, the hand is beside it
 const STEP := 1.5       # between two points of Cờ gánh
 const TIME := {"pick": 0.9, "drop": 0.42, "eat": 1.1, "end": 0.8} # the other side's hand, for each step of a sowing
 const YELLOW := Color("#ffd54a"); const RED := Color("#eb4b3d"); const WHITE := Color.WHITE
@@ -39,7 +40,6 @@ func _ready() -> void:
 		var p := BoxMesh.new(); p.size = Vector3(wide, 0.36, deep / 5 - 0.03); mesh(p, Clay.mat(Color("#a8743f") if i % 2 else Color("#b17c45")), Vector3(0, TOP - 0.18, (i - 2) * deep / 5))
 	for x in [-1, 1]:
 		var leg := BoxMesh.new(); leg.size = Vector3(0.4, TOP - 0.3, deep - 0.6); mesh(leg, Clay.mat(Color("#7a4b1f")), Vector3(x * (wide / 2 - 0.6), (TOP - 0.3) / 2, 0))
-	_yard()
 	_across = Look.person({"outfit": "ba-ba", "shirt": 0xeb4b3d, "hat": "la"}, 3.4, Clay.mat()); _across.position = Vector3(0, 0, -deep / 2 - 0.75); add_child(_across); Clay.blob(_across); anim(_across, "idle")
 	_bones = _across.find_children("*", "Skeleton3D", true, false)[0]
 	mine = Hand.new(Color("#ffdcc0"), Color("#5b86c9")); theirs = Hand.new(Color("#e8b894"), RED); theirs.rotation.y = PI
@@ -49,14 +49,6 @@ func _ready() -> void:
 	_mark_mesh = _ring(4 if oaq else 28); _tag = _label()
 	if oaq: _oaq_board()
 	else: _ganh_board()
-
-
-## Bushes round the bed, the village's own.
-func _yard() -> void:
-	var plants: Node = load("res://assets/models/cay/cay.glb").instantiate()
-	for p in [[-9, -5, "bui-1~"], [8.5, -6, "bui-3~"], [12, -1, "bui-2~"], [-12, 2, "bui-2~"], [8.5, 4.5, "bui-1~"], [-8.5, 6, "bui-3~"], [-4, -8.5, "bui-2~"], [4, -9, "bui-1~"]]: # low ones: the camera looks down, of a tree only the trunk would show
-		var t: MeshInstance3D = plants.get_node(p[2]).duplicate(); t.material_override = Clay.mat(); t.position = Vector3(p[0], 0, p[1]); t.rotation.y = p[0]; add_child(t)
-	plants.free()
 
 
 ## A flat ring one unit wide: round, or square for the squares of Ô ăn quan.
@@ -92,7 +84,7 @@ func _say(at: Vector3, text: String) -> void:
 # --- your finger or mouse ---------------------------------------------------------------------------
 func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventMouse): return # a finger comes as the mouse too
-	var from := cam.project_ray_origin(e.position); var way := cam.project_ray_normal(e.position)
+	var from := to_local(cam.project_ray_origin(e.position)); var way := cam.project_ray_normal(e.position)
 	if way.y < -0.01: point = from + way * ((TOP - from.y) / way.y); pointing = true
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		if not e.pressed: _release()
@@ -104,7 +96,7 @@ func _my_turn() -> bool: return not g.is_empty() and not g.over and g.turn == 1 
 
 
 func show_state(state: Dictionary, _team: int, dt: float) -> void:
-	g = state; _t += dt; _tag.visible = false; tip = ""; _used = 0
+	round_it(dt); g = state; _t += dt; _tag.visible = false; tip = ""; _used = 0
 	if _shown.is_empty(): _shown = Turn.RULES[game].clone(g.s); _seen = g.move_no; _lay()
 	if oaq: _oaq_step(dt)
 	else: _ganh_step(dt)
@@ -112,7 +104,7 @@ func show_state(state: Dictionary, _team: int, dt: float) -> void:
 	_shake = maxf(0.0, _shake - dt * 2.0)
 	aim(Vector3(0, TOP + (4.2 if oaq else 4.9), 5.6 if oaq else 6.2), Vector3(0, TOP, 0.2 if oaq else 0.4), _corners + [Vector3(0, TOP + 1.6, _across.position.z)], true)
 	cam.h_offset += sin(_t * 70.0) * _shake * 0.2; var size := get_viewport().get_visible_rect().size
-	mine.reach(cam.project_position(size * Vector2(0.62, 1.3), cam.position.distance_to(mine.position) * 0.5)); _their_arm() # your shoulder is yours: under the window
+	mine.reach(cam.project_position(size * Vector2(0.62, 1.3), cam.position.distance_to(mine.position) * 0.5), 0.7); _their_arm() # your shoulder is yours, under the window; only a little sleeve shows, or it would lie over the board
 	for l in [_tag] + _heaps.values().map(func(h): return h.tag): l.pixel_size = 0.52 / size.y # as large as the words on the screen, whatever its shape
 
 
@@ -123,9 +115,9 @@ func _their_arm() -> void:
 	theirs.reach(_bones.global_transform * _bones.get_bone_global_pose(_bones.find_bone(use)).origin)
 
 
-## Your hand is where you point, or waits beside the board.
+## Your fingertips are where you point, or your hand waits beside the board.
 func _my_hand(up: float, grip: float, dt: float) -> void:
-	if pointing: mine.steer(Vector3(point.x, TOP + up, point.z + 0.35), grip, dt, 20.0)
+	if pointing: mine.steer(Vector3(point.x, TOP + up, point.z + TIPS), grip, dt, 20.0)
 	else: mine.steer(mine.rest, grip, dt)
 
 
@@ -221,7 +213,7 @@ func _ganh_step(dt: float) -> void:
 		_go = {"t": 0.9 if done else 0.0, "from": _at(m.from), "to": _at(m.to), "node": _pieces[m.to if done else m.from], "turned": Folk.turned(g.last.before, after), "after": after, "foe": not done}
 	_my_hand(1.3 if _held else 1.2, 1.0 if _held else 0.0, dt)
 	if _held:
-		_held.node.position = Vector3(mine.position.x, TOP + 0.6, mine.position.z - 0.35)
+		_held.node.position = Vector3(mine.position.x, TOP + 0.6, mine.position.z - TIPS)
 		for n in Ganh.neighbours(_held.from): if _shown.b[n.to] == 0: _mark(_at(n.to), Color("#ffb300"), 0.45)
 	elif _my_turn() and pointing: # the piece you would pick up
 		var i := _nearest(point); if i >= 0 and _shown.b[i] == 1: _mark(_at(i), YELLOW, 0.72)
@@ -229,9 +221,9 @@ func _ganh_step(dt: float) -> void:
 	_go.t += dt
 	if _go.foe: # reach (half a second), carry, let go
 		var k := clampf((_go.t - 0.5) / 0.8, 0.0, 1.0); var p: Vector3 = _go.from.lerp(_go.to, smoothstep(0.0, 1.0, k)); var up := 1.2 if _go.t < 0.5 else 0.75 + sin(k * PI) * 0.6
-		theirs.steer(Vector3(p.x, TOP + up + 0.4, p.z - 0.35), 1.0 if _go.t > 0.4 and _go.t < 1.3 else 0.0, dt)
+		theirs.steer(Vector3(p.x, TOP + up + 0.4, p.z - TIPS), 1.0 if _go.t > 0.4 and _go.t < 1.3 else 0.0, dt)
 		if _go.t >= 1.3: _go.node.position = _go.to
-		elif _go.t >= 0.5: _go.node.position = Vector3(theirs.position.x, maxf(TOP + 0.08, theirs.position.y - 0.7), theirs.position.z + 0.35)
+		elif _go.t >= 0.5: _go.node.position = Vector3(theirs.position.x, maxf(TOP + 0.08, theirs.position.y - 0.7), theirs.position.z + TIPS)
 	var flip := clampf((_go.t - 1.3) / 0.5, 0.0, 1.0)
 	for i in _go.turned: _mark(_at(i), RED, 0.8); _pieces[i].rotation.z = flip * PI; _pieces[i].position.y = TOP + 0.08 + sin(flip * PI) * 0.9
 	if _go.t > 2.0: _shown = _go.after; _ganh_lay(); _go = {}
@@ -326,7 +318,7 @@ func _oaq_step(dt: float) -> void:
 		var up := 0.9 - sin(k * PI) * 0.4
 		if e.k == "pick": up = 1.2 - sin(k * PI) * 0.9
 		elif e.k == "eat": up = k / 0.55 * 1.6 if k < 0.55 else maxf(0.0, 1.6 - (k - 0.55) / 0.15 * 1.6)
-		theirs.steer(Vector3(p.x, TOP + 0.5 + up, p.z - 0.4), 1.0 if e.hand and (e.k != "pick" or k > 0.5) else 0.0, dt)
+		theirs.steer(Vector3(p.x, TOP + 0.5 + up, p.z - TIPS), 1.0 if e.hand and (e.k != "pick" or k > 0.5) else 0.0, dt)
 		_mark(p, RED if e.k == "eat" else YELLOW, 0.95); _say(theirs.position, "+%d điểm" % e.v if e.k == "eat" else "%d viên" % e.hand if e.hand else "Hết sỏi")
 		if e.k == "eat" and k > 0.7 and _shake == 0.0 and k < 0.8: _shake = 0.8
 		if k >= 1.0: _shown = Oaq.clone(e.s); _lay(); _steps.pop_front(); _step_t = 0.0

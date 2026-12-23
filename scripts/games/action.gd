@@ -22,7 +22,7 @@ static func create(game: String, per_side: int, level: int) -> Dictionary:
 	match game:
 		"keo-co": s = {"rope": 0.0}
 		"nem-con": s = {"turn": 0, "throws": [], "ball": {}}
-		"nhay-day": s = {"phase": 0.3, "period": 2.0, "jumps": 0, "air": {}, "out": {}}
+		"nhay-day": s = {"phase": 0.3, "period": 2.0, "jumps": 0, "air": {}, "out": {}, "tried": {}}
 	var g := {"game": game, "level": level, "players": players, "s": s, "time": 0.0, "over": false, "winner": 0, "wait": 0.0}
 	if game == "keo-co": Tug.setup(g)
 	return g
@@ -68,9 +68,9 @@ static func _bot(g: Dictionary, p: Dictionary, dt: float) -> void:
 			var noise := 0.1 if g.level == 2 else 0.2
 			act(g, p, {"power": 0.55 + (randf() - 0.5) * 2 * noise})
 		"nhay-day":
-			var k: float = fmod(s.phase, 1.0)
-			if not s.out.get(p.id, false) and not float(s.air.get(p.id, 0.0)) > 0 and k > 0.8 and k < 0.84:
-				if randf() < (0.985 if g.level == 2 else 0.95): act(g, p, {"tap": true})
+			if s.out.get(p.id, false) or fmod(s.phase, 1.0) < 0.8 or s.tried.get(p.id, -1) == s.jumps: return
+			s.tried[p.id] = s.jumps # one go at each sweep: tried again every frame, nobody ever missed
+			if randf() < (0.985 if g.level == 2 else 0.95): act(g, p, {"tap": true})
 
 
 ## Advance the game; returns events like "out:<id>".

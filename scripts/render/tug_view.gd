@@ -29,14 +29,6 @@ func _ready() -> void:
 	var yard := BoxMesh.new(); yard.size = Vector3(22, 0.02, 4); mesh(yard, Clay.mat(Color("#dcb27c")), Vector3(0, 0.01, 0))
 	for x in [-Tug.WIN, 0.0, Tug.WIN]:
 		var l := BoxMesh.new(); l.size = Vector3(0.14, 0.03, 3.4); mesh(l, Clay.mat(Color("#ffd54a") if x == 0.0 else Color.WHITE), Vector3(x, 0.03, 0))
-	# a few trees and bushes round the yard, like a đình yard at the edge of the village
-	var plants: Node = load("res://assets/models/cay/cay.glb").instantiate(); var trees := ["cay-tron", "bui-1", "xoai", "bui-2"].map(func(n): return plants.get_node(n))
-	for i in 14:
-		var a := TAU * i / 14.0 + 0.2; var r := 15.0 + (i % 3) * 3.0
-		if absf(sin(a)) < 0.35 and cos(a) > 0: continue # keep the camera side open
-		var t: MeshInstance3D = trees[i % trees.size()].duplicate(); t.material_override = Clay.mat()
-		t.position = Vector3(cos(a) * r, 0, -absf(sin(a)) * r - 4); t.rotation.y = a * 3.0; add_child(t)
-	plants.free()
 	var seg := CylinderMesh.new(); seg.top_radius = 0.06; seg.bottom_radius = 0.06; seg.height = 1.0; seg.radial_segments = 6
 	var rm := Clay.mat(Color("#e0b862"))
 	for i in SEGS: segs.append(mesh(seg, rm, Vector3.ZERO))
@@ -128,6 +120,7 @@ func _mini_done(ok: bool) -> void:
 
 
 func _process(dt: float) -> void:
+	round_it(dt)
 	for e in (Action.step(g, dt) if started else []):
 		var bits: PackedStringArray = e.split(":")
 		if bits[0] == "mini" and bits[1] == "me": _open_mini(bits[2])
@@ -162,8 +155,7 @@ func _process(dt: float) -> void:
 		pts.append(Vector3(x, y, 0))
 	for i in SEGS:
 		var p0: Vector3 = pts[i]; var p1: Vector3 = pts[i + 1]; var n: MeshInstance3D = segs[i]
-		n.position = (p0 + p1) / 2.0; n.scale = Vector3(1, p0.distance_to(p1), 1)
-		n.look_at_from_position(n.position, p1, Vector3.FORWARD if absf((p1 - p0).normalized().y) > 0.99 else Vector3.UP); n.rotate_object_local(Vector3.RIGHT, PI / 2)
+		n.transform = Transform3D(Basis(Quaternion(Vector3.UP, (p1 - p0).normalized())) * Basis.from_scale(Vector3(1, p0.distance_to(p1), 1)), (p0 + p1) / 2.0)
 	var mid: float = s.rope; var mv := clampf((mid - a) / maxf(0.01, b - a), 0.0, 1.0)
 	ribbon.position = Vector3(mid, 0.76 - sag * 4.0 * mv * (1.0 - mv) - 0.25, 0)
 	aim(Vector3(0, 4.2, 10.5), Vector3(0, 1, 0)); _shake = maxf(0.0, _shake - dt); cam.h_offset += randf_range(-0.04, 0.04) * _shake * 4.0

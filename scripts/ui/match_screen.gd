@@ -5,6 +5,7 @@ extends "res://scripts/ui/game_screen.gd"
 const BoardView := preload("res://scripts/render/board_view.gd")
 const ArenaView := preload("res://scripts/render/arena_view.gd")
 const Joystick := preload("res://scripts/ui/joystick.gd")
+const Keys := preload("res://scripts/render/keys.gd")
 const HowTo := preload("res://scripts/ui/howto.gd")
 
 var session
@@ -34,7 +35,7 @@ func _yard(config: Dictionary) -> void:
 	stick = Joystick.new(); Style.pin(stick, self, Control.PRESET_BOTTOM_LEFT, 24)
 	_doing = BoxContainer.new(); _doing.alignment = BoxContainer.ALIGNMENT_END; _doing.add_theme_constant_override("separation", 10); Style.pin(_doing, self, Control.PRESET_BOTTOM_RIGHT, 20)
 	_doing.add_child(Style.button("Góc nhìn", _turn_view))
-	if config.style == "team": _doing.add_child(Style.button("Xô (F)", session.shove)) # team play: knock the piece out of an opponent's hands
+	if config.style == "team": _doing.add_child(Keys.tell(Style.button("", session.shove), "Xô (F)")) # team play: knock the piece out of an opponent's hands
 	var drop := Style.button("Đặt quân", func(): session.place(), true); drop.custom_minimum_size = Vector2(130, 84); _doing.add_child(drop)
 	resized.connect(_shape); _shape()
 
@@ -61,7 +62,7 @@ func _process(dt: float) -> void:
 		if p.id == session.me: me = p
 	if arena:
 		if first and not me.is_empty(): arena.yaw = PI if int(me.team) == 1 else 0.0
-		_steer(dt)
+		_steer(dt); arena.under = stage.offset_top / size.y
 		arena.draw(s, session.me, dt)
 	board.show_state(s, session.me)
 	_chips(s)

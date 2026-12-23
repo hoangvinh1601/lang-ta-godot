@@ -10,9 +10,9 @@ var _config: Dictionary
 var _name: String
 
 
-func _init(config: Dictionary, player_name: String, prefs: Node) -> void:
-	super(); _config = config; _name = player_name
-	yard = (TugView if config.game == "keo-co" else ActionView).new(); yard.game = config.game; yard.per_side = config.teamSize; yard.level = config.level; yard.prefs = prefs; yard.hud = self
+func _init(config: Dictionary, player_name: String, village: Node3D) -> void:
+	super(); outdoors = true; _config = config; _name = player_name
+	yard = (TugView if config.game == "keo-co" else ActionView).new(); yard.game = config.game; yard.per_side = config.teamSize; yard.level = config.level; yard.village = village; yard.hud = self
 
 
 func _ready() -> void:

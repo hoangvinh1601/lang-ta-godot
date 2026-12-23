@@ -11,6 +11,7 @@ signal left ## back to the village
 signal finished(won: bool)
 signal again ## the same game once more
 
+var outdoors := false ## played out in the village, which stays in the picture round it
 var stage := Control.new() ## where a flat board goes; it makes room for the result
 var head := HBoxContainer.new() ## the row at the top: the lines, and what a game puts in the corner
 var top := HFlowContainer.new()
@@ -21,7 +22,7 @@ var _result: PanelContainer
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE; for c in [stage, head, top]: c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.size_flags_horizontal = Control.SIZE_EXPAND_FILL; head.add_child(top)
+	top.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; head.add_child(top)
 	top.add_theme_constant_override("h_separation", 10); top.add_theme_constant_override("v_separation", 8)
 	var out := Style.button("‹", left.emit); out.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; top.add_child(out); top.add_child(status); top.add_child(hint)
 

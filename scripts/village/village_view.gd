@@ -90,9 +90,42 @@ func _go_through(left: int) -> void:
 		remove_child(_room); if _room == _mine: _mine.queue_free(); _mine = null
 		_room = null
 	if door.room >= 0: _room = _room_of(data.PROPS[door.room]); add_child(_room)
-	air.env.background_mode = Environment.BG_COLOR if _room else Environment.BG_SKY
-	for o in [world, air, places, folk]: o.visible = _room == null
-	for m in [world.clay, _paint]: m.set_shader_parameter("shadows", 0.0 if _room else maxf(_shaded, 0.0)) # in a room the roofs outside throw no shade
+	_outdoors(_room == null)
+
+
+func _outdoors(on: bool) -> void:
+	air.env.background_mode = Environment.BG_SKY if on else Environment.BG_COLOR
+	for o in [world, air, places, folk]: o.visible = on
+	for m in [world.clay, _paint]: m.set_shader_parameter("shadows", maxf(_shaded, 0.0) if on else 0.0) # in a room the roofs outside throw no shade
+
+
+# --- a game out in the village ---------------------------------------------------------------------
+## While a game is played on the green (render/yard.gd) the village goes on round it, without you in it.
+func lend(on: bool) -> void:
+	set_process(not on); set_process_unhandled_input(not on); player.visible = not on and not first; folk.tags = awake and not on; places.point_out(not on); _blink.visible = false
+	if _room: _room.visible = not on; _outdoors(on)
+	if not on: cam.make_current()
+
+
+## Each frame from the game, whose middle is at `at`.
+func around(at: Vector3, dt: float) -> void:
+	t += dt; air.tick(dt, at + Vector3(0, 0, -10)); # the butterflies stay off it
+	places.tick(t); folk.tick(t, dt, at, _reach(), true); folk.fit_words(cam, get_viewport().get_visible_rect().size, [])
+	_surround(at, at)
+
+
+## What this machine can draw, 0 to 3, and how far off villagers are drawn then.
+func _level() -> int: return 3 if prefs == null else mini(prefs.level, 1) if prefs.data.quality == "thap" else prefs.level
+func _reach() -> float: return [22.0, 26.0, 40.0, 46.0][_level()] if not world.full else 60.0
+
+
+## The village as seen from `at`, with its shadows round `shaded`.
+func _surround(at: Vector3, shaded: Vector3) -> void:
+	world.show_near(at.x, at.z, _level())
+	if shade and open:
+		var on := 1.0 if _level() > 0 else 0.0
+		if on != _shaded: _shaded = on; for m in [world.clay, world.land, _paint]: m.set_shader_parameter("shadows", on)
+		if on > 0.0: shade.follow(shaded.x, shaded.z)
 
 
 ## Your own house, with what you put in it: { P, decor }; the room is made anew when you go in or change something.
@@ -243,35 +276,30 @@ func _process(raw_dt: float) -> void:
 	air.tick(dt, pos)
 	places.tick(t)
 	if _buffalo: Extras.walk(_buffalo, moving)
-	var level: int = 3 if prefs == null else mini(prefs.level, 1) if prefs.data.quality == "thap" else prefs.level; var reach: float = [22.0, 26.0, 40.0, 46.0][level] if not world.full else 60.0
 	if anim:
 		var want := "sit" if riding else (action_anim if action_anim != "" else ("run" if moving else "idle"))
 		if anim.current_animation != want and anim.has_animation(want):
 			anim.play(want, 0.15)
 		anim.speed_scale = clampf(vel.length() / Folk.RUN_CLIP_SPEED, 0.8, 3.0) if want == "run" else 1.0 # legs keep pace with the ground
-	folk.tick(t, dt, pos, reach, _room == null)
+	folk.tick(t, dt, pos, _reach(), _room == null)
 	if first: # eyes at head height, looking where you face; roofs stay on (you may be indoors)
-		_show_world(level)
+		_show_world()
 		cam.position = pos + Vector3(0, EYE + (0.6 if riding else 0.0), 0) # fixed to the eyes: easing here makes the view swim
 		cam.look_at(cam.position + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)), Vector3.UP)
 		return
 	follow.follow(Vector3(pos.x, maxf(0.0, player.position.y + (0.95 if riding else 0.0)), pos.z), yaw, dt, vel if act.is_empty() else Acts.pace(data.ACTS[act.kind], act.at, act.t), _held, door.room)
 	cam.position = follow.spot; cam.look_at(follow.look, Vector3.UP); player.visible = not follow.close
-	_show_world(level)
+	_show_world()
 
 
 ## What is drawn, for the place you are at, and its shadows a little ahead of you: where you look, not behind the camera.
-func _show_world(level: int) -> void:
+func _show_world() -> void:
 	if _room:
 		var gone: Array = [false, false, false, false] if first else follow.open_walls()
 		for i in 4: _room.get_child(i + 1).visible = not gone[i]
 		return
 	folk.fit_words(cam, get_viewport().get_visible_rect().size, on_window.map(func(c: Control): return c.get_global_rect()))
-	world.show_near(pos.x, pos.z, level)
-	if shade and open:
-		var on := 1.0 if level > 0 else 0.0
-		if on != _shaded: _shaded = on; for m in [world.clay, world.land, _paint]: m.set_shader_parameter("shadows", on)
-		if on > 0.0: shade.follow(pos.x + sin(yaw) * 8.0, pos.z + cos(yaw) * 8.0)
+	_surround(pos, pos + Vector3(sin(yaw), 0, cos(yaw)) * 8.0)
 var _shaded := -1.0
 
 

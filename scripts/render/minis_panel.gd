@@ -3,6 +3,7 @@ extends PanelContainer
 
 const Minis := preload("res://scripts/games/minis.gd")
 const Style := preload("res://scripts/render/style.gd")
+const Keys := preload("res://scripts/render/keys.gd")
 const ITEMS := [["Nón", "#f2c94c"], ["Bánh", "#6fcf97"], ["Cam", "#f2994a"], ["Sen", "#f78fb3"], ["Cá", "#56ccf2"]]
 
 signal finished(ok: bool)
@@ -66,7 +67,7 @@ func _redraw() -> void:
 		"nut":
 			_info.text = "Trúng %d/3 · trượt %d/3" % [m.score, m.miss]
 			_bar = Control.new(); _bar.custom_minimum_size = Vector2(300, 44); _bar.draw.connect(_draw_bar); _body.add_child(_bar)
-			_body.add_child(Style.button("Thắt! (phím cách)", func(): Minis.tap(m); _redraw(), true))
+			_body.add_child(Keys.tell(Style.button("", func(): Minis.tap(m); _redraw(), true), "Thắt! (phím cách)"))
 
 
 func _draw_bar() -> void: Style.swing(_bar, m.x, [m.zone, m.zone + m.w])

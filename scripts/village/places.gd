@@ -22,6 +22,10 @@ func tick(t: float) -> void:
 	for e in _marks_over: e[0].rotation.y = t * 2.0; e[0].position.y = e[1] + sin(t * 3.0) * 0.12
 
 
+## The marks are for somebody walking about: not while a game is played here.
+func point_out(on: bool) -> void: for e in _marks_over: e[0].visible = on
+
+
 ## The swing, the bell, the garden gate, your building plot, two scarecrows in the rice.
 var _home := {}
 func _things() -> void:

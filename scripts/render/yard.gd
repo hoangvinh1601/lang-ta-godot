@@ -1,6 +1,6 @@
 extends Node3D
-## What the yards of the real-time games share: the how-to card that holds the clock, the players in team
-## colours (you in your own look, on a yellow ring), the ground, the camera and the end of a game.
+## What the games out in the village share: the place they are played at, the how-to card that holds the clock, the players in
+## team colours (you in your own look, on a yellow ring), the camera and the end of a game.
 
 const Action := preload("res://scripts/games/action.gd")
 const Clay := preload("res://scripts/render/clay.gd")
@@ -8,15 +8,20 @@ const Avatar := preload("res://scripts/game/avatar.gd")
 const Look := preload("res://scripts/village/people_look.gd")
 const Style := preload("res://scripts/render/style.gd")
 const HowTo := preload("res://scripts/ui/howto.gd")
-const GRASS := Color("#9dcf5e") # the village's
+const SAND := Color("#ffe1a2") # the green in front of the đình, as it looks in the sun
 const SHIRT := {1: 0x2f80ed, 2: 0xeb4b3d}
+
+## Where in the village each game is played: clear ground, with something of the village behind it.
+const PLACE := {"nem-con": Vector3(3, 0, -13), "nhay-day": Vector3(3, 0, -14), "keo-co": Vector3(3, 0, -13), "o-an-quan": Vector3(12, 0, -14), "co-ganh": Vector3(12, 0, -14)}
 
 signal done
 
 var game := ""
 var per_side := 1
 var level := 1
-var prefs: Node
+var village: Node3D # village_view.gd: it goes on round the game
+var prefs: Node:
+	get: return village.prefs
 var g := {}
 var people := {}
 var cam: Camera3D
@@ -27,11 +32,12 @@ var _card: PanelContainer
 var _ended := false
 
 
-## Grass as far as you see, the village's sky and light, and the camera.
 func scene() -> void:
-	Clay.light(self, prefs)
-	var ground := PlaneMesh.new(); ground.size = Vector2(400, 400); mesh(ground, Clay.mat(GRASS), Vector3.ZERO)
-	cam = Camera3D.new(); cam.fov = 50; add_child(cam)
+	position = PLACE[game]; cam = Camera3D.new(); cam.fov = 50; cam.near = 0.15; cam.far = 260; add_child(cam); cam.make_current()
+
+
+## The village behind it all, each frame.
+func round_it(dt: float) -> void: village.around(position, dt)
 
 
 ## The camera stands at `from` looking at `to`, or as much further back as it takes for everyone and `more` to be in the part
@@ -46,7 +52,7 @@ func aim(from: Vector3, to: Vector3, more: Array = [], rise := false) -> void:
 	var least := from.distance_to(to); var d := (from - to).normalized(); var at := (free.get_center() - size / 2.0) * Vector2(2, -2) * tall / size.y # the middle of what is free
 	var far := _back(d, to, more, wide, high, at, least)
 	if rise and wide < high and far > least: d.y *= far / least; d = d.normalized(); far = _back(d, to, more, wide, high, at, least)
-	cam.position = to + d * far; cam.look_at(to); cam.h_offset = -at.x * far; cam.v_offset = -at.y * far
+	cam.position = to + d * far; cam.basis = Basis.looking_at(-d); cam.h_offset = -at.x * far; cam.v_offset = -at.y * far
 
 
 func _back(d: Vector3, to: Vector3, points: Array, wide: float, high: float, at: Vector2, least: float) -> float:

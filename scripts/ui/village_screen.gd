@@ -4,6 +4,7 @@ extends Control
 ## it was left. Whatever changed on this device meanwhile (xu won, a new look, everything wiped) is read again on the way back.
 
 const Style := preload("res://scripts/render/style.gd")
+const Keys := preload("res://scripts/render/keys.gd")
 const Fit := preload("res://scripts/ui/fit.gd")
 const Popup_ := preload("res://scripts/ui/popup.gd")
 const Joystick := preload("res://scripts/ui/joystick.gd")
@@ -31,7 +32,7 @@ var _enter: Button; var _quick: Button
 
 
 func _init(p: Node) -> void:
-	prefs = p; mouse_filter = Control.MOUSE_FILTER_IGNORE; view.prefs = prefs; hud.view = view; hud.prefs = prefs; view.stick = stick; theme = Style.theme()
+	prefs = p; view.process_mode = Node.PROCESS_MODE_PAUSABLE; mouse_filter = Control.MOUSE_FILTER_IGNORE; view.prefs = prefs; hud.view = view; hud.prefs = prefs; view.stick = stick; theme = Style.theme()
 
 
 func _ready() -> void:
@@ -45,7 +46,7 @@ func _ready() -> void:
 	for b in _side: _bar.add_child(b)
 	var under := HBoxContainer.new(); under.mouse_filter = Control.MOUSE_FILTER_IGNORE; top.add_child(under)
 	var lines := VBoxContainer.new(); lines.mouse_filter = Control.MOUSE_FILTER_IGNORE; lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL; under.add_child(lines)
-	hud.next.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; lines.add_child(hud.next); _keys = Style.chip("Đi: WASD hoặc phím mũi tên. Xoay: kéo chuột. Đổi góc nhìn: phím V", 17); _keys.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; lines.add_child(_keys)
+	hud.next.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; lines.add_child(hud.next); _keys = Style.chip("Đi: WASD hoặc phím mũi tên. Xoay: kéo chuột. Đổi góc nhìn: phím V", 17); _keys.add_to_group("only keys"); _keys.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; lines.add_child(_keys)
 	_map.view = view; under.add_child(_map)
 	hud.name = "hud"; _map.name = "minimap"; view.on_window = [_map, _bar, hud.next, _keys, hud.buttons, stick]
 	Style.pin(stick, self, Control.PRESET_BOTTOM_LEFT, 24); add_child(hud)
@@ -62,7 +63,7 @@ func _fit() -> void:
 	for b in _side: var to: Control = _more.box if fold else _bar; if b.get_parent() != to: b.get_parent().remove_child(b); to.add_child(b)
 	if not fold: _more.visible = false
 	Fit.wrap(hud.next, size.x - 24 - _map.get_combined_minimum_size().x - 4)
-	_keys.visible = _keys.visible and minf(size.x, size.y) > 600 # a phone has no keys
+	_keys.visible = _keys.visible and Keys.shown and minf(size.x, size.y) > 600 # no room for it on a phone
 
 
 # --- the title -------------------------------------------------------------------------------------
@@ -97,4 +98,14 @@ func _unhandled_key_input(e: InputEvent) -> void:
 
 # --- away and back -----------------------------------------------------------------------------------
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_ENTER_TREE and is_node_ready(): stick.let_go(); _more.visible = false; view.wear(); hud.refresh()
+	if what == NOTIFICATION_ENTER_TREE and is_node_ready(): _back()
+
+
+func _back() -> void: stick.let_go(); _more.visible = false; view.wear(); hud.refresh()
+
+
+## A game is played out in the village: it stays in the picture, without its buttons and without you.
+func lend(on: bool) -> void:
+	if visible != on: return
+	view.stop_act(); visible = not on; process_mode = PROCESS_MODE_DISABLED if on else PROCESS_MODE_INHERIT; view.lend(on)
+	if not on: _back()

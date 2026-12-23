@@ -26,7 +26,7 @@ func _init() -> void:
 		var had := []
 		for r in 4: # the first time some things are loaded to stay
 			seed(1); screens[name].call(); for k in 10: await process_frame
-			var away: bool = not main.village_screen.is_inside_tree(); main.village(); for k in 5: await process_frame
+			var away: bool = not main.village_screen.is_visible_in_tree(); main.village(); for k in 5: await process_frame
 			had.append(count.call())
 			if not away or main.village_node != v or v.pos.distance_to(at) > 0.1 or absf(v.yaw - 1.0) > 0.01: bad += 1; print("FAIL %s: the village stayed on: %s, the same one: %s, you at %s" % [name, not away, main.village_node == v, v.pos]); break
 		var ok: bool = had[-1] == had[-2]; bad += int(not ok)

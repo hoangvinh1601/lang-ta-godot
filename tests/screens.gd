@@ -68,7 +68,7 @@ func press(text: String) -> bool:
 
 ## What a player sees now: every word and button in the window, large enough, on top.
 func look(what: String) -> void:
-	name = what; await wait(0.2); var view := Rect2(Vector2.ZERO, root.get_visible_rect().size).grow(1.0); var seen := []
+	name = what; await wait(0.2); var says := RegEx.create_from_string("\\((E|F|Shift|phím cách)\\)|WASD"); var view := Rect2(Vector2.ZERO, root.get_visible_rect().size).grow(1.0); var seen := []
 	for c in root.find_children("*", "Control", true, false):
 		if not c.is_visible_in_tree() or not (c is Label or c is BaseButton or c is LineEdit or c is TextEdit) or c.size.x < 2 or c.modulate.a < 0.1 or "text" in c and c.text == "" and c is Label: continue
 		var r: Rect2 = c.get_global_rect(); var cut := false; var q: Node = c.get_parent()
@@ -81,6 +81,7 @@ func look(what: String) -> void:
 			var need: Vector2 = c.get_theme_font("font").get_multiline_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24, c.get_theme_font_size("font_size")); check(need.y <= r.size.y, "chữ tràn nút: %s cần %d, có %d" % [id, need.y, r.size.y])
 		if c is LineEdit or c is TextEdit: # dark on light, the hint in it too
 			var paper: Color = c.get_theme_stylebox("normal").bg_color; for k in ["font_color", "font_placeholder_color"]: check(paper.get_luminance() - paper.blend(c.get_theme_color(k)).get_luminance() > 0.35, "chữ khó đọc trong ô nhập: %s" % k)
+		if "text" in c: check(says.search(c.text) == null, "nhắc phím khi đang chơi bằng ngón tay: %s" % id)
 		if "text" in c and c.text != "": check(c.get_theme_font_size("font_size") >= 14, "chữ nhỏ: %s" % id)
 		seen.append([c, r, id])
 	for x in seen: # words or buttons lying on each other; a panel in the middle may cover what is behind it
@@ -132,7 +133,7 @@ func village() -> void:
 func there_and_back(open: Callable) -> void:
 	var v = main.village_node; var at: Vector3 = v.pos; var id: int = v.get_instance_id(); var orphans := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 	await open.call()
-	if not check(main.village_screen.is_inside_tree(), "không về được làng"): main.village(); await process_frame
+	if not check(main.village_screen.is_visible_in_tree(), "không về được làng"): main.village(); await process_frame
 	check(main.village_node.get_instance_id() == id and main.village_node.pos.distance_to(at) < 0.1, "về làng thì đứng ở %s, lúc đi ở %s" % [main.village_node.pos.snapped(Vector3.ONE * 0.1), at.snapped(Vector3.ONE * 0.1)])
 
 
@@ -174,7 +175,7 @@ func games() -> void:
 		await press("Đơn truyền thống"); await look("caro-dat"); await press("Chơi với máy"); await caro(); await home("caro"))
 	await there_and_back(func(): await press("Trò chơi"); await press("Kéo co"); await press("Đấu đội"); await look("keo-co-dat"); await press("‹ Về"); await press("‹ Về làng"))
 	for style in ["Đơn đối kháng", "Team đối kháng"]:
-		await there_and_back(func(): await enter("Caro", style); await look("san-caro" + ("-doi" if style[0] == "T" else "")); await yard_walk(); await press("‹"))
+		await there_and_back(func(): await enter("Caro", style); await caro_yard(); await look("san-caro" + ("-doi" if style[0] == "T" else "")); await yard_walk(); await press("‹"))
 	for q in [["Ô ăn quan", "Bàn 3D"], ["Cờ gánh", "Bàn 3D"], ["Ô ăn quan", "Bàn giấy"], ["Cờ gánh", "Bàn giấy"]]:
 		await there_and_back(func(): await board(q[0], q[1], ["Bàn 3D", "Bàn giấy"].find(q[1]) * 2 + int(q[0] == "Cờ gánh") == nr))
 	for q in [["Ném còn", 0], ["Nhảy dây", 1], ["Kéo co", 2]]: await there_and_back(func(): await action(q[0], q[1] == nr))
@@ -189,8 +190,10 @@ func enter(game: String, style: String, more := "") -> void:
 ## The result is up, says who won and what it paid; then home.
 func home(what: String) -> void:
 	var before: int = main.village_screen.hud.life.xu
-	var t := 0
-	while main.screen._result == null and t < 80: await wait(0.1); t += 1 # the last move is shown to its end first
+	var t := 0; var b = main.screen.get("board")
+	while b and b.has_method("busy") and b.busy() and t < 600: await wait(0.1); t += 1 # the last move is shown to its end first
+	check(t < 600, "nước cuối diễn mãi không xong"); t = 0
+	while main.screen._result == null and t < 30: await wait(0.1); t += 1
 	await look(what + "-het"); var res: Node = main.screen._result
 	if not check(res != null and res.is_visible_in_tree(), "hết ván mà không có bảng kết quả"): return
 	var words := " ".join(res.find_children("*", "Label", true, false).map(func(l): return l.text)); check("điểm" in words or "quân" in words, "bảng kết quả không có điểm"); check(button("Chơi lại") != null, "không có nút Chơi lại")
@@ -209,13 +212,31 @@ func caro() -> void:
 		check(m.session.state().board[cell] == 1, "chạm ô %d mà quân không xuống" % cell)
 
 
+## From where you start you see the other side and the hall behind it, whole, under the lines at the top.
+func caro_yard() -> void:
+	var m = main.screen; name = "sân Caro"; await wait(0.1); var free: Rect2 = m.stage.get_global_rect()
+	for p in m.session.state().players:
+		if int(p.team) == int(m.me.team): continue
+		for h in [0.0, 1.7]: var c: Vector2 = m.arena._cam.unproject_position(Vector3(p.x, h, p.z)); check(free.has_point(c), "đội kia bị chữ che ở %s" % c)
+	var top: Vector2 = m.arena._cam.unproject_position(Vector3(m.arena.n / 2.0, 3.4, -m.arena.MARGIN - 1.5)); check(free.has_point(top), "nóc đình bị chữ che ở %s" % top)
+
+
+## The village itself stands round a game played on its green, in the same paint, and nothing of it is in the way.
+func in_the_village(cam: Camera3D, see: Array) -> void:
+	var v = main.village_node; check(v.is_inside_tree() and v.world.is_visible_in_tree() and v.world.get_children().any(func(o): return o.visible and cam.is_position_in_frustum(o.get_aabb().get_center())), "không có cảnh làng phía sau"); check(cam.current, "không nhìn bằng máy quay của trò")
+	check(not v.player.visible and not v.folk.tags, "còn thấy mình hay chữ của làng trong trò"); check(v.air.env.background_mode == Environment.BG_SKY, "không có trời")
+	for q: Vector3 in see: # the camera's own idea of what is solid
+		for S in v.follow.solids: check(not v.follow._between(S, cam.global_position, q, 0.0), "nhà hay cây che người chơi ở %s" % q)
+
+
 func yard_walk() -> void:
 	var m = main.screen; await process_frame; var at := Vector2(m.me.x, m.me.z); var c: Vector2 = m.stick.get_global_rect().get_center(); await touch(c, true); await slide(c - Vector2(0, 60)); await wait(1.0); await touch(c, false)
 	check(Vector2(m.me.x, m.me.z).distance_to(at) > 1.0, "gạt cần ở sân Caro mà không đi")
 
 
 func board(game: String, on: String, whole: bool) -> void:
-	await enter(game, "Đấu với máy", on); var tag := ("oaq" if game[0] == "Ô" else "ganh") + ("-3d" if on == "Bàn 3D" else "-giay"); await look(tag); var m = main.screen; var n := 0
+	await enter(game, "Đấu với máy", on); if on == "Bàn 3D": in_the_village(main.screen.board.cam, main.screen.board._corners.map(func(q): return main.screen.board.to_global(q)))
+	var tag := ("oaq" if game[0] == "Ô" else "ganh") + ("-3d" if on == "Bàn 3D" else "-giay"); await look(tag); var m = main.screen; var n := 0
 	while not m.g.over and n < (200 if whole else 1):
 		if m.g.turn != 1 or m.board.busy():
 			await wait(0.1)
@@ -237,13 +258,13 @@ func on_paper(b: Control, game: String, m: Dictionary) -> void:
 
 ## Scoops, sows and slaps, or carries a piece, with the finger over the board as it lies in the picture.
 func by_hand(b: Node3D, game: String, m: Dictionary, n: int) -> void:
-	var at := func(p: Vector3) -> Vector2: return b.cam.unproject_position(Vector3(p.x, b.TOP, p.z))
+	var at := func(p: Vector3) -> Vector2: return b.cam.unproject_position(b.to_global(Vector3(p.x, b.TOP, p.z)))
 	if game[0] != "Ô":
 		await touch(at.call(b._at(m.from)), true); await slide(at.call(b._at(m.to))); await wait(0.3)
-		if n == 2: await look("ganh-3d-cam")
+		if n == 2: await look("ganh-3d-cam"); short_sleeve(b)
 		await touch(at.call(b._at(m.to)), false); return
 	await tap(at.call(b._pit(m.pit))); await wait(0.2)
-	if n == 1: await look("oaq-3d-boc")
+	if n == 1: await look("oaq-3d-boc"); short_sleeve(b)
 	await touch(at.call(b._pit(m.pit)), true); await slide(at.call(b._pit(m.pit + m.dir)), 3); var k := 0
 	while not b._sow.is_empty() and k < 200:
 		k += 1; var e: Dictionary = b._next(); if e.is_empty(): break
@@ -254,8 +275,14 @@ func by_hand(b: Node3D, game: String, m: Dictionary, n: int) -> void:
 	await touch(_finger, false)
 
 
+## Your sleeve is a little one: a whole arm lay over the squares in front of it.
+func short_sleeve(b: Node3D) -> void:
+	var s: Transform3D = b.mine._sleeve.global_transform; var size: Vector2 = root.get_visible_rect().size; var long: float = b.cam.unproject_position(s * Vector3(0, 0.5, 0)).distance_to(b.cam.unproject_position(s * Vector3(0, -0.5, 0)))
+	check(long < minf(size.x, size.y) * 0.16, "tay áo dài %d điểm trên màn" % long)
+
+
 func action(game: String, whole: bool) -> void:
-	var tag: String = {"Ném còn": "nem-con", "Nhảy dây": "nhay-day", "Kéo co": "keo-co"}[game]; await enter(game, "Đấu đội"); await look(tag + "-huong-dan"); await press("Bắt đầu"); await wait(1.0); await look(tag); var y = main.screen.yard; var t := 0; var drawn := {}
+	var tag: String = {"Ném còn": "nem-con", "Nhảy dây": "nhay-day", "Kéo co": "keo-co"}[game]; await enter(game, "Đấu đội"); await look(tag + "-huong-dan"); await press("Bắt đầu"); await wait(1.0); await look(tag); var y = main.screen.yard; in_the_village(y.cam, y.people.values().map(func(p): return p.global_position + Vector3.UP)); var t := 0; var drawn := {}
 	if tag == "keo-co": # every kind of mini game fits
 		for kind in ["ghep", "xep", "nut"]: y._open_mini(kind); await look("keo-co-" + kind)
 		y.panel.visible = false
@@ -266,6 +293,6 @@ func action(game: String, whole: bool) -> void:
 			"nhay-day" when fmod(s.phase, 1.0) > 0.82 and not s.air.get("me", 0.0) > 0 and not s.out.get("me", false): await press("Nhảy!")
 			"keo-co" when fmod(s.beat, 1.0) > 0.93 and s.pause <= 0.0 and not y.pull_btn.disabled: await press("Kéo!")
 	if not whole: # nobody stands behind a button or a line of words
-		for p in y.people.values(): for h in [0.1, 1.0, 2.0]: var c: Vector2 = y.cam.unproject_position(p.position + Vector3(0, h, 0)); check(main.screen.stage.get_global_rect().has_point(c) and not y.low.get_global_rect().has_point(c), "người chơi bị nút hay chữ che ở %s" % c)
+		for p in y.people.values(): for h in [0.1, 1.0, 2.0]: var c: Vector2 = y.cam.unproject_position(y.to_global(p.position + Vector3(0, h, 0))); check(main.screen.stage.get_global_rect().has_point(c) and not y.low.get_global_rect().has_point(c), "người chơi bị nút hay chữ che ở %s" % c)
 	if whole: check(y.g.over, "chưa hết ván"); await home(tag)
 	else: await press("‹")

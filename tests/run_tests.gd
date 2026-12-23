@@ -31,7 +31,7 @@ func _init() -> void:
 		"test_bot_matches_finish", "test_classic_session_finishes",
 		"test_rules_same_as_web", "test_oaq_bots_finish", "test_ganh_bots_finish", "test_ai_hard_beats_easy",
 		"test_action_games_finish",
-		"test_tug_beat_beats_mashing", "test_tug_minis_random_and_distinct", "test_tug_harder_bots_win_more", "test_minis_can_be_won",
+		"test_tug_beat_beats_mashing", "test_tug_minis_random_and_distinct", "test_tug_harder_bots_win_more", "test_minis_can_be_won", "test_rope_bots_miss",
 		"test_avatar_keeps_only_known_values", "test_undecorate_returns_item", "test_seeds_do_not_come_back", "test_arena_field_is_on_land",
 		"test_camera_same_as_web", "test_camera_keeps_player_in_view", "test_every_look_finds_its_pieces", "test_every_square_is_drawn_once",
 		"test_page_carries_its_scripts", "test_walking_is_the_same_as_on_the_web", "test_wipe_leaves_no_name_behind", "test_credits_name_what_must_be_named",
@@ -379,6 +379,21 @@ func test_action_games_finish() -> void:
 		while not g.over and n < 4000:
 			Action.step(g, 0.05); n += 1
 		check(g.over, "%s finishes (%d steps)" % [game, n])
+
+
+## The bots of Nhảy dây miss now and then, and as often on a slow machine as on a fast one.
+func test_rope_bots_miss() -> void:
+	seed(4); var won := {}
+	for dt in [1.0 / 60, 1.0 / 20]:
+		for level in [1, 2]:
+			var n := 0
+			for i in 60:
+				var g := Action.create("nhay-day", 2, level); g.players = g.players.slice(1)
+				while not g.over: Action.step(g, dt)
+				n += int(g.players.any(func(p): return g.s.out.get(p.id, false)))
+			won[[dt, level]] = n
+		check(won[[dt, 1]] > 50, "easy bots trip in a minute of rope at %d fps: in %d of 60 games" % [roundi(1 / dt), won[[dt, 1]]])
+		check(won[[dt, 2]] > 20 and won[[dt, 2]] < 58, "hard ones less often: in %d of 60 games" % won[[dt, 2]])
 
 
 ## Kéo co: pulling on the beat moves the rope further than mashing, which runs you out of breath.

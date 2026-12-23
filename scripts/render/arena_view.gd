@@ -9,6 +9,7 @@ const TEAM := {1: Color("#2f80ed"), 2: Color("#eb4b3d")}
 
 var yaw := PI
 var first_person := false
+var under := 0.0 ## how much of the window's height the lines at the top take: what was at the upper edge is seen just below them
 var n := 15
 var _pieces := {}
 var _items := {}
@@ -20,23 +21,13 @@ var _t := 0.0
 
 func build(board_size: int) -> void:
 	n = board_size
-	var env := WorldEnvironment.new()
-	env.environment = Environment.new()
-	env.environment.background_mode = Environment.BG_COLOR
-	env.environment.background_color = Color("#8fd8ff")
-	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.environment.ambient_light_color = Color(1, 1, 1)
-	env.environment.ambient_light_energy = 0.45
-	add_child(env)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-55, 30, 0)
-	sun.light_energy = 0.6 # with the fill light it must stay near 1: more, or a rim glow, bleaches the board white in the browser
-	add_child(sun)
+	Clay.light(self, null)
 	_cam = Camera3D.new()
 	_cam.fov = 60
 	add_child(_cam)
 	_world()
-	_cursor = _mesh(_box(Vector3(1, 0.06, 1)), Color(1, 0.84, 0.29, 0.6))
+	_cursor = _mesh(_box(Vector3(1, 0.06, 1)), Color.WHITE)
+	var glass := StandardMaterial3D.new(); glass.albedo_color = Color(1, 0.84, 0.29, 0.6); glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _cursor.material_override = glass
 	add_child(_cursor)
 
 
@@ -101,12 +92,15 @@ func draw(s: Dictionary, me: String, dt: float) -> void:
 
 func _place_camera(at: Vector3) -> void:
 	var f := Vector3(sin(yaw), 0, cos(yaw))
+	var size := get_viewport().get_visible_rect().size
 	if first_person:
 		_cam.position = Vector3(at.x, 1.5, at.z)
 		_cam.look_at(Vector3(at.x, 0.8, at.z) + f * 5.0)
 	else:
-		_cam.position = Vector3(at.x, 6.5, at.z) - f * 6.0
+		var back := 1.3 if size.x < size.y else 1.0 # a tall window shows little of what is beside you
+		_cam.position = Vector3(at.x, 6.5 * back, at.z) - f * 6.0 * back
 		_cam.look_at(Vector3(at.x, 0.5, at.z) + f * 2.0)
+	_cam.rotate_object_local(Vector3.RIGHT, atan(tan(deg_to_rad(_cam.fov / 2.0)) * under * 2.0))
 
 
 ## The island holds the whole square field, corners too: things lie there and people walk there.
@@ -119,7 +113,7 @@ func _world() -> void:
 	var r := shore(n)
 	var water := _mesh(_cyl(120, 120, 0.1), Color("#4cc3e8"))
 	water.position = Vector3(c, -0.6, c)
-	var island := _mesh(_cyl(r, r + 1.5, 0.8), Color("#7fd26a"))
+	var island := _mesh(_cyl(r, r + 1.5, 0.8), Color("#9dcf5e"))
 	island.position = Vector3(c, -0.4, c)
 	var sand := _mesh(_cyl(r + 1.5, r + 2.5, 0.5), Color("#f5dd9b"))
 	sand.position = Vector3(c, -0.55, c)
@@ -138,9 +132,7 @@ func _world() -> void:
 		mm.set_instance_color(i, Color("#fff3d1") if (i % n + i / n) % 2 else Color("#f6dfa8"))
 	var tiles := MultiMeshInstance3D.new()
 	tiles.multimesh = mm
-	var tile_mat := _mat(Color.WHITE)
-	tile_mat.vertex_color_use_as_albedo = true; tile_mat.vertex_color_is_srgb = true
-	tiles.material_override = tile_mat
+	tiles.material_override = Clay.mat()
 	add_child(tiles)
 	for k in 14:
 		var ang := k / 14.0 * TAU
@@ -263,18 +255,8 @@ func _add(parent: Node3D, mesh: Mesh, color: Color, y: float, scl := Vector3.ONE
 func _mesh(mesh: Mesh, color: Color) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = mesh
-	m.material_override = _mat(color)
+	m.material_override = Clay.mat(color)
 	return m
-
-
-func _mat(color: Color) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-	mat.specular_mode = BaseMaterial3D.SPECULAR_TOON
-	if color.a < 1.0:
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	return mat
 
 
 func _box(s: Vector3) -> BoxMesh:

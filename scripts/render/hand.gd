@@ -1,5 +1,5 @@
 extends Node3D
-## A cartoon hand on an arm: four fingers that curl to hold, a thumb, a cuff and a sleeve that reaches back to a shoulder.
+## A cartoon hand: four fingers that curl to hold, a thumb, a cuff and a sleeve towards the shoulder.
 
 const Clay := preload("res://scripts/render/clay.gd")
 
@@ -35,11 +35,11 @@ func _put(shape: Mesh, m: Material, at: Vector3, on: Node3D) -> MeshInstance3D:
 func steer(to: Vector3, grip: float, dt: float, quick := 14.0) -> void:
 	position = position.lerp(to, minf(1.0, dt * quick)); _grip = lerpf(_grip, grip, minf(1.0, dt * 12.0))
 	for f in _fingers: f.rotation.x = -(0.15 + _grip * 1.3)
-	_shade.position = Vector3(position.x, floor_y + 0.115, position.z)
+	_shade.global_position = Vector3(global_position.x, floor_y + 0.115, global_position.z)
 
 
-## The sleeve from the wrist to the shoulder, and the hand turned along it.
-func reach(shoulder: Vector3) -> void:
-	rotation.y = atan2(shoulder.x - position.x, shoulder.z - position.z)
-	var wrist := transform * Vector3(0, 0.02, 0.5); var way := shoulder - wrist
-	_sleeve.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, way.normalized())) * Basis.from_scale(Vector3(1, way.length(), 1)), (wrist + shoulder) / 2.0)
+## The hand turned from the shoulder (a place in the world) and the sleeve towards it, no longer than `most`.
+func reach(shoulder: Vector3, most := INF) -> void:
+	rotation.y = atan2(shoulder.x - global_position.x, shoulder.z - global_position.z)
+	var wrist := global_transform * Vector3(0, 0.02, 0.5); var way := (shoulder - wrist).limit_length(most)
+	_sleeve.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, way.normalized())) * Basis.from_scale(Vector3(1, way.length(), 1)), wrist + way / 2.0)

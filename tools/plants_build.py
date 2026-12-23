@@ -1,8 +1,8 @@
 # Grow the village's plants: one family of clean, smooth low-poly shapes for both builds. No pictures, no outlines, one
 # matte material: every colour is in the vertices, so hundreds of plants draw in a few calls.
 # Sizes are made for the camera (about 6 m up behind you): what is tall carries its leaves above it or is a thin stem,
-# what is low stays below it. Usage: python3 tools/plants_build.py assets/models/cay/cay.glb   (pip: numpy scikit-image),
-# then copy cay.glb to the web build's assets/models/cay/ too.
+# what is low stays below it. Usage: python3 tools/plants_build.py <web repo>/assets/models/cay/cay.glb   (pip: numpy scikit-image),
+# then its tools/export-world.mjs, which puts the plants into world.bin for this build.
 import sys, json, struct, math
 import numpy as np
 from skimage.measure import marching_cubes

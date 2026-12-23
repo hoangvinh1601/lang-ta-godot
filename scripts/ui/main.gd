@@ -1,12 +1,13 @@
 extends Node
 ## Which screen is on: the village, the menus over it (games, how to play, settings, your character), or a game.
-## The village (village_screen.gd) is made once and kept while other screens are on; every other screen is made when opened
+## The village (village_screen.gd) is made once and kept while other screens are on (some games are played out in it); every other screen is made when opened
 ## and gone when closed. The menus are pages (page.gd), the games have screens of their own (game_screen.gd and its kinds).
 ## Smoke run: godot --headless --path . -- --smoke
 
 const Modes := preload("res://scripts/core/modes.gd")
 const LocalSession := preload("res://scripts/game/local_session.gd")
 const OnlineSession := preload("res://scripts/net/online_session.gd")
+const GameScreen := preload("res://scripts/ui/game_screen.gd")
 const MatchScreen := preload("res://scripts/ui/match_screen.gd")
 const BoardScreen := preload("res://scripts/ui/board_screen.gd")
 const YardScreen := preload("res://scripts/ui/yard_screen.gd")
@@ -16,6 +17,7 @@ const Creator := preload("res://scripts/ui/creator.gd")
 const Avatar := preload("res://scripts/game/avatar.gd")
 const Page := preload("res://scripts/ui/page.gd")
 const Style := preload("res://scripts/render/style.gd")
+const Keys := preload("res://scripts/render/keys.gd")
 const Fit := preload("res://scripts/ui/fit.gd")
 const PrefsScript := preload("res://scripts/ui/prefs.gd")
 const Life := preload("res://scripts/game/life.gd")
@@ -61,15 +63,21 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(village_screen) and not village_screen.is_inside_tree(): village_screen.free()
 
 
+func _input(e: InputEvent) -> void: Keys.heard(e, get_tree())
+
+
 ## Shows c in place of whatever is on.
 func _swap(c: Control) -> void:
 	if screen: screen.queue_free()
+	if c is GameScreen and c.outdoors and not village_screen.is_inside_tree(): ui.add_child(village_screen)
 	_put_village_away.call_deferred(); screen = c; c.theme = Style.theme(); ui.add_child(c); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 ## Once the press that opened the screen has been dealt with: it still goes round among the village's buttons.
 func _put_village_away() -> void:
-	if screen and village_screen and village_screen.is_inside_tree(): ui.remove_child(village_screen)
+	if not screen or not village_screen: return
+	if screen is GameScreen and screen.outdoors: village_screen.lend(true)
+	elif village_screen.is_inside_tree(): ui.remove_child(village_screen)
 
 
 ## Back to the village, where you left it.
@@ -81,6 +89,7 @@ func village() -> void:
 		village_screen.menu.connect(home); village_screen.creator.connect(creator); village_screen.settings.connect(func(): settings(village)); village_screen.hud.play_game.connect(ways)
 		village_screen.entered.connect(func(): if not Store.read("avatar") is Dictionary: creator()) # the first time: who are you?
 	if not village_screen.is_inside_tree(): ui.add_child(village_screen)
+	village_screen.lend(false)
 
 
 # --- menus -------------------------------------------------------------------------------------------
@@ -218,8 +227,8 @@ func start() -> void:
 	var config := Modes.make_config(pick)
 	match Modes.GAMES[pick.game].kind:
 		"match": play(LocalSession.new(config, player_name))
-		"board": _game(BoardScreen.new(config, player_name, pick.paper, prefs))
-		"action": _game(YardScreen.new(config, player_name, prefs))
+		"board": _game(BoardScreen.new(config, player_name, pick.paper, village_node))
+		"action": _game(YardScreen.new(config, player_name, village_node))
 
 
 func play(s) -> void:

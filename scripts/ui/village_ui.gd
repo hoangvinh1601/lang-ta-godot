@@ -4,6 +4,7 @@ extends Control
 
 const Life := preload("res://scripts/game/life.gd")
 const Style := preload("res://scripts/render/style.gd")
+const Keys := preload("res://scripts/render/keys.gd")
 const Popup_ := preload("res://scripts/ui/popup.gd")
 const Todo := preload("res://scripts/village/todo.gd")
 const Modes := preload("res://scripts/core/modes.gd")
@@ -119,7 +120,7 @@ func _process(dt: float) -> void:
 	_target = _near()
 	act.visible = not _target.is_empty()
 	if act.visible:
-		act.text = _label(_target)
+		act.text = Keys.words(_label(_target))
 	_tick -= dt
 	if _tick <= 0.0: # the garden and pebble piles change with the clock
 		_tick = 1.0; next.text = Jobs.next_step(view.data, life)

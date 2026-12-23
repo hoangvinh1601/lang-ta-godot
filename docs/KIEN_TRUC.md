@@ -18,7 +18,9 @@ Mỗi tầng chỉ dùng các tầng đứng trước nó. `tools/layers.py` can
 
 **Ánh sáng ở bản trình duyệt:** bộ vẽ nhẹ cộng thẳng các nguồn sáng, quá 1 là cháy trắng. Màn 3D mới phải có trong `budget.json` để được chụp.
 
-**Màn hình:** `ui/main.gd` chỉ đổi màn. Làng (`village_screen.gd`) dựng một lần rồi giữ: mở menu hay vào trò thì nó ra khỏi cảnh và dừng, về thì y như lúc đi. Mọi trò dùng khung `game_screen.gd` (nút về, dòng lượt, dòng chỉ cách làm, bảng kết quả) và báo xong bằng một tín hiệu `finished`. Menu dùng `page.gd`, bảng nổi dùng `popup.gd`.
+**Màn hình:** `ui/main.gd` chỉ đổi màn. Làng (`village_screen.gd`) dựng một lần rồi giữ: mở menu hay vào trò thì nó ra khỏi cảnh và dừng, về thì y như lúc đi. Trò chơi ngoài trời (Ném còn, Nhảy dây, Kéo co, bàn 3D) diễn ra ngay trong làng: `yard.gd` (`PLACE`) nói trò nào ở chỗ nào, `village_view.gd` (`lend`, `around`) giữ làng sống quanh đó mà không có bạn, nên không dựng cây hay nền riêng cho sân. Sân Caro đối kháng quá rộng cho sân đình nên có đảo riêng, cùng ánh sáng và chất liệu với làng. Mọi trò dùng khung `game_screen.gd` (nút về, dòng lượt, dòng chỉ cách làm, bảng kết quả) và báo xong bằng một tín hiệu `finished`. Menu dùng `page.gd`, bảng nổi dùng `popup.gd`.
+
+**Tên phím:** viết "(E)", "(F)", "(Shift)", "(phím cách)" trong chữ rồi đưa qua `render/keys.gd`: người chơi bằng ngón tay không thấy.
 
 **Cỡ màn:** `fit.gd` là chỗ duy nhất quyết định độ to: một đơn vị là một điểm của máy, màn rộng hơn 1280x720 thì to theo. Đặt nút vào mép hay góc bằng `Style.pin`, không tự tính toạ độ. Sân 3D hỏi `yard.gd` (`aim`) để cảnh nằm giữa phần màn không bị nút che. `tests/screens.gd` chơi cả game bằng chạm ở bốn cỡ màn (`tools/gate.sh screens`), màn mới thì thêm một dòng `look` vào đó.
 

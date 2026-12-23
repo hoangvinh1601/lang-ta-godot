@@ -2,6 +2,7 @@ extends RefCounted
 ## What each game tells the player: its button, a one-line hint (HINT_3D: on the board played by hand), and the "Cách chơi" card shown before a real-time game.
 
 const Style := preload("res://scripts/render/style.gd")
+const Keys := preload("res://scripts/render/keys.gd")
 const Popup_ := preload("res://scripts/ui/popup.gd")
 const Modes := preload("res://scripts/core/modes.gd")
 const BUTTON := {"keo-co": "Kéo!", "nem-con": "Ném!", "nhay-day": "Nhảy!"}
@@ -26,6 +27,6 @@ const STEPS := {
 
 static func card(parent: Control, game: String, on_start: Callable) -> PanelContainer:
 	var p := Popup_.new(); parent.add_child(p); p.box.add_child(Style.label("Cách chơi " + Modes.GAMES[game].name, 26))
-	for i in STEPS[game].size(): p.box.add_child(Style.label("%d. %s" % [i + 1, STEPS[game][i]]))
+	for i in STEPS[game].size(): p.box.add_child(Keys.tell(Style.label(""), "%d. %s" % [i + 1, STEPS[game][i]]))
 	p.foot.add_child(Style.button("Bắt đầu", func(): p.queue_free(); on_start.call(), true))
 	return p

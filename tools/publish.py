@@ -6,7 +6,10 @@ The same file in both repos; standard library only.
   publish.py release   <site> <version>       the live link points at the very build that is on the try-out link;
                                               refused while one of those files gives a reason ("why"):
                                               not smooth, a blocked view, something the owner turned down
-  publish.py rollback  <site> [version]       the live link points back at an earlier release (default: the one before)
+  publish.py patch     <site> <dist> <id> <version>   a security fix with the same look goes live at once, and every build
+                                              without the fix leaves the site (tools/site.sh checks that it may)
+  publish.py rollback  <site> [version]       the live link points back at an earlier release (default: the one before,
+                                              but never past a security fix unless the number is given)
 
 Every build lives in b/<id>/ and never changes. A link is a small index.html whose <base> names one build, so a player
 gets all files of one build or all files of another, never a mix, and nothing has to be rebuilt to go back.
@@ -86,10 +89,23 @@ def release(site, version):
     return entry
 
 
+def patch(site, dist, id, version):
+    """An old build stays reachable at b/<id>/ and keeps the hole open for whoever knows the address, so all of them go."""
+    log = read(f'{site}/phien-ban.json', [])
+    if not re.fullmatch(r'\d+\.\d+\.\d+', version): sys.exit('Số phiên bản có dạng 0.18.1')
+    if any(e['version'] == version for e in log): sys.exit(f'Phiên bản {version} đã phát hành rồi, chọn số khác')
+    shutil.rmtree(f'{site}/b'); shutil.rmtree(f'{site}/thu', ignore_errors=True); shutil.copytree(dist, f'{site}/b/{id}')
+    entry = {'version': version, 'id': id, 'date': time.strftime('%Y-%m-%d'), 'patch': True}
+    write(f'{site}/phien-ban.json', log + [entry]); go_live(site, entry)
+    point(site, 'thu', id, f'bản vá {id}'); write(f'{site}/thu/ban.json', {'id': id, 'date': entry['date'], 'rough': ['bản vá đang ở link chính rồi, chờ bản thử mới từ main']})
+    return entry
+
+
 def rollback(site, version=None):
     log, live = read(f'{site}/phien-ban.json', []), read(f'{site}/ban.json', {})
     at = next((i for i, e in enumerate(log) if e['version'] == live.get('version')), len(log))
     entry = next((e for e in log if e['version'] == version), None) if version else (log[at - 1] if at > 0 else None)
+    if not version and live.get('patch'): sys.exit(f"Bản {live['version']} vá một lỗ hổng, quay lại là mở lại nó. Sửa tiếp bằng một bản vá mới; vẫn muốn quay lại thì nhập rõ số phiên bản")
     if not entry: sys.exit(f'Không có bản {version or "trước đó"} để quay lại')
     if not os.path.isdir(f"{site}/b/{entry['id']}"): sys.exit(f"Bản {entry['version']} không còn trên trang: giải nén gói từ Releases vào b/{entry['id']}/ rồi chạy lại")
     go_live(site, entry)
@@ -98,5 +114,5 @@ def rollback(site, version=None):
 
 if __name__ == '__main__':
     cmd, args = sys.argv[1], sys.argv[2:]
-    done = {'candidate': candidate, 'release': release, 'rollback': rollback}[cmd](*args)
+    done = {'candidate': candidate, 'release': release, 'patch': patch, 'rollback': rollback}[cmd](*args)
     print(json.dumps(done or read(f'{args[0]}/thu/ban.json'), ensure_ascii=False))

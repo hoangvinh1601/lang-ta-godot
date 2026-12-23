@@ -33,6 +33,15 @@ Mức cho phép nằm ở `tests/visual/budget.json`, các chỗ đi chụp ở 
 - **Phát hành:** Actions → release → nhập số phiên bản, đánh dấu chủ dự án đã xem bảng ảnh. Link chính trỏ tới đúng các file vừa thử, không dựng lại. Gói được cất vào Releases.
 - **Quay lại:** Actions → rollback (để trống là bản liền trước, hoặc nhập số phiên bản). Quay lại trước, tìm nguyên nhân sau.
 - Số phiên bản hiện trong Cài đặt của game.
+- Bản nào không chứa bản đang ở link chính thì không lên được link thử hay link chính: nhờ vậy một bản vá không bao giờ bị bản sau đè mất.
+
+### Vá an ninh không đổi hình
+Lỗ hổng không phải chờ kiểu dáng mới được duyệt (`owed.json`), nhưng **lần nào cũng cần chủ dự án đồng ý**.
+1. Tách nhánh từ đúng bản đang ở link chính (mã nằm ở `ban.json` của link chính), chỉ sửa lỗ hổng, kèm bài kiểm. Không ghi lỗ hổng là gì vào tên nhánh, commit hay ghi chú: repo này công khai.
+2. Đẩy lên, chờ chốt xanh. Ảnh được so với ảnh đã duyệt của chính bản đang chạy.
+3. Chủ dự án đồng ý → Actions → va-an-ninh → tên nhánh, số phiên bản, đánh dấu đồng ý. Máy từ chối nếu nhánh đổi hình, đồ vật, chốt kiểm hoặc chưa xanh.
+4. Các bản cũ còn lỗ hổng bị gỡ khỏi trang, kể cả link thử, vì ai biết địa chỉ vẫn mở được. Vì vậy sau bản vá không quay lại bản cũ được, trừ khi nhập rõ số phiên bản; bản vá có lỗi thì vá tiếp.
+5. Gộp ngay nhánh đó vào `main` (gộp thường, không squash). Chưa gộp thì `main` báo đỏ ở bước lên link thử.
 
 ## 5. Luật an toàn
 - Không mở game trên máy hay trình duyệt của chủ dự án khi họ chưa đồng ý cho đúng lần đó.

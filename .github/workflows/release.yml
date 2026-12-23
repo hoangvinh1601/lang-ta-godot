@@ -16,5 +16,6 @@ jobs:
       - if: ${{ !inputs.da_duyet }}
         run: echo "::error::Chưa có lời đồng ý của chủ dự án về hình của bản này"; exit 1
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - run: tools/site.sh release "$VERSION"
         env: { VERSION: "${{ inputs.version }}", NOTES: "${{ inputs.notes }}", GH_TOKEN: "${{ github.token }}" }

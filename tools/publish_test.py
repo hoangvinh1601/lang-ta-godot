@@ -44,6 +44,16 @@ class Site(unittest.TestCase):
         P.candidate(self.site, self.build('three'), 'ccc')
         with self.assertRaises(SystemExit): P.release(self.site, '0.19.0')
 
+    def test_a_patch_goes_live_past_a_rough_try_out_and_no_build_with_the_hole_is_left(self):
+        self.candidate('hole', 'aaa'); self.candidate('new look with the hole', 'bbb', ['chưa duyệt'])
+        P.patch(self.site, self.build('fixed'), 'ccc', '0.18.1')
+        self.assertEqual(self.live(), 'fixed'); self.assertEqual(os.listdir(self.site + '/b'), ['ccc'])
+        self.assertIn('../b/ccc/', open(self.site + '/thu/index.html').read())
+        for call in (lambda: P.rollback(self.site), lambda: P.release(self.site, '0.19.0'), lambda: P.patch(self.site, '', 'ddd', '0.18.1')):
+            with self.assertRaises(SystemExit): call()
+        self.candidate('next', 'eee'); P.release(self.site, '0.19.0'); self.assertEqual(self.live(), 'next')
+        P.rollback(self.site); self.assertEqual(self.live(), 'fixed')
+
     def test_the_game_that_lay_loose_becomes_the_first_release(self):
         P.write(self.site + '/index.html', '<head></head>{"serviceWorker":"index.service.worker.js"}'); P.write(self.site + '/game.js', 'loose'); P.write(self.site + '/index.service.worker.js', 'old')
         self.candidate('two', 'bbb')

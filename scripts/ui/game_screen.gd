@@ -23,7 +23,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE; for c in [stage, head, top]: c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.size_flags_horizontal = Control.SIZE_EXPAND_FILL; head.add_child(top)
 	top.add_theme_constant_override("h_separation", 10); top.add_theme_constant_override("v_separation", 8)
-	top.add_child(Style.button("‹", left.emit)); top.add_child(status); top.add_child(hint)
+	var out := Style.button("‹", left.emit); out.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; top.add_child(out); top.add_child(status); top.add_child(hint)
 
 
 ## Call after the game's own picture is in, so that the buttons lie on top of it.

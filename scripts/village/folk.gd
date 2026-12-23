@@ -12,6 +12,7 @@ var npcs: Array = []
 var me: Node3D
 var look := {}
 var t := 0.0
+var tags := true ## words over busy villagers: not while the title is up
 var world: World; var door: Door; var data: Dictionary; var _paint: ShaderMaterial
 
 
@@ -51,7 +52,7 @@ func tick(now: float, dt: float, pos: Vector3, reach: float, out: bool) -> void:
 			if not e.has("tag"): e.tag = _label(e.body, 2.35, 44)
 			var far: bool = Vector2(q.x - pos.x, q.z - pos.z).length() > 16
 			var bub = e.body.get_meta("bubble") if e.body.has_meta("bubble") else null
-			e.tag.visible = not far and not (bub and bub.visible)
+			e.tag.visible = tags and not far and not (bub and bub.visible)
 			var tag_text: String = ("Đang %s · %ds" % [e.n.activity.name, ceili(act.left)]) if act.busy else "%s rảnh, lại nói chuyện" % e.n.name
 			if e.tag.visible and e.tag.text != tag_text: e.tag.text = tag_text # a new text rebuilds the label: only when it changes
 	for who in [me] + npcs.map(func(x): return x.body):

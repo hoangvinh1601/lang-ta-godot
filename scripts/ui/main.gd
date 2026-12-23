@@ -18,8 +18,9 @@ const Page := preload("res://scripts/ui/page.gd")
 const Style := preload("res://scripts/ui/style.gd")
 const Fit := preload("res://scripts/ui/fit.gd")
 const PrefsScript := preload("res://scripts/ui/prefs.gd")
-const Life := preload("res://scripts/village/life.gd")
-const CREDITS := "Mô hình: Kenney, Quaternius (CC0); nón lá, ấm trà, gáo dừa, guốc: Tripo AI (tripo3d.ai, CC BY 4.0, đã sửa màu). Nhạc: Pixabay. Âm thanh: Kenney (CC0). Chữ: Nunito (OFL). Godot Engine (MIT, godotengine.org/license)."
+const Life := preload("res://scripts/game/life.gd")
+const Store := preload("res://scripts/game/store.gd")
+const CREDITS := "Mô hình: nhà cửa, cây cối, dân làng tự làm; trâu và chó của Quaternius (CC0); nón lá, ấm trà, gáo dừa, guốc: Tripo AI (tripo3d.ai, CC BY 4.0, đã sửa màu). Nhạc: Pixabay. Âm thanh: Kenney (CC0). Chữ: Nunito (OFL). Godot Engine (MIT, godotengine.org/license)."
 
 ## Playing online is for testing only: it shows when a server is named (LANGTA_SERVER, or ?server= in the address).
 var server_url := OS.get_environment("LANGTA_SERVER") if not OS.has_feature("web") else str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('server') || ''"))
@@ -79,7 +80,7 @@ func village() -> void:
 	if village_screen == null:
 		village_screen = VillageScreen.new(prefs)
 		village_screen.menu.connect(home); village_screen.creator.connect(creator); village_screen.settings.connect(func(): settings(village)); village_screen.hud.play_game.connect(ways)
-		village_screen.entered.connect(func(): if not FileAccess.file_exists(Avatar.PATH): creator()) # the first time: who are you?
+		village_screen.entered.connect(func(): if not Store.read("avatar") is Dictionary: creator()) # the first time: who are you?
 	if not village_screen.is_inside_tree(): ui.add_child(village_screen)
 
 
@@ -91,7 +92,7 @@ func _page(title: String, back: Callable, back_text := "‹ Về") -> VBoxContai
 ## The village behind a menu: one small picture of it, taken as you leave, not the village itself drawn all the while.
 func _backdrop() -> Control:
 	if village_screen and village_screen.is_inside_tree() and DisplayServer.get_name() != "headless":
-		var im := get_viewport().get_texture().get_image(); im.resize(maxi(1, im.get_width() * 90 / im.get_height()), 90, Image.INTERPOLATE_TRILINEAR); _still = ImageTexture.create_from_image(im)
+		var im := get_viewport().get_texture().get_image(); var w := im.get_width() * 40 / im.get_height(); im.resize(w, 40, Image.INTERPOLATE_TRILINEAR); im.resize(w * 8, 320, Image.INTERPOLATE_CUBIC); _still = ImageTexture.create_from_image(im)
 	if _still == null: return Style.background()
 	var t := TextureRect.new(); t.texture = _still; t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; t.modulate = Color(0.78, 0.86, 0.8)
 	return t
@@ -112,7 +113,7 @@ func ways(game: String) -> void:
 		var b := Style.button("%s\n%s" % [w[1], w[2]], func(): pick.style = w[0]; pick.pk = "team" if w[0] == "team" else "solo"; setup(w[1])); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; box.add_child(b)
 	if Lesson.STEPS.has(game): box.add_child(Style.button("Cách chơi: xem từng bước", lesson))
 	if game == "o-an-quan" and village_node and not Life.has_oaq_set(village_node.data, Life.load_life(village_node.data)):
-		box.add_child(Style.label("Bạn chơi bằng bộ sỏi mượn của Bà Năm. Nhặt đủ bộ của riêng mình để được thưởng 10 xu.", 17))
+		box.add_child(Style.label("Bạn chơi bằng bộ sỏi mượn của Bà Năm. Nhặt đủ bộ của riêng mình để được thưởng %d xu." % village_node.data.SET_XU, 17))
 
 
 func lesson() -> void:
@@ -130,7 +131,7 @@ func setup(way: String) -> void:
 	var box := _page("%s · %s" % [Modes.GAMES[pick.game].name, way], func(): ways(pick.game))
 	if pick.style == "team":
 		_segment(box, "Số người mỗi đội", "teamSize", [[2, "2 vs 2"], [3, "3 vs 3"], [4, "4 vs 4"]])
-		_segment(box, "Cách tính điểm", "pk", [["solo", Modes.PK.solo], ["team", Modes.PK.team]])
+		_segment(box, "Khi ghi điểm, ai được hưởng?", "pk", [["solo", Modes.PK.solo], ["team", Modes.PK.team]])
 	if Modes.GAMES[pick.game].kind == "board": _segment(box, "Bàn chơi", "paper", [[false, "Bàn 3D, tay bốc"], [true, "Bàn giấy"]])
 	var levels: Array = Modes.TUG_LEVELS if pick.game == "keo-co" else Modes.LEVELS; pick.level = mini(pick.level, levels.size())
 	_segment(box, "Máy chơi", "level", range(levels.size()).map(func(i): return [i + 1, levels[i]]))
@@ -167,8 +168,13 @@ func settings(back: Callable) -> void:
 	var row2 := HFlowContainer.new()
 	row2.add_child(Style.button("Chép thông tin lỗi", func(): DisplayServer.clipboard_set(prefs.report(bug.text)); _toast("Đã chép, dán vào tin nhắn gửi nhóm làm game")))
 	row2.add_child(Style.button("Gửi lên GitHub", func(): OS.shell_open("https://github.com/hoangvinh1601/lang-ta-godot/issues/new?title=%s&body=%s" % [("Báo lỗi: " + bug.text.left(60)).uri_encode(), prefs.report(bug.text).uri_encode()])))
+	box.add_child(Style.label("Báo lỗi trên GitHub thì ai cũng đọc được, đừng ghi tên thật hay số điện thoại.", 16))
 	box.add_child(row2)
-	box.add_child(Style.button("Xoá dữ liệu trên máy này", func(): prefs.wipe(); _toast("Đã xoá cài đặt và dữ liệu chơi")))
+	var wipe := Style.button("Xoá dữ liệu trên máy này", func(): pass); box.add_child(wipe)
+	var sure := HFlowContainer.new(); sure.visible = false; box.add_child(sure)
+	var ask := func(on: bool) -> void: wipe.visible = not on; sure.visible = on
+	wipe.pressed.connect(ask.bind(true)); sure.add_child(Style.button("Thôi, giữ lại", ask.bind(false), true))
+	sure.add_child(Style.button("Xoá hết nhân vật, xu, đồ đạc", func(): Store.wipe(); ask.call(false); _toast("Đã xoá cài đặt và dữ liệu chơi")))
 
 
 ## Tạo nhân vật: the same choices as the web build; Xong goes back to the village wearing the new look.
@@ -182,7 +188,10 @@ func _online(hello: Dictionary) -> void:
 	session = s
 	s.failed.connect(_toast)
 	s.room_changed.connect(func(room):
-		if not room.started: _lobby(s, room)
+		var game: String = room.config.get("game", "caro")
+		if game != "caro": # the other games have no online screen in this build yet
+			stop_session(); ways("caro"); _toast("Phòng này chơi %s. Bản này chưa chơi trò đó qua mạng được, vào bằng bản web nhé." % Modes.GAMES.get(game, {"name": "trò khác"}).name)
+		elif not room.started: _lobby(s, room)
 		elif not screen is MatchScreen: play(s))
 
 
@@ -238,7 +247,8 @@ func _process(dt: float) -> void:
 
 ## A finished game counts for today's goals, and a win pays 5 xu, as on the web build.
 func _reward(won: bool) -> void:
-	prefs.sfx("coin" if won else "drop", 0.6); Life.game_done(won)
+	prefs.sfx("coin" if won else "drop", 0.6)
+	var D: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Life.DATA)); var l := Life.load_life(D); Life.match_done(D, l, won); Life.save(l)
 
 
 func stop_session() -> void:

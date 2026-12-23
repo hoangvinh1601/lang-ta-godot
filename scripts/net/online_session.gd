@@ -19,7 +19,12 @@ var _opened := false
 func _init(url: String, hello: Dictionary) -> void:
 	_hello = hello
 	if _ws.connect_to_url(url) != OK:
-		failed.emit.call_deferred("Không kết nối được máy chủ")
+		_opened = true; _fail.call_deferred("no-server")
+
+
+## What a player reads for each thing that can go wrong with a server (SAY in lang-ta-web, src/net/session.js).
+func _fail(code: String) -> void:
+	failed.emit(JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/village.json")).SAY.get(code, "Máy chủ không hiểu, mở lại game rồi thử lại nhé"))
 
 
 func config() -> Dictionary:
@@ -38,7 +43,7 @@ func update(_dt: float) -> void:
 		_send(_hello)
 	if st == WebSocketPeer.STATE_CLOSED and not _opened:
 		_opened = true
-		failed.emit("Không kết nối được máy chủ. Máy chủ thử đã chạy chưa?")
+		_fail("no-server")
 	while _ws.get_available_packet_count() > 0:
 		var msg = JSON.parse_string(_ws.get_packet().get_string_from_utf8())
 		if typeof(msg) != TYPE_DICTIONARY:
@@ -53,7 +58,7 @@ func update(_dt: float) -> void:
 				elif msg.has("d") and not _last.is_empty(): _last.merge(msg.d, true)
 				_events.append_array(msg.ev)
 			"error":
-				failed.emit(str(msg.msg))
+				_fail(str(msg.get("msg")))
 
 
 func state() -> Dictionary:

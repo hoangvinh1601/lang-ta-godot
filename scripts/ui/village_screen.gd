@@ -45,7 +45,7 @@ func _ready() -> void:
 	for b in _side: _bar.add_child(b)
 	var under := HBoxContainer.new(); under.mouse_filter = Control.MOUSE_FILTER_IGNORE; top.add_child(under)
 	var lines := VBoxContainer.new(); lines.mouse_filter = Control.MOUSE_FILTER_IGNORE; lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL; under.add_child(lines)
-	lines.add_child(hud.next); _keys = Style.chip("Đi: WASD hoặc phím mũi tên. Xoay: kéo chuột. Đổi góc nhìn: phím V", 17); _keys.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; lines.add_child(_keys)
+	hud.next.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; lines.add_child(hud.next); _keys = Style.chip("Đi: WASD hoặc phím mũi tên. Xoay: kéo chuột. Đổi góc nhìn: phím V", 17); _keys.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; lines.add_child(_keys)
 	_map.view = view; under.add_child(_map)
 	Style.pin(stick, self, Control.PRESET_BOTTOM_LEFT, 24); add_child(hud)
 	_more = Popup_.new(260); _more.visible = false; add_child(_more); _more.foot.add_child(Style.button("Đóng", func(): _more.visible = false, true))

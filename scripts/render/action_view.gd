@@ -92,7 +92,7 @@ func _process(dt: float) -> void:
 				var hits := func(t): return s.throws.filter(func(x): return x.team == t and x.hit).size()
 				var mine: bool = cur.get("id") == "me"
 				hud.status.text = "%s · lần %d/3 · trúng: đội bạn %d, đội kia %d" % ["Lượt của BẠN" if mine else ("Đội kia đang ném" if cur.get("team") == 2 else "Bạn cùng đội đang ném"), s.turn / g.players.size() + 1, hits.call(1), hits.call(2)]
-				hud.status.add_theme_color_override("font_color", Color("#eb4b3d") if mine else Color("#3b2a1e"))
+				hud.status.add_theme_color_override("font_color", Color("#2f80ed") if mine else Style.INK)
 				power_bar.modulate.a = 1.0 if mine else 0.35; button.disabled = not mine
 		"nhay-day":
 			arc.rotation.x = fmod(s.phase, 1.0) * TAU + PI

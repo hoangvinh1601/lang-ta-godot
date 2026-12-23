@@ -6,7 +6,7 @@ static func list(D: Dictionary) -> Array:
 	return [
 		["Nói chuyện với dân làng", "Lại gần ai đó. Người đang bận (nhảy dây, đọc báo, nấu cơm…) phải đợi xong việc."],
 		["Chơi trò dân gian", "Tí Lém (Caro) và Ông Tư (Cờ gánh) ở sân đình, Bà Năm (Ô ăn quan) dưới gốc đa. Chưa có sỏi thì chơi bằng bộ mượn của Bà Năm."],
-		["Nhặt sỏi, đá quan", "Các đống sỏi có dấu vàng gần Bà Năm và bờ sông. Đủ bộ riêng được thưởng 10 xu."],
+		["Nhặt sỏi, đá quan", "Các đống sỏi có dấu vàng gần Bà Năm và bờ sông. Đủ bộ riêng được thưởng %d xu." % D.SET_XU],
 		["Trồng rau, thu hoạch", "Vườn rau cạnh nhà Bà Ba. Hạt giống mua ở chợ Cô Lan."],
 		["Câu cá, bắt cá bằng tay", "Bến câu bên sông và bờ ao chùa; bắt cá ở bờ ao phía tây."],
 		["Bơi", "Đi thẳng xuống sông là bơi. Qua cầu thì khỏi ướt."],

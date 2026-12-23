@@ -40,6 +40,8 @@ func _draw() -> void:
 	for i in n + 1:
 		draw_line(o + Vector2(i * cell, 0), o + Vector2(i * cell, n * cell), grid)
 		draw_line(o + Vector2(0, i * cell), o + Vector2(n * cell, i * cell), grid)
+	if _on >= 0:
+		for r in [Rect2(o + Vector2(_on % n, 0) * cell, Vector2(1, n) * cell), Rect2(o + Vector2(0, _on / n) * cell, Vector2(n, 1) * cell)]: draw_rect(r, Color("#ffd54a", 0.4))
 	var win: Array = s.line
 	for i in n * n:
 		var t := int(s.board[i])
@@ -58,11 +60,11 @@ func _draw() -> void:
 		draw_circle(o + Vector2(p.x, p.z) * cell, 4.5 if mine else 3.2, Color("#ffd54a") if mine else ItemDraw.DARK[int(p.team)])
 
 
-func _gui_input(event: InputEvent) -> void:
-	if mini or s.is_empty() or not (event is InputEventMouseButton and event.pressed):
-		return
-	var lay := _layout()
-	var g: Vector2 = (event.position - lay[0]) / lay[1]
-	var n: int = s.n
-	if g.x >= 0 and g.y >= 0 and g.x < n and g.y < n:
-		cell_tapped.emit(int(g.y) * n + int(g.x))
+## The square under your finger or mouse button lights up with its row and column; it counts when you let go.
+var _on := -1
+func _gui_input(e: InputEvent) -> void:
+	if mini or s.is_empty() or not (e is InputEventMouse) or s.over: return
+	var down: bool = e is InputEventMouseButton and e.pressed or e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT and _on != -1
+	var lay := _layout(); var c := Vector2i(((e.position - lay[0]) / lay[1]).floor()); var n: int = s.n; var at: int = c.y * n + c.x if Rect2i(0, 0, n, n).has_point(c) else -1
+	if e is InputEventMouseButton and not e.pressed and _on >= 0 and at >= 0: cell_tapped.emit(at)
+	_on = at if down else -1; queue_redraw()

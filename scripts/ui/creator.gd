@@ -1,6 +1,6 @@
 extends Control
 ## Character creator, the same choices as the web build: a turning 3D preview on the left,
-## tabs of options and colours on the right. "Xong" saves to user://avatar.json and emits done(avatar).
+## tabs of options and colours on the right. "Xong" saves and emits done(avatar).
 
 const Avatar := preload("res://scripts/ui/avatar.gd")
 const Look := preload("res://scripts/village/people_look.gd")

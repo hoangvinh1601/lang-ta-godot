@@ -43,7 +43,7 @@ func _ready() -> void:
 	_across = Look.person({"outfit": "ba-ba", "shirt": 0xeb4b3d, "hat": "la"}, 3.4, Clay.mat()); _across.position = Vector3(0, 0, -deep / 2 - 0.75); add_child(_across); Clay.blob(_across); anim(_across, "idle")
 	_bones = _across.find_children("*", "Skeleton3D", true, false)[0]
 	mine = Hand.new(Color("#ffdcc0"), Color("#5b86c9")); theirs = Hand.new(Color("#e8b894"), RED); theirs.rotation.y = PI
-	mine.rest = Vector3(3.5, TOP + 1.2, 3.2) if oaq else Vector3(2.5, TOP + 1.2, 4.2); theirs.rest = Vector3(-1.6, TOP + 0.55, -2.4) if oaq else Vector3(-1.4, TOP + 0.55, -3.2)
+	mine.rest = Vector3(3.5, TOP + 1.0, 3.4) if oaq else Vector3(4.6, TOP + 1.0, 3.0); theirs.rest = Vector3(-1.6, TOP + 0.55, -2.4) if oaq else Vector3(-1.4, TOP + 0.55, -3.2)
 	for h in [mine, theirs]: add_child(h); h.floor_y = TOP; h.position = h.rest
 	_corners = [Vector3(-wide / 2, TOP, -deep / 2), Vector3(wide / 2, TOP, -deep / 2), Vector3(-wide / 2, TOP, deep / 2), Vector3(wide / 2, TOP, deep / 2)]
 	_mark_mesh = _ring(4 if oaq else 28); _tag = _label()
@@ -51,10 +51,10 @@ func _ready() -> void:
 	else: _ganh_board()
 
 
-## Trees and bushes round the bed, the village's own.
+## Bushes round the bed, the village's own.
 func _yard() -> void:
 	var plants: Node = load("res://assets/models/cay/cay.glb").instantiate()
-	for p in [[-10, -7, "dua-1~"], [9, -9, "cau-1~"], [12, -1, "chuoi-1~"], [-12, 2, "bui-2~"], [8.5, 4.5, "bui-1~"], [-8.5, 6, "bui-3~"], [-4.5, -11, "xoai~"], [3.5, -13, "cay-tron~"]]:
+	for p in [[-9, -5, "bui-1~"], [8.5, -6, "bui-3~"], [12, -1, "bui-2~"], [-12, 2, "bui-2~"], [8.5, 4.5, "bui-1~"], [-8.5, 6, "bui-3~"], [-4, -8.5, "bui-2~"], [4, -9, "bui-1~"]]: # low ones: the camera looks down, of a tree only the trunk would show
 		var t: MeshInstance3D = plants.get_node(p[2]).duplicate(); t.material_override = Clay.mat(); t.position = Vector3(p[0], 0, p[1]); t.rotation.y = p[0]; add_child(t)
 	plants.free()
 
@@ -77,11 +77,13 @@ func _mark(at: Vector3, color: Color, size: float) -> void:
 
 
 func _label() -> Label3D:
-	var l := Label3D.new(); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; l.fixed_size = true; l.pixel_size = 0.0011
+	var l := Label3D.new(); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; l.fixed_size = true; 
 	l.font = Style.font(800); l.font_size = 40; l.outline_size = 16; l.modulate = Style.INK; l.outline_modulate = Color("#fffdf5"); l.visible = false; add_child(l)
 	return l
 
 
+## How many stones, over the hand; what to do with them (tip) stands on the line at the top of the screen.
+var tip := ""
 func _say(at: Vector3, text: String) -> void:
 	_tag.visible = true; _tag.position = at + Vector3(0, 1.1, 0)
 	if _tag.text != text: _tag.text = text
@@ -102,15 +104,16 @@ func _my_turn() -> bool: return not g.is_empty() and not g.over and g.turn == 1 
 
 
 func show_state(state: Dictionary, _team: int, dt: float) -> void:
-	g = state; _t += dt; _tag.visible = false; _used = 0
+	g = state; _t += dt; _tag.visible = false; tip = ""; _used = 0
 	if _shown.is_empty(): _shown = Turn.RULES[game].clone(g.s); _seen = g.move_no; _lay()
 	if oaq: _oaq_step(dt)
 	else: _ganh_step(dt)
 	for i in range(_used, _marks.size()): _marks[i].visible = false
-	mine.reach(Vector3(2.4, TOP + 1.5, _corners[3].z + 2.6)); _their_arm()
 	_shake = maxf(0.0, _shake - dt * 2.0)
 	aim(Vector3(0, TOP + (4.2 if oaq else 4.9), 5.6 if oaq else 6.2), Vector3(0, TOP, 0.2 if oaq else 0.4), _corners + [Vector3(0, TOP + 1.6, _across.position.z)], true)
-	cam.h_offset = sin(_t * 70.0) * _shake * 0.2
+	cam.h_offset += sin(_t * 70.0) * _shake * 0.2; var size := get_viewport().get_visible_rect().size
+	mine.reach(cam.project_position(size * Vector2(0.62, 1.3), cam.position.distance_to(mine.position) * 0.62)); _their_arm() # your shoulder is yours: under the window
+	for l in [_tag] + _heaps.values().map(func(h): return h.tag): l.pixel_size = 0.8 / size.y # as large as the words on the screen, whatever its shape
 
 
 ## The other hand hangs on the villager's own shoulder: the arm on that side is folded away, or there would be three.
@@ -260,7 +263,7 @@ func _oaq_board() -> void:
 	_stones = _pebbles(80, Color("#9a9aa3"), Vector3.ZERO)
 	for q in [0, 6]: var s := SphereMesh.new(); s.radius = 0.36; s.height = 0.6; s.radial_segments = 7; s.rings = 4; _bigs.append(mesh(s, Clay.mat(Color("#5f5f68")), _pit(q) + Vector3(0, 0.32, -0.75)))
 	for t in [1, 2]:
-		var at := Vector3(-4.9, TOP, 2.15) if t == 1 else Vector3(4.9, TOP, -2.15); var tag := _label(); tag.position = at + Vector3(1.5, 0.25, 0) * (1 if t == 1 else -1); tag.visible = true; tag.modulate = Color("#1f5fb8") if t == 1 else Color("#b8322a")
+		var at := Vector3(-4.9, TOP, 2.25) if t == 1 else Vector3(4.9, TOP, -2.25); var tag := _label(); tag.position = at + Vector3(1.5, 0.25, 0) * (1 if t == 1 else -1); tag.visible = true; tag.modulate = Color("#1f5fb8") if t == 1 else Color("#b8322a")
 		_heaps[t] = {"stones": _pebbles(70, Color("#8d8d96"), at), "tag": tag}
 
 
@@ -339,9 +342,9 @@ func _oaq_step(dt: float) -> void:
 			if on == n:
 				var from := Oaq.clone(_shown); from.c[_sow.pit] = _sow.hand; _sow.merge({"dir": d, "log": [], "k": 1}); Oaq.sow(from, 1, {"pit": _sow.pit, "dir": d}, _sow.log) # its first step was the scoop
 				return
-		_say(mine.position, "%d viên · đưa tay sang trái hay phải" % _sow.hand); return
+		_say(mine.position, "%d viên" % _sow.hand); tip = "Đưa tay sang ô vàng bên trái hay bên phải"; return
 	_mark(_pit(next.i), RED if next.k == "eat" else YELLOW, 0.95)
 	if next.k == "drop":
-		_say(mine.position, "Còn %d viên · rải vào ô sáng" % (next.hand + 1))
+		_say(mine.position, "%d viên" % (next.hand + 1)); tip = "Đưa tay qua ô vàng để rải"
 		if on == next.i: _go_on() # a stone drops as your hand passes over
-	else: _say(mine.position, "Bấm ô sáng để bốc rải tiếp" if next.k == "pick" else "Đập! Bấm ô đỏ")
+	else: tip = "Bấm ô vàng để bốc rải tiếp" if next.k == "pick" else "Đập! Bấm ô đỏ để ăn"

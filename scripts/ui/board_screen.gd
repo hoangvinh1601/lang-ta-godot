@@ -34,7 +34,7 @@ func _process(dt: float) -> void:
 	var mine: bool = g.turn == 1; var busy: bool = board.busy(); var counted := [Turn.points(g, 1), Turn.points(g, 2)]
 	status.text = "" if g.over else "Lượt %s · %d và %d %s" % ["của bạn" if mine else "của máy", counted[0], counted[1], unit()]
 	status.visible = not g.over; status.add_theme_color_override("font_color", Modes.TEAM_COLORS[g.turn])
-	hint.text = "Chạm để xem nhanh" if busy else HowTo.HINT[g.game] if flat else HowTo.HINT_3D[g.game]
+	hint.text = "Chạm để xem nhanh" if busy else board.tip if not flat and board.tip != "" else HowTo.HINT[g.game] if flat else HowTo.HINT_3D[g.game]
 	hint.visible = not g.over
 	if g.over and not busy and not _ended: _ended = true; over(g.winner, g.winner == 1, g.players, unit())
 

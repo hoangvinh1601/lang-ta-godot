@@ -77,6 +77,8 @@ func look(what: String) -> void:
 		if cut: continue
 		check(view.encloses(r), "lòi ra ngoài: %s %s" % [id, r])
 		if not c is Label: check(minf(r.size.x, r.size.y) >= FINGER, "nhỏ hơn đầu ngón tay: %s %s" % [id, r.size])
+		if c is Button and c.autowrap_mode != TextServer.AUTOWRAP_OFF: # its words fit in it
+			var need: Vector2 = c.get_theme_font("font").get_multiline_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24, c.get_theme_font_size("font_size")); check(need.y <= r.size.y, "chữ tràn nút: %s cần %d, có %d" % [id, need.y, r.size.y])
 		if "text" in c and c.text != "": check(c.get_theme_font_size("font_size") >= 14, "chữ nhỏ: %s" % id)
 		seen.append([c, r, id])
 	for x in seen: # words or buttons lying on each other; a panel in the middle may cover what is behind it
@@ -183,7 +185,7 @@ func enter(game: String, style: String, more := "") -> void:
 func home(what: String) -> void:
 	var before: int = main.village_screen.hud.life.xu
 	var t := 0
-	while main.screen._result == null and t < 50: await wait(0.1); t += 1 # the last move is shown to its end first
+	while main.screen._result == null and t < 80: await wait(0.1); t += 1 # the last move is shown to its end first
 	await look(what + "-het"); var res: Node = main.screen._result
 	if not check(res != null and res.is_visible_in_tree(), "hết ván mà không có bảng kết quả"): return
 	var words := " ".join(res.find_children("*", "Label", true, false).map(func(l): return l.text)); check("điểm" in words or "quân" in words, "bảng kết quả không có điểm"); check(button("Chơi lại") != null, "không có nút Chơi lại")

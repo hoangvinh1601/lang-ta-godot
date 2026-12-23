@@ -35,16 +35,17 @@ func scene() -> void:
 
 
 ## The camera stands at `from` looking at `to`, or as much further back as it takes for everyone and `more` to be in the part
-## of the window that no words or buttons cover, whatever its shape (the web build's stage.aim). rise: the further back, the higher.
-var covered := Vector2.ZERO # points at the top and at the bottom of the window with words and buttons on them
+## of the window that no words, buttons or result cover, whatever its shape (the web build's stage.aim). rise: the further back, the higher.
 func aim(from: Vector3, to: Vector3, more: Array = [], rise := false) -> void:
-	var size := get_viewport().get_visible_rect().size; var tall := tan(deg_to_rad(cam.fov) / 2.0) * 0.96; var wide := tall * size.x / size.y
-	if low: covered = Vector2(hud.head.position.y + hud.top.size.y, low.size.y + 12 if low.visible else 0.0)
-	var up := tall * maxf(0.15, 1.0 - 2.0 * covered.x / size.y); var down := tall * maxf(0.15, 1.0 - 2.0 * covered.y / size.y)
+	var size := get_viewport().get_visible_rect().size; var tall := tan(deg_to_rad(cam.fov) / 2.0) * 0.96; var free: Rect2 = hud.stage.get_rect()
+	if low and low.visible: # in the corner of a low window, else along the bottom
+		if low.anchor_left == 1.0: free.end.x = minf(free.end.x, low.position.x)
+		else: free.end.y = minf(free.end.y, low.position.y)
+	var wide := tall * free.size.x / size.y; var up := tall * maxf(0.15, 1.0 - 2.0 * free.position.y / size.y); var down := tall * maxf(0.15, 2.0 * free.end.y / size.y - 1.0)
 	for c in people.values(): more = more + [c.position + Vector3(-0.8, 2.2, 0), c.position + Vector3(0.8, 0, 0)]
 	var least := from.distance_to(to); var d := (from - to).normalized(); var far := _back(d, to, more, wide, up, down, least)
 	if rise and far > least: d.y *= far / least; d = d.normalized(); far = _back(d, to, more, wide, up, down, least)
-	cam.position = to + d * far; cam.look_at(to)
+	cam.position = to + d * far; cam.look_at(to); cam.h_offset = far * tall * (size.x - free.size.x) / size.y # to the middle of what is free
 
 
 func _back(d: Vector3, to: Vector3, points: Array, wide: float, up: float, down: float, least: float) -> float:
@@ -58,10 +59,10 @@ func mesh(shape: Mesh, m: Material, at: Vector3, parent: Node3D = self) -> MeshI
 	return n
 
 
-## The game's buttons in the middle at the bottom, one group under the other; hud is the screen the yard is shown on
+## The game's buttons in the middle at the bottom, one group under the other, or at your thumb on a phone on its side; hud is the screen the yard is shown on
 ## (game_screen.gd), with its line about whose turn it is and its line about what to do.
 func buttons() -> VBoxContainer:
-	low = VBoxContainer.new(); low.add_theme_constant_override("separation", 8); low.mouse_filter = Control.MOUSE_FILTER_IGNORE; Style.pin(low, hud, Control.PRESET_CENTER_BOTTOM)
+	low = VBoxContainer.new(); low.add_theme_constant_override("separation", 8); low.mouse_filter = Control.MOUSE_FILTER_IGNORE; var size := hud.get_viewport_rect().size; Style.pin(low, hud, Control.PRESET_BOTTOM_RIGHT if size.x > size.y and size.y < 520 else Control.PRESET_CENTER_BOTTOM)
 	return low
 
 

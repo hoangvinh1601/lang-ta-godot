@@ -9,12 +9,12 @@ const Arena := preload("res://scripts/game/arena_state.gd")
 const LocalSession := preload("res://scripts/game/local_session.gd")
 const Oaq := preload("res://scripts/games/oaq.gd")
 const Ganh := preload("res://scripts/games/ganh.gd")
-const Life := preload("res://scripts/village/life.gd")
+const Life := preload("res://scripts/game/life.gd")
 const Action := preload("res://scripts/games/action.gd")
 const Tug := preload("res://scripts/games/tug.gd")
 const Minis := preload("res://scripts/games/minis.gd")
 const Avatar := preload("res://scripts/ui/avatar.gd")
-const Jobs := preload("res://scripts/village/jobs.gd")
+const Jobs := preload("res://scripts/game/jobs.gd")
 const Door := preload("res://scripts/village/door.gd")
 const Follow := preload("res://scripts/village/follow_cam.gd")
 const Look := preload("res://scripts/village/people_look.gd")
@@ -32,7 +32,7 @@ func _init() -> void:
 		"test_rules_same_as_web", "test_oaq_bots_finish", "test_ganh_bots_finish", "test_ai_hard_beats_easy",
 		"test_action_games_finish",
 		"test_tug_beat_beats_mashing", "test_tug_minis_random_and_distinct", "test_tug_harder_bots_win_more", "test_minis_can_be_won",
-		"test_avatar_keeps_only_known_values", "test_undecorate_returns_item", "test_seeds_do_not_come_back", "test_arena_field_is_on_land", "test_house_opens_when_built",
+		"test_avatar_keeps_only_known_values", "test_undecorate_returns_item", "test_seeds_do_not_come_back", "test_arena_field_is_on_land",
 		"test_camera_same_as_web", "test_camera_keeps_player_in_view", "test_every_look_finds_its_pieces", "test_every_square_is_drawn_once",
 		"test_page_carries_its_scripts", "test_walking_is_the_same_as_on_the_web", "test_wipe_leaves_no_name_behind", "test_credits_name_what_must_be_named",
 	]:
@@ -212,6 +212,39 @@ func test_rules_same_as_web() -> void:
 	l = Life.new_life(); var last: String = W.goals.days[-1]
 	_same(W.goals.days.map(func(d): return Life.goals(D, l, d).map(func(g): return g.kind)), W.goals.kinds, "the three goals of each day")
 	_same(W.goals.kinds[-1].map(func(g): return Life.progress(D, l, g, 10, last).xu), W.goals.paid, "what they pay")
+	_same(_pay(D), W.pay, "what pays, and how often"); _same(_home(D), W.home, "whose house it is"); _same(_next(D), W.next, "what to do next")
+	for c in W.saves: _put(c.text); _same(Life.load_life(D), c.after, "a save like this: " + c.text)
+	Life.Store.wipe()
+
+
+func _put(text: String) -> void: var f := FileAccess.open(Life.Store.path("life"), FileAccess.WRITE); f.store_string(text); f.close()
+
+
+func _pay(D: Dictionary) -> Dictionary:
+	var l := Life.new_life(); var out := {}; var note := func(k: String): out[k] = l.xu
+	var pile := func(id: String): Life.pick_stones(D, l, D.SPOTS.filter(func(s): return s.id == id)[0], 1000.0)
+	l.bag = {"soi": 45, "da-quan": 2}; pile.call("pile-0"); note.call("the stone that completes your set"); pile.call("pile-1"); note.call("one more pile")
+	var q := {"options": ["a", "b"], "answer": 1}; var r := q.duplicate()
+	Jobs.answer_quiz(D, l, q, 1); note.call("a right answer"); Jobs.answer_quiz(D, l, q, 1); note.call("the same answer again")
+	Jobs.answer_quiz(D, l, r, 0); Jobs.answer_quiz(D, l, r, 1); note.call("a right answer after a wrong one")
+	l.daily = {"day": "d", "kinds": ["game", "talk", "gift"], "n": {"talk": 3, "gift": 1}, "paid": false}
+	Life.match_done(D, l, false, "d"); note.call("a match lost, all three goals done"); Life.match_done(D, l, true, "d"); note.call("a match won")
+	l.daily.n = {}
+	for k in l.daily.kinds: Life.progress(D, l, k, 9, "d")
+	note.call("the three goals done once more"); return out
+
+
+func _next(D: Dictionary) -> Array:
+	var l := Life.new_life(); var out := []; var ask := func(): out.append(Jobs.next_step(D, l, "d"))
+	l.daily = {"day": "d", "kinds": ["talk", "fish", "gift"], "n": {}, "paid": false}; ask.call(); l.played = 1; ask.call(); l.xu = 20; ask.call()
+	Jobs.rent_house(D, l, 0.0); ask.call(); Life.give(l, "den-dau"); ask.call(); Jobs.decorate(D, l, "den-dau"); ask.call()
+	l.daily.n = {"talk": 3}; ask.call(); l.daily.n = {"talk": 3, "fish": 1, "gift": 1}; ask.call(); return out
+
+
+func _home(D: Dictionary) -> Array:
+	var l := Life.new_life(); var ask := func(t: float): return ["rent", "build"].map(func(k): return Jobs.house_at(D, l, k, t))
+	var out := [ask.call(0.0)]; l.xu = 100; Jobs.build_house(D, l, 100.0); out.append_array([ask.call(101.0), ask.call(159.0), ask.call(161.0)])
+	l.home = null; Jobs.rent_house(D, l, 200.0); out.append(ask.call(200.0)); return out
 
 
 func _same(got, want, what: String) -> void:
@@ -264,7 +297,7 @@ func _act(D: Dictionary, l: Dictionary, a: Array) -> bool:
 		"xu": l.xu += int(a[1]); return true
 		"plant": return Life.plant(D, l, a[1], a[2], a[3]).ok
 		"harvest": return Life.harvest(D, l, a[1], a[2]).ok
-		"pickStones": return Life.pick_stones(l, spot.call(a[1]), a[2]).ok
+		"pickStones": return Life.pick_stones(D, l, spot.call(a[1]), a[2]).ok
 		"sell": return Life.sell(D, l, a[1]).ok
 		"buy": return Life.buy(D, l, a[1]).ok
 		"gift": return Life.gift(D, l, a[1], a[2]).ok
@@ -519,8 +552,7 @@ func test_walking_is_the_same_as_on_the_web() -> void:
 func test_wipe_leaves_no_name_behind() -> void:
 	Avatar.save({"name": "Bé Na"})
 	check(Avatar.load_saved().name == "Bé Na", "the character is saved")
-	var prefs: Node = load("res://scripts/ui/prefs.gd").new()
-	prefs.wipe(); prefs.free()
+	Life.Store.wipe()
 	check(Avatar.load_saved().name == Avatar.DEFAULT.name, "the name is gone after wiping")
 
 
@@ -535,15 +567,7 @@ func test_seeds_do_not_come_back() -> void:
 	var D: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Life.DATA)); var l := Life.new_life()
 	Life.take(l, "hat-rau", 2); Life.save(l)
 	check(not Life.load_life(D).bag.has("hat-rau"), "planted seeds stay planted after coming back to the village")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(Life.FILE))
-
-
-func test_house_opens_when_built() -> void:
-	var D: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Life.DATA)); var l := Life.new_life(); l.xu = 100
-	Jobs.build_house(D, l, 1000.0)
-	check(not Jobs.can_enter(D, l, "build", 1001.0), "no walking in while it is being built")
-	check(Jobs.can_enter(D, l, "build", 1001.0 + D.BUILD_SECONDS), "walk in once it stands")
-	check(not Jobs.can_enter(D, l, "rent", 9999.0), "the house for rent is not yours")
+	Life.Store.wipe()
 
 
 func test_arena_field_is_on_land() -> void:

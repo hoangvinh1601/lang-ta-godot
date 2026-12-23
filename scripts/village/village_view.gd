@@ -9,6 +9,7 @@ var data := {}
 const Walk := preload("res://scripts/game/walk.gd")
 var walk: Walk       # where you can go and how fast (no drawing in there)
 const Follow := preload("res://scripts/village/follow_cam.gd")
+const Clay := preload("res://scripts/render/clay.gd")
 const World := preload("res://scripts/village/world.gd")
 const Door := preload("res://scripts/village/door.gd")
 const Shade := preload("res://scripts/village/shade.gd")
@@ -60,13 +61,12 @@ func _ready() -> void:
 	follow = Follow.new(data); door = Door.new(data)
 	# full = the PC build on Forward+ (Vulkan/D3D12): the browser build runs the light OpenGL renderer instead, where the
 	# clay shader does its own light and nothing else needs a lamp
-	var full := str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) == "forward_plus" and RenderingServer.get_rendering_device() != null and not OS.has_feature("web")
+	var full := Clay.full()
 	world = World.new(full); add_child(world)
 	_paint = world.clay.duplicate(); _paint.set_shader_parameter("alive", true)
 	if not full: shade = Shade.new(world); add_child(shade); world.others.append(_paint); _paint.set_shader_parameter("shade", shade.get_texture())
 	air = Air.new(world, data, prefs); places = Places.new(world, data, _paint); folk = Folk.new(world, door, data, _paint)
 	for o in [air, places, folk]: add_child(o)
-	if air.sun: add_child(air.sun)
 	player = folk.me; add_child(player); anim = Folk.Look.player_of(player)
 	cam = Camera3D.new(); cam.fov = 50; cam.near = 0.15; cam.far = 260; add_child(cam)
 	var over := CanvasLayer.new(); over.layer = -1; _blink = ColorRect.new(); _blink.color = Color("#2b1d13", 0.0); _blink.set_anchors_preset(Control.PRESET_FULL_RECT); _blink.mouse_filter = Control.MOUSE_FILTER_IGNORE; over.add_child(_blink); add_child(over)

@@ -10,7 +10,6 @@ const SEGS := 28
 var me := {}
 var segs: Array = []
 var ribbon: MeshInstance3D
-var cam: Camera3D
 var meter: Control
 var ring: Control
 var breath: ProgressBar
@@ -26,33 +25,22 @@ var _pop_t := 0.0
 
 func _ready() -> void:
 	g = Action.create(game, per_side, level); me = g.players[0]
-	var env := Environment.new(); var sky := ProceduralSkyMaterial.new() # warm late-afternoon sky, soft peach at the horizon
-	sky.sky_top_color = Color("#7fb8e8"); sky.sky_horizon_color = Color("#ffe1b8"); sky.ground_horizon_color = Color("#e8d0a0"); sky.ground_bottom_color = Color("#a8b878")
-	env.background_mode = Environment.BG_SKY; env.sky = Sky.new(); env.sky.sky_material = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("#a9b8c8"); env.ambient_light_energy = 0.5
-	env.fog_enabled = true; env.fog_light_color = Color("#efdcb8"); env.fog_density = 0.008; env.fog_sky_affect = 0.3
-	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
-	var sun := DirectionalLight3D.new(); sun.light_color = Color("#ffcf8a"); sun.light_energy = 0.95; sun.rotation_degrees = Vector3(-35, 40, 0)
-	sun.shadow_enabled = prefs == null or prefs.shadows(); add_child(sun)
-	var ground := CylinderMesh.new(); ground.top_radius = 80; ground.bottom_radius = 80; ground.height = 0.2
-	mesh(ground, mat(Color("#8fbf5a"), "leafy_grass"), Vector3(0, -0.1, 0))
-	var yard := BoxMesh.new(); yard.size = Vector3(22, 0.02, 4); mesh(yard, mat(Color("#c9a56b"), "brown_mud_dry"), Vector3(0, 0.01, 0))
+	scene()
+	var yard := BoxMesh.new(); yard.size = Vector3(22, 0.02, 4); mesh(yard, Clay.mat(Color("#dcb27c")), Vector3(0, 0.01, 0))
 	for x in [-Tug.WIN, 0.0, Tug.WIN]:
-		var l := BoxMesh.new(); l.size = Vector3(0.14, 0.03, 3.4); mesh(l, mat(Color("#ffd54a") if x == 0.0 else Color.WHITE), Vector3(x, 0.03, 0))
+		var l := BoxMesh.new(); l.size = Vector3(0.14, 0.03, 3.4); mesh(l, Clay.mat(Color("#ffd54a") if x == 0.0 else Color.WHITE), Vector3(x, 0.03, 0))
 	# a few trees and bushes round the yard, like a đình yard at the edge of the village
 	var plants: Node = load("res://assets/models/cay/cay.glb").instantiate(); var trees := ["cay-tron", "bui-1", "xoai", "bui-2"].map(func(n): return plants.get_node(n))
-	var leaf := StandardMaterial3D.new(); leaf.vertex_color_use_as_albedo = true; leaf.roughness = 0.9
 	for i in 14:
 		var a := TAU * i / 14.0 + 0.2; var r := 15.0 + (i % 3) * 3.0
 		if absf(sin(a)) < 0.35 and cos(a) > 0: continue # keep the camera side open
-		var t: MeshInstance3D = trees[i % trees.size()].duplicate(); t.material_override = leaf
+		var t: MeshInstance3D = trees[i % trees.size()].duplicate(); t.material_override = Clay.mat()
 		t.position = Vector3(cos(a) * r, 0, -absf(sin(a)) * r - 4); t.rotation.y = a * 3.0; add_child(t)
 	plants.free()
 	var seg := CylinderMesh.new(); seg.top_radius = 0.06; seg.bottom_radius = 0.06; seg.height = 1.0; seg.radial_segments = 6
-	var rm := mat(Color("#e0b862"), "thatch_roof_angled", 0.5)
+	var rm := Clay.mat(Color("#e0b862"))
 	for i in SEGS: segs.append(mesh(seg, rm, Vector3.ZERO))
-	var rb := BoxMesh.new(); rb.size = Vector3(0.18, 0.55, 0.18); ribbon = mesh(rb, mat(Color("#eb4b3d")), Vector3.ZERO)
-	cam = Camera3D.new(); cam.fov = 48; cam.position = Vector3(0, 4.2, 10.5); add_child(cam); cam.look_at(Vector3(0, 1.0, 0))
+	var rb := BoxMesh.new(); rb.size = Vector3(0.18, 0.55, 0.18); ribbon = mesh(rb, Clay.mat(Color("#eb4b3d")), Vector3.ZERO)
 	_hud()
 
 
@@ -184,7 +172,7 @@ func _process(dt: float) -> void:
 		n.look_at_from_position(n.position, p1, Vector3.FORWARD if absf((p1 - p0).normalized().y) > 0.99 else Vector3.UP); n.rotate_object_local(Vector3.RIGHT, PI / 2)
 	var mid: float = s.rope; var mv := clampf((mid - a) / maxf(0.01, b - a), 0.0, 1.0)
 	ribbon.position = Vector3(mid, 0.76 - sag * 4.0 * mv * (1.0 - mv) - 0.25, 0)
-	_shake = maxf(0.0, _shake - dt); cam.h_offset = randf_range(-0.04, 0.04) * _shake * 4.0
+	aim(Vector3(0, 4.2, 10.5), Vector3(0, 1, 0)); _shake = maxf(0.0, _shake - dt); cam.h_offset = randf_range(-0.04, 0.04) * _shake * 4.0
 	_pop_t -= dt; pop.modulate.a = clampf(_pop_t / 0.3, 0.0, 1.0)
 	breath.value = me.stam; breath.modulate = Color("#eb4b3d") if me.stam < 0.25 else Color.WHITE
 	var hold := Tug.paused(g)

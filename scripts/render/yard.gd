@@ -1,12 +1,14 @@
 extends Node3D
 ## What the yards of the real-time games share: the how-to card that holds the clock, the players in team
-## colours (you in your own look, on a yellow ring), materials and the end of a game.
+## colours (you in your own look, on a yellow ring), the ground, the camera and the end of a game.
 
 const Action := preload("res://scripts/games/action.gd")
+const Clay := preload("res://scripts/render/clay.gd")
 const Avatar := preload("res://scripts/ui/avatar.gd")
 const Look := preload("res://scripts/village/people_look.gd")
 const Style := preload("res://scripts/ui/style.gd")
 const HowTo := preload("res://scripts/ui/howto.gd")
+const GRASS := Color("#9dcf5e") # the village's
 const SHIRT := {1: 0x2f80ed, 2: 0xeb4b3d}
 
 signal done(winner: int, text: String)
@@ -17,6 +19,7 @@ var level := 1
 var prefs: Node
 var g := {}
 var people := {}
+var cam: Camera3D
 var hud: Control
 var status: Label
 var started := false # the clock waits for Bắt đầu on the how-to card
@@ -24,11 +27,22 @@ var _card: PanelContainer
 var _ended := false
 
 
-func mat(c: Color, tex := "", tile := 4.0) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 0.9
-	if tex != "":
-		m.albedo_texture = load("res://assets/textures/ph/%s.jpg" % tex); m.uv1_triplanar = true; m.uv1_scale = Vector3.ONE / tile
-	return m
+## Grass as far as you see, the village's sky and light, and the camera.
+func scene() -> void:
+	Clay.light(self, prefs)
+	var ground := PlaneMesh.new(); ground.size = Vector2(400, 400); mesh(ground, Clay.mat(GRASS), Vector3.ZERO)
+	cam = Camera3D.new(); cam.fov = 50; add_child(cam)
+
+
+## The camera stands at `from` looking at `to`, or as much further back as it takes for everyone and `more` to be in the
+## window, whatever its shape (the web build's stage.aim).
+func aim(from: Vector3, to: Vector3, more: Array = []) -> void:
+	var size := get_viewport().get_visible_rect().size; var tall := tan(deg_to_rad(cam.fov) / 2.0) * 0.96; var wide := tall * size.x / size.y
+	var d := (from - to).normalized(); var side := Vector3(d.z, 0, -d.x).normalized(); var over := d.cross(side); var far := from.distance_to(to)
+	for c in people.values(): more = more + [c.position + Vector3(-0.8, 1, 0), c.position + Vector3(0.8, 1, 0)]
+	for q: Vector3 in more:
+		var p := q - to; far = maxf(far, p.dot(d) + maxf(absf(p.dot(side)) / wide, absf(p.dot(over)) / tall))
+	cam.position = to + d * far; cam.look_at(to)
 
 
 func mesh(shape: Mesh, m: Material, at: Vector3, parent: Node3D = self) -> MeshInstance3D:
@@ -57,9 +71,9 @@ func start_by_key() -> bool:
 func person(p: Dictionary) -> Node3D:
 	if not people.has(p.id):
 		var look := Avatar.load_saved() if p.id == "me" else {"outfit": "ba-ba", "shirt": SHIRT[p.team], "hat": "none", "variant": p.id.hash()}
-		var c := Look.person(look); add_child(c); people[p.id] = c
+		var c := Look.person(look, 3.0, Clay.mat()); add_child(c); Clay.blob(c); people[p.id] = c
 		if p.id == "me":
-			var r := TorusMesh.new(); r.inner_radius = 0.62; r.outer_radius = 0.8; mesh(r, mat(Color("#ffd54a")), Vector3(0, 0.04, 0), c).scale.y = 0.1
+			var r := TorusMesh.new(); r.inner_radius = 0.62; r.outer_radius = 0.8; mesh(r, Clay.mat(Color("#ffd54a")), Vector3(0, 0.04, 0), c).scale.y = 0.1
 	return people[p.id]
 
 

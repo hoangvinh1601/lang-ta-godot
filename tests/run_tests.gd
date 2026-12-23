@@ -528,7 +528,7 @@ func test_wipe_leaves_no_name_behind() -> void:
 ## CC BY asks for a credit in the game itself, and so do the engine's and the font's licences.
 func test_credits_name_what_must_be_named() -> void:
 	var credits: String = load("res://scripts/ui/main.gd").CREDITS
-	for who in ["Tripo AI", "CC BY 4.0", "Polygon World", "Nunito", "Godot Engine"]:
+	for who in ["Tripo AI", "CC BY 4.0", "Nunito", "Godot Engine"]:
 		check(who in credits, "%s is named in Ghi công" % who)
 
 

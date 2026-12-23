@@ -2,6 +2,7 @@ extends Node3D
 ## The villagers: who they are, where their day takes them, what they say. And your own body, which the view moves.
 const Avatar := preload("res://scripts/ui/avatar.gd")
 const Look := preload("res://scripts/village/people_look.gd")
+const Clay := preload("res://scripts/render/clay.gd")
 const World := preload("res://scripts/village/world.gd")
 const Walk := preload("res://scripts/game/walk.gd")
 const Door := preload("res://scripts/village/door.gd")
@@ -58,22 +59,9 @@ func tick(now: float, dt: float, pos: Vector3, reach: float, out: bool) -> void:
 			if b.visible and t > float(b.get_meta("until", 0.0)): b.visible = false
 
 
-## A soft round shade under everybody, so nobody seems to float (the PC build's sun does it there).
-var _blob_mat := StandardMaterial3D.new()
-func _blob(body: Node3D) -> void:
-	if world.full: return
-	if _blob_mat.albedo_texture == null:
-		var g := GradientTexture2D.new(); g.width = 64; g.height = 64; g.fill = GradientTexture2D.FILL_RADIAL; g.fill_from = Vector2(0.5, 0.5); g.fill_to = Vector2(1.0, 0.5)
-		g.gradient = Gradient.new(); g.gradient.offsets = [0.0, 0.45, 1.0]; g.gradient.colors = [Color.WHITE, Color(1, 1, 1, 0.8), Color(1, 1, 1, 0)]
-		_blob_mat.albedo_texture = g; _blob_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _blob_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_blob_mat.albedo_color = Color(0.13, 0.16, 0.05, 0.42)
-	var m := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(1.25, 1.25); m.mesh = q; m.material_override = _blob_mat
-	m.position.y = 0.07; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; body.add_child(m)
-
-
 ## You, in the look made in the creator (Nhân vật).
 func _you() -> Node3D:
-	var body := Look.person(Avatar.load_saved(), 3.0, _paint); _blob(body)
+	var body := Look.person(Avatar.load_saved(), 3.0, _paint); Clay.blob(body)
 	var ring := TorusMesh.new(); ring.inner_radius = 0.66; ring.outer_radius = 0.74; ring.rings = 32; ring.ring_segments = 6 # which one is you
 	var o := world.group([[world.shape(ring, "#ffd54a"), Transform3D(Basis.from_scale(Vector3(1, 0.4, 1)), Vector3(0, 0.05, 0))]]); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.name = "ring"; body.add_child(o)
 	return body
@@ -83,7 +71,7 @@ func _villagers() -> void:
 	for i in data.NPCS.size():
 		var n: Dictionary = data.NPCS[i]
 		var body := Look.person(n.look, 3.0 * n.look.get("scale", 1.0), _paint)
-		add_child(body); _blob(body)
+		add_child(body); Clay.blob(body)
 		var e := {"n": n, "body": body, "ap": Look.player_of(body), "last": Vector3.ZERO, "extras": Extras.new(n, body, world, _paint)}
 		if e.ap:
 			e.ap.play("idle" if n.move.type == "still" else "walk"); e.ap.seek(randf() * 1.0, true)

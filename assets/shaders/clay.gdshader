@@ -6,7 +6,7 @@ shader_type spatial;
 render_mode unshaded, fog_disabled;
 #include "res://assets/shaders/clay.gdshaderinc"
 uniform float rim = 1.0;
-uniform vec4 tint : source_color = vec4(0.0); // one colour for all of it, in place of the points' own
+uniform vec4 tint = vec4(0.0);                 // one colour for all of it, in place of the points' own; as written, like theirs
 uniform bool alive = false;                   // people and animals: no wind
 uniform float shadows = 1.0;
 uniform sampler2D shade : filter_nearest, repeat_disable;
@@ -17,7 +17,7 @@ varying vec3 q; // where it lies in the shade picture, and how far from the sun
 
 void vertex() {
 	if (!alive) VERTEX = moved(VERTEX, COLOR.a, TIME);
-	paint = tint.a > 0.0 ? tint.rgb : pow(COLOR.rgb, vec3(2.2));
+	paint = pow(tint.a > 0.0 ? tint.rgb : COLOR.rgb, vec3(2.2));
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	facing = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	vec4 p = vec4(world + normalize(facing) * 0.05, 1.0); q = vec3(dot(shade_x, p), dot(shade_y, p), dot(shade_z, p));

@@ -24,8 +24,8 @@ Màu đội: các món là màu tự nhiên; trong game tô thêm màu xanh/đ�
 - Nón lá: quân cờ Caro đối kháng; còn dùng làm nón cho bé gái trong Godot.
 - Ấm trà, gáo dừa, đôi guốc: quân cờ trong Caro đối kháng bản Godot, nhân màu đội.
 
-## Bộ mô hình làng (assets/models/vn, không phải Tripo)
-Dựng bằng code trong Blender (tools/village_kit.py), ảnh bề mặt Poly Haven (CC0) làm sáng và ấm lại: nhà ngói, nhà tranh (vào được, có phản, bàn thờ, rương, chum), đình, trường, cổng làng, 4 sạp chợ, giếng, chõng tre, xích đu, gác chuông, cây rơm, rào tre, miếu, lò gốm, sân khấu. Mỗi nhà khoảng 750 mặt; cả bộ khoảng 1 MB.
+## Làng (assets/data/world.bin, không phải Tripo)
+Nhà, cây, ruộng dựng bằng code (tools/village_kit.py, tools/plants_build.py) cho bản web; `lang-ta-web/tools/export-world.mjs` xuất nguyên làng đó sang đây. Một chất liệu đất nặn, không ảnh dán.
 
 ## Động tác (vòng 14)
 Hai chibi được gắn bộ xương 22 xương bằng tools/rig_ual.py (Blender chạy không giao diện). Động tác lấy từ Quaternius Universal Animation Library 1 và 2 (CC0, bản glTF/FBX trên GitHub), chuyển sang chibi theo góc xoay từng xương so với tư thế chữ T: idle, walk, run, sprint, jump, sit, talk, interact-right, pickup, kneel-work, push, dance, swim, crouch, fish, plant, harvest, water, carry, hoe, throw, fold-arms, yes, eat; thêm pull, holding-both, wave, climb đặt tay.

@@ -1,5 +1,6 @@
 extends Node3D
 ## What is round and over the village: sky and light, the moving water, clouds, swallows, butterflies, kitchen smoke.
+const Clay := preload("res://scripts/render/clay.gd")
 const World := preload("res://scripts/village/world.gd")
 var env: Environment
 var sun: DirectionalLight3D # the PC build only; the browser build's clay lights itself (clay.gdshader)
@@ -8,29 +9,12 @@ var _full: bool; var world: World; var data: Dictionary
 
 func _init(village: World, d: Dictionary, prefs: Node) -> void:
 	world = village; data = d; _full = world.full
-	_light(prefs); _waters(); _sky_life(); _smoke()
+	var l := Clay.light(self, prefs); env = l.env; env.background_color = Color("#2b1d13"); sun = l.sun
+	_waters(); _sky_life(); _smoke()
 
 
 func _ready() -> void:
 	if _full: get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
-
-
-func _light(prefs: Node) -> void:
-	env = Environment.new(); env.background_color = Color("#2b1d13"); var sky := ShaderMaterial.new(); sky.shader = load("res://assets/shaders/sky.gdshader"); sky.set_shader_parameter("full", _full)
-	env.background_mode = Environment.BG_SKY; env.sky = Sky.new(); env.sky.sky_material = sky; env.sky.radiance_size = Sky.RADIANCE_SIZE_32
-	env.sky.process_mode = Sky.PROCESS_MODE_QUALITY if _full else Sky.PROCESS_MODE_INCREMENTAL
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED; env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
-	if not _full: return
-	# the PC build: real sun shadows, soft contact shadows, bounced light, a little bloom on sunlit walls and water
-	env.ambient_light_color = Color("#eef0f4"); env.ambient_light_energy = 0.62
-	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_light_color = Color("#f1ead0"); env.fog_depth_begin = 60.0; env.fog_depth_end = 190.0; env.fog_sky_affect = 0.0
-	env.ssao_enabled = true; env.ssao_radius = 1.2; env.ssao_intensity = 1.6; env.ssao_light_affect = 0.15
-	env.ssil_enabled = true; env.ssil_radius = 4.0; env.ssil_intensity = 0.6
-	env.glow_enabled = true; env.glow_intensity = 0.3; env.glow_bloom = 0.03; env.glow_hdr_threshold = 1.1; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
-	sun = DirectionalLight3D.new(); sun.light_color = Color("#ffe8c4"); sun.light_energy = 1.15; sun.position = Vector3(18, 30, 12); sun.basis = Basis.looking_at(-sun.position)
-	sun.shadow_enabled = prefs == null or prefs.shadows(); sun.directional_shadow_max_distance = 60; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.shadow_blur = 1.4
-	if prefs: prefs.level_changed.connect(func(): sun.shadow_enabled = sun.shadow_enabled and prefs.shadows())
 
 
 ## Moving water: the river, the canal of the rice field, the two ponds; and the sea round the island.

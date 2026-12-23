@@ -3,6 +3,7 @@ extends Node3D
 ## Players are the same Kenney villagers as the village, in team colours; four pieces are Tripo3D models.
 
 const MARGIN := preload("res://scripts/game/arena_state.gd").MARGIN
+const Clay := preload("res://scripts/render/clay.gd")
 const Look := preload("res://scripts/village/people_look.gd")
 const TEAM := {1: Color("#2f80ed"), 2: Color("#eb4b3d")}
 
@@ -230,7 +231,7 @@ func item_mesh(kind: String, team: int) -> Node3D:
 ## A villager in áo bà ba of the team colour; you wear a nón lá and a yellow ring.
 func chibi(team: int, is_me: bool) -> Node3D:
 	var look := {"outfit": "ba-ba", "shirt": 0x2f80ed if team == 1 else 0xeb4b3d, "hat": "la" if is_me else "none", "variant": randi() % 6}
-	var g := Look.person(look, 2.4)
+	var g := Look.person(look, 2.4, Clay.mat()); Clay.blob(g)
 	_add(g, _cyl(0.6, 0.6, 0.02, 24), Color("#ffd54a") if is_me else TEAM[team], 0.03)
 	return g
 

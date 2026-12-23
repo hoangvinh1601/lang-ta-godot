@@ -4,7 +4,8 @@ on:
   workflow_dispatch:
     inputs:
       version: { description: "Số phiên bản, ví dụ 0.19.0", required: true }
-      da_duyet: { description: "Chủ dự án đã xem bảng ảnh /thu/anh.jpg và đồng ý", type: boolean, required: true, default: false }
+      ban: { description: "Mã bản mà chủ dự án đã xem ảnh và đồng ý (id ở /thu/ban.json)", required: true }
+      da_duyet: { description: "Chủ dự án đã xem ảnh của đúng bản đó và đồng ý phát hành", type: boolean, required: true, default: false }
       notes: { description: "Có gì mới (vài dòng)", required: false }
 concurrency: site
 permissions:
@@ -16,5 +17,6 @@ jobs:
       - if: ${{ !inputs.da_duyet }}
         run: echo "::error::Chưa có lời đồng ý của chủ dự án về hình của bản này"; exit 1
       - uses: actions/checkout@v4
-      - run: tools/site.sh release "$VERSION"
-        env: { VERSION: "${{ inputs.version }}", NOTES: "${{ inputs.notes }}", GH_TOKEN: "${{ github.token }}" }
+        with: { fetch-depth: 0 }
+      - run: tools/site.sh release "$VERSION" "$BAN"
+        env: { BAN: "${{ inputs.ban }}", VERSION: "${{ inputs.version }}", NOTES: "${{ inputs.notes }}", GH_TOKEN: "${{ github.token }}" }

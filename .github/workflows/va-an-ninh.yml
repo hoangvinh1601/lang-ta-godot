@@ -1,0 +1,24 @@
+# A security fix that changes no picture goes straight to the live link, also while a new look is still waiting for the owner.
+# Refused unless the branch starts from the live build, touches no picture, asset or check, and all its checks are green.
+# Never write what the hole is in the notes, the branch name or a commit: this repo is public.
+name: va-an-ninh
+on:
+  workflow_dispatch:
+    inputs:
+      branch: { description: "Nhánh chứa bản vá, tách từ đúng bản đang ở link chính", required: true }
+      version: { description: "Số phiên bản, ví dụ 0.18.1", required: true }
+      dong_y: { description: "Chủ dự án đã đồng ý đưa đúng bản vá này lên link chính", type: boolean, required: true, default: false }
+concurrency: site
+permissions:
+  contents: write
+  actions: read
+jobs:
+  patch:
+    runs-on: ubuntu-24.04
+    env: { BRANCH: "${{ inputs.branch }}", VERSION: "${{ inputs.version }}", NOTES: "Vá an ninh, không đổi hình.", GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - if: ${{ !inputs.dong_y }}
+        run: echo "::error::Chưa có lời đồng ý của chủ dự án cho bản vá này"; exit 1
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: tools/patch.sh "$BRANCH" "$VERSION"

@@ -3,10 +3,14 @@
 The same file in both repos; standard library only.
 
   publish.py candidate <site> <dist> <id> [x.json ...]   a build that passed: the try-out link (/thu/) points at it
-  publish.py release   <site> <version>       the live link points at the very build that is on the try-out link;
-                                              refused while one of those files gives a reason ("why"):
-                                              not smooth, a blocked view, something the owner turned down
-  publish.py rollback  <site> [version]       the live link points back at an earlier release (default: the one before)
+  publish.py release   <site> <version> <id>  the live link points at the very build that is on the try-out link; <id> is
+                                              the build whose pictures the owner said yes to, any other is refused.
+                                              Refused too while something measured is wrong (not smooth, a blocked view).
+                                              What the owner once turned down (owed.json) is listed: the yes covers it
+  publish.py patch     <site> <dist> <id> <version>   a security fix with the same look goes live at once, and every build
+                                              without the fix leaves the site (tools/site.sh checks that it may)
+  publish.py rollback  <site> [version]       the live link points back at an earlier release (default: the one before,
+                                              but never past a security fix unless the number is given)
 
 Every build lives in b/<id>/ and never changes. A link is a small index.html whose <base> names one build, so a player
 gets all files of one build or all files of another, never a mix, and nothing has to be rebuilt to go back.
@@ -65,20 +69,29 @@ def adopt(site, version='0.18.0'):
     write(f'{site}/phien-ban.json', [entry]); go_live(site, entry)
 
 
+def files(d):
+    return {os.path.relpath(os.path.join(r, f), d): open(os.path.join(r, f), 'rb').read() for r, _, fs in os.walk(d) for f in fs}
+
+
 def candidate(site, dist, id, *found):
     """found: what smooth.mjs and the scan measured, and owed.json. A rough build may be tried, never released."""
+    why = lambda files: [w for f in files for w in read(f, {}).get('why', [f'thiếu kết quả đo {os.path.basename(f)}'])]
+    owed = [f for f in found if os.path.basename(f) == 'owed.json']
     os.makedirs(f'{site}/b', exist_ok=True); open(f'{site}/.nojekyll', 'w').close(); adopt(site)
+    was = read(f'{site}/thu/ban.json', {}).get('id')
+    if was and os.path.isdir(f'{site}/b/{was}') and files(f'{site}/b/{was}') == files(dist): id = was  # only notes or tests changed: the same game, so a yes to its pictures still holds
     if os.path.exists(f'{site}/b/{id}'): shutil.rmtree(f'{site}/b/{id}')
     shutil.copytree(dist, f'{site}/b/{id}')
-    point(site, 'thu', id, f'bản thử {id}'); write(f'{site}/thu/ban.json', {'id': id, 'date': time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime()), 'rough': [w for f in found or [''] for w in read(f, {}).get('why', [f'thiếu kết quả đo {os.path.basename(f)}'])]})
+    point(site, 'thu', id, f'bản thử {id}'); write(f'{site}/thu/ban.json', {'id': id, 'date': time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime()), 'rough': why([f for f in found if f not in owed] or ['']), 'owed': why(owed)})
     if not os.path.exists(f'{site}/ban.json'): first = {'version': '0.18.0', 'id': id, 'date': time.strftime('%Y-%m-%d')}; write(f'{site}/phien-ban.json', [first]); go_live(site, first)  # a new site has no live build yet
     prune(site)
 
 
-def release(site, version):
+def release(site, version, seen):
     if not re.fullmatch(r'\d+\.\d+\.\d+', version): sys.exit('Số phiên bản có dạng 0.19.0')
     log, trial = read(f'{site}/phien-ban.json', []), read(f'{site}/thu/ban.json')
     if not trial: sys.exit('Chưa có bản thử nào')
+    if trial['id'] != seen: sys.exit(f"Chủ dự án đồng ý với ảnh của bản {seen}, nhưng link thử đang là bản {trial['id']}: gửi ảnh của bản này rồi hỏi lại")
     if trial.get('rough'): sys.exit('Bản thử chưa đủ mượt để phát hành: ' + '; '.join(trial['rough']))
     if any(e['version'] == version for e in log): sys.exit(f'Phiên bản {version} đã phát hành rồi, chọn số khác')
     entry = {'version': version, 'id': trial['id'], 'date': time.strftime('%Y-%m-%d')}
@@ -86,10 +99,23 @@ def release(site, version):
     return entry
 
 
+def patch(site, dist, id, version):
+    """An old build stays reachable at b/<id>/ and keeps the hole open for whoever knows the address, so all of them go."""
+    log = read(f'{site}/phien-ban.json', [])
+    if not re.fullmatch(r'\d+\.\d+\.\d+', version): sys.exit('Số phiên bản có dạng 0.18.1')
+    if any(e['version'] == version for e in log): sys.exit(f'Phiên bản {version} đã phát hành rồi, chọn số khác')
+    shutil.rmtree(f'{site}/b'); shutil.rmtree(f'{site}/thu', ignore_errors=True); shutil.copytree(dist, f'{site}/b/{id}')
+    entry = {'version': version, 'id': id, 'date': time.strftime('%Y-%m-%d'), 'patch': True}
+    write(f'{site}/phien-ban.json', log + [entry]); go_live(site, entry)
+    point(site, 'thu', id, f'bản vá {id}'); write(f'{site}/thu/ban.json', {'id': id, 'date': entry['date'], 'rough': ['bản vá đang ở link chính rồi, chờ bản thử mới từ main']})
+    return entry
+
+
 def rollback(site, version=None):
     log, live = read(f'{site}/phien-ban.json', []), read(f'{site}/ban.json', {})
     at = next((i for i, e in enumerate(log) if e['version'] == live.get('version')), len(log))
     entry = next((e for e in log if e['version'] == version), None) if version else (log[at - 1] if at > 0 else None)
+    if not version and live.get('patch'): sys.exit(f"Bản {live['version']} vá một lỗ hổng, quay lại là mở lại nó. Sửa tiếp bằng một bản vá mới; vẫn muốn quay lại thì nhập rõ số phiên bản")
     if not entry: sys.exit(f'Không có bản {version or "trước đó"} để quay lại')
     if not os.path.isdir(f"{site}/b/{entry['id']}"): sys.exit(f"Bản {entry['version']} không còn trên trang: giải nén gói từ Releases vào b/{entry['id']}/ rồi chạy lại")
     go_live(site, entry)
@@ -98,5 +124,5 @@ def rollback(site, version=None):
 
 if __name__ == '__main__':
     cmd, args = sys.argv[1], sys.argv[2:]
-    done = {'candidate': candidate, 'release': release, 'rollback': rollback}[cmd](*args)
+    done = {'candidate': candidate, 'release': release, 'patch': patch, 'rollback': rollback}[cmd](*args)
     print(json.dumps(done or read(f'{args[0]}/thu/ban.json'), ensure_ascii=False))

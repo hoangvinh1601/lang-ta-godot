@@ -3,7 +3,7 @@
 #   tools/gate.sh rules | pictures <part>/<of> <out> | look <out> | scan <out> | export <folder> | play <folder> <out> | heavy <folder>
 # GODOT names the 4.3 binary (default: godot). A script error in the log fails the step even when Godot exits with 0.
 set -euo pipefail; cd "$(dirname "$0")/.."; G=${GODOT:-godot}
-KNOWN='resources still in use|ObjectDB instances leaked|Parameter "m" is null|MIME type|V-Sync|tex/Bark_|index [0-9]* couldn'
+KNOWN='resources still in use|ObjectDB instances leaked|Parameter "m" is null|MIME type|V-Sync'
 run() { # run Godot, show the log, fail on any error line that is not a known harmless one
   local log; log=$(mktemp); "$@" 2>&1 | tee "$log"
   if grep -E '^(SCRIPT )?ERROR|Parse Error|Assertion failed' "$log" | grep -Ev "$KNOWN"; then echo "HỎNG: có lỗi trong log"; exit 1; fi
@@ -13,9 +13,9 @@ import() { "$G" --headless --path . --import > /dev/null 2>&1 || true; }
 case ${1:-} in
   rules) import; python3 tools/publish_test.py; python3 tools/layers.py
     run "$G" --headless --path . -s tests/run_tests.gd
-    run "$G" --headless --path . --script res://tests/in_the_way.gd -- --off=batch
+    run "$G" --headless --path . --fixed-fps 60 -s tests/rooms.gd
     run "$G" --headless --path . --fixed-fps 60 -- --smoke
-    "$G" --headless --path . --script tests/shader_kinds.gd -- --max=26 | tail -1
+    "$G" --headless --path . --script tests/shader_kinds.gd -- --max=12 | tail -1
     run "$G" --headless --path . --script tests/folk_smoke.gd
     run screen --resolution 640x360 --script tests/village_smoke.gd ;;
   pictures) import; run screen --fixed-fps 30 --resolution 960x540 --script tests/visual/shoot.gd -- "$3" "$2" ;;

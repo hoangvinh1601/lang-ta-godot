@@ -146,10 +146,9 @@ def window_bars(xs, hd, z0, wood):  # wooden bars (song cửa) in each window
 def export(name, objs, extra=None):
     for o in bpy.context.scene.objects: o.select_set(False)
     for o in objs: o.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + '.gltf'), export_format='GLTF_SEPARATE', export_texture_dir='tex', use_selection=True,
-                              export_image_format='JPEG', export_jpeg_quality=82, export_apply=True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + '.gltf'), export_format='GLTF_SEPARATE', use_selection=True,
+                              export_image_format='NONE', export_apply=True) # the games paint by material name: no pictures
     for o in objs: bpy.data.objects.remove(o, do_unlink=True)
-    n = sum(len(o.data.polygons) for o in objs if o.type == 'MESH') if False else 0
     print('built', name)
 
 def clear():

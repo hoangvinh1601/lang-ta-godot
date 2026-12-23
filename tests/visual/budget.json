@@ -1,6 +1,6 @@
 {
- "draws": 320,
- "tris": 520000,
+ "draws": 170,
+ "tris": 360000,
  "screens": [
   "menu",
   "cai-dat",

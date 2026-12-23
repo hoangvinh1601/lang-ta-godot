@@ -99,7 +99,8 @@ func _process(dt: float) -> void:
 	_tick -= dt
 	if _tick <= 0.0: # the garden and pebble piles change with the clock
 		_tick = 1.0
-		var now := Life.now()
+		var now := Life.now(); var home = life.get("home")
+		view.set_home("none" if not home is Dictionary or home.kind != "build" else "building" if Jobs.build_left(view.data, life, now) > 0 else "built")
 		for sp in view.data.SPOTS:
 			if sp.kind == "plot":
 				var st := Life.plot_state(view.data, life, sp.id, now)

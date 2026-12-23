@@ -120,8 +120,8 @@ func settings(back: Callable) -> void:
 		sl.value_changed.connect(func(v): prefs.data[k[0]] = v; prefs.apply(); prefs.save())
 		row.add_child(sl); box.add_child(row)
 	var q := OptionButton.new(); q.add_item("Đồ họa: Cao"); q.add_item("Đồ họa: Thấp (máy yếu)")
-	q.selected = 1 if prefs.data.quality == "thap" else 0
-	q.item_selected.connect(func(i): prefs.data.quality = "thap" if i == 1 else "cao"; prefs.apply(); prefs.save())
+	q.selected = 1 if prefs.quality() == "thap" else 0
+	q.item_selected.connect(func(i): prefs.set_quality("thap" if i == 1 else "cao"))
 	box.add_child(q)
 	var info := Label.new(); info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.text = "%s\nLàng Ta bản %s. Dữ liệu chơi chỉ lưu trên máy này, không gửi đi đâu." % [CREDITS, prefs.VERSION]

@@ -73,6 +73,17 @@ var _late := 0
 signal level_changed
 
 
+## What Cài đặt shows and sets. After the browser took the graphics away the guard stays at the lightest level; choosing Cao tries again.
+func quality() -> String:
+	return "thap" if OS.has_feature("web") and JavaScriptBridge.eval("window.langtaGuard.light") else str(data.quality)
+
+
+func set_quality(q: String) -> void:
+	data.quality = q
+	if q == "cao" and OS.has_feature("web"): JavaScriptBridge.eval("window.langtaGuard.reset()")
+	apply(); save()
+
+
 func _read_level() -> void:
 	if OS.has_feature("web"):
 		var l = JavaScriptBridge.eval("window.langtaGuard ? window.langtaGuard.level : 3")

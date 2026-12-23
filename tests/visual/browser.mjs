@@ -33,6 +33,8 @@ function ownClock() {
     for (let i = 0; i < n; i++) { window.__quiet = i < n - draw; now += 1000 / 60; for (const [k, [t, f]] of [...later]) if (t <= now) { later.delete(k); f(); } const due = [...queue.values()]; queue.clear(); for (const f of due) f(now); }
     window.__quiet = false;
   };
+  let gl; const open = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { const c = open.call(this, t, ...a); if (/webgl/.test(t)) gl = c; return c; };
+  window.__frame = () => { if (gl) gl.finish(); const t = __realNow(); __step(1); return __realNow() - t; }; // what one frame costs the processor. Everything sent before has been drawn first: run without a pause, frames pile up in front of the (software) graphics, and any small call then waits for its turn
   window.__at = (s) => { __step(Math.round((s * 1000 - now) * 0.06)); seed = 7; }; // loading takes a different number of frames each time: start from the same moment
 }
 

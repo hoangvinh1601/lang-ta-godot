@@ -5,7 +5,7 @@ extends RefCounted
 ## times slower there; everywhere else the sums below run, a limited number a frame. tests/run_tests.gd compares the two.
 
 const VIEW := {"d": 8.4, "tilt": 0.6, "eye": 1.3, "near": 0.45}
-const ROOM := {"d": 7.0, "tilt": 0.92}
+const ROOM := {"d": 7.0, "tilt": 0.68}
 const Door := preload("res://scripts/village/door.gd")
 const BODY := [[1.75, 0.0], [0.95, 0.38], [0.95, -0.38], [0.2, 0.0]] # what must be seen of you: [height, to the side]
 
@@ -35,15 +35,25 @@ func _init(data: Dictionary, page := true) -> void:
 	props = data.PROPS; walled = data.WALLED
 	if page and OS.has_feature("web"): _js = JavaScriptBridge.get_interface("langtaCam")
 	if _js: _js.reset(); return
-	for s in data.CAMERA.SOLIDS:
+	_mind(data.CAMERA.SOLIDS)
+	_angles = data.CAMERA.ANGLES
+	for x in [-0.45, 0.0, 0.45]: for y in [-0.49, -0.3, 0.0, 0.38]:
+		if x != 0.0 or y != 0.0: _rays.append(Vector2(x, y))
+
+
+func _mind(list: Array) -> void:
+	for s in list:
 		var o := Solid.new(); o.x = s.x; o.z = s.z; o.r = s.r; o.id = int(s.id); o.thin = s.get("thin", false); o.small = s.get("small", false)
 		if s.has("h"):
 			for p in s.h: o.h.append(Plane(p[0], p[1], p[2], p[3]))
 		else: o.y0 = s.y0; o.y1 = s.y1
 		solids.append(o)
-	_angles = data.CAMERA.ANGLES
-	for x in [-0.45, 0.0, 0.45]: for y in [-0.49, -0.3, 0.0, 0.38]:
-		if x != 0.0 or y != 0.0: _rays.append(Vector2(x, y))
+
+
+## Your own house stands: the camera minds it like the others, and the board on the bare plot is gone.
+func raise(P: Dictionary, list: Array) -> void:
+	if _js: _js.raise(props.find(P)); return
+	solids = solids.filter(func(S): return not (S.small and Vector2(S.x - P.x, S.z - P.z).length() < 5.0)); _mind(list)
 
 
 ## Start afresh: the player was put somewhere else.
@@ -214,7 +224,7 @@ func _spring(from: float, i: int, to: float, time: float, top: float, dt: float)
 ## view by hand; into: the building whose room you are in, or -1. Coming in or out it starts afresh, in the dark.
 func follow(p: Vector3, yaw: float, dt: float, vel := Vector3.ZERO, held := 9.0, into := -1) -> void:
 	if _js:
-		var a := str(_js.step(p.x, p.y, p.z, yaw, dt, vel.x, vel.z, held, into)).split_floats(",")
+		var a := str(_js.step(p.x, p.y, p.z, yaw, dt, vel.x, vel.y, vel.z, held, into)).split_floats(",")
 		spot = Vector3(a[0], a[1], a[2]); look = Vector3(a[3], a[4], a[5]); off = a[6]; close = a[7] > 0.0; room = into; _yaw = yaw + off; return
 	if room != into: reset(); room = into
 	var first := _d < 0.0; _hits = 0
@@ -225,11 +235,11 @@ func follow(p: Vector3, yaw: float, dt: float, vel := Vector3.ZERO, held := 9.0,
 	var at := _doorway(Vector3(p.x, _up, p.z)) if room < 0 else Vector3(p.x, _up, p.z); var list := _near(at)
 	if room >= 0: _aim = [0.0, ROOM.tilt, ROOM.d]; _best = null; _sweep = 0; _score = 0.0
 	else:
-		var go := vel if Vector2(vel.x, vel.z).length() > 0.5 else Vector3(sin(yaw) * 1.6, 0, cos(yaw) * 1.6); var soon := []
+		var go := vel if vel.length() > 0.5 else Vector3(sin(yaw) * 1.6, 0, cos(yaw) * 1.6); var soon := []
 		for t in [0.6, 1.2]:
-			var q := _doorway(Vector3(at.x + go.x * t, at.y, at.z + go.z * t)); var free := true
+			var q := _doorway(Vector3(at.x + go.x * t, at.y + vel.y * t, at.z + go.z * t)); var free := true
 			for S in list:
-				if not S.thin and _between(S, at + Vector3.UP, q + Vector3.UP, 0.25): free = false; break
+				if not S.thin and _between(S, at + Vector3.UP, Vector3(q.x, at.y + 1.0, q.z), 0.25): free = false; break
 			if free: soon.append(q)
 		_since += dt; _side_for += dt; _like = _rest(at)
 		var turned := _last != INF and absf(yaw - _last) > 1e-4; var hand := turned or held < (0.25 if _score >= 10.0 else 0.9); _last = yaw

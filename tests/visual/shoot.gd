@@ -12,6 +12,7 @@ func _init() -> void:
 	var a := OS.get_cmdline_user_args(); out = a[0]; var part := (a[1] if a.size() > 1 else "0/1").split("/") # 1/3: the second third, so three can run side by side
 	DirAccess.make_dir_recursive_absolute(out)
 	for f in ["life.json", "avatar.json", "settings.json"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
+	DirAccess.copy_absolute(ProjectSettings.globalize_path("res://tests/visual/life.json"), ProjectSettings.globalize_path("user://life.json")) # a garden that is ripe, a house with furniture
 	var main: Node = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate(); root.add_child(main)
 	var v = main.village_node
 	while v == null or not v.open:
@@ -41,12 +42,13 @@ func _snap(name: String) -> void:
 
 
 func _goto(v, s: Dictionary) -> void:
-	v.pos = Vector3(s.x, 0, s.z); v.yaw = deg_to_rad(s.yaw); v.face = v.yaw; v.player.rotation.y = v.yaw; v.follow.reset(); v.t = 40.0
+	v.stop_act(); v.pos = Vector3(s.x, 0, s.z); v.yaw = deg_to_rad(s.yaw); v.face = v.yaw; v.player.rotation.y = v.yaw; v.follow.reset(); v.t = 40.0
 	await _run(45)
 
 
 func _spot(main: Node, v, s: Dictionary) -> void:
 	await _goto(v, s)
+	if s.has("do"): main.find_child("hud", true, false).do_act(); await _run(int(s.do * 30))
 	paused = true
 	var P := Performance
 	await _snap(s.id)

@@ -4,6 +4,7 @@ extends RefCounted
 ## build's village3d.js (extras).
 const World := preload("res://scripts/village/world.gd")
 const Look := preload("res://scripts/village/people_look.gd")
+const AHEAD := 3.7 # the buffalo's middle, this far before the hands on the plough
 var n: Dictionary
 var body: Node3D
 var parts: Array = []
@@ -20,7 +21,7 @@ func _init(npc: Dictionary, on: Node3D, world: World, paint: Material) -> void:
 		for x: float in [-1.7, 1.7]:
 			var h := Look.person({"outfit": "ba-lo", "shirt": 0x2f80ed if x < 0 else 0xffb02e, "hat": "none"}, 2.55, paint); h.position.x = x; h.rotation.y = PI / 2 if x < 0 else -PI / 2; body.add_child(h); holders.append(h)
 			Look.player_of(h).play("interact-right")
-	if n.get("buffalo"): buffalo = make_buffalo(paint); buffalo.position.z = 1.9; body.add_child(buffalo)
+	if n.get("buffalo"): buffalo = make_buffalo(paint); buffalo.position.z = AHEAD; body.add_child(buffalo)
 	if n.get("kite"):
 		line = MeshInstance3D.new(); line.mesh = ImmediateMesh.new(); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = Color("#555555"); line.material_override = m; body.add_child(line)
 
@@ -88,9 +89,20 @@ func tick(t: float, busy: bool) -> void:
 	elif n.get("kite"):
 		var at := Vector3(3 + sin(t * 0.7) * 0.8, 10 + sin(t * 1.3) * 0.6, 4); parts[0].position = at; parts[0].rotation.z = sin(t * 1.1) * 0.3
 		var im: ImmediateMesh = line.mesh; im.clear_surfaces(); im.surface_begin(Mesh.PRIMITIVE_LINES); im.surface_add_vertex(Vector3(0.45, 1.1, 0.2)); im.surface_add_vertex(at); im.surface_end()
-	elif n.get("fishing"): parts[0].visible = busy; parts[1].visible = busy; parts[1].position.y = -0.45 + sin(t * 2.0) * 0.05
+	elif n.get("fishing"): parts[0].visible = busy; parts[0].rotation.x = sin(t * 2.0) * 0.01
 	elif n.get("carryPole"):
 		parts[0].visible = busy
 		for k in 2: var y := 0.55 + sin(t * 8.0) * 0.04 if busy else 0.2; parts[1 + k * 2].position.y = y; parts[2 + k * 2].position.y = y + 0.23
 	elif n.get("bicycle"): man.position.y = 0.6 if busy else 0.0; parts[0].position.x = 0.0 if busy else 0.8
 	elif buffalo: walk(buffalo, busy)
+
+
+## What you hold while you work (the web build's render/tools3d.js), on your body or in your hands: the nodes, to be freed after.
+static func hold(what: String, me: Node3D, world: World) -> Array:
+	var out := []; var at: Dictionary = world.head.holds[what]
+	for k in at:
+		var o := world.piece(int(at[k])); if k == "body": me.add_child(o); out.append(o); continue
+		var hand := BoneAttachment3D.new(); hand.bone_name = "hand.R" if k == "handR" else "hand.L"; var sk: Skeleton3D = me.find_children("*", "Skeleton3D", true, false)[0]; sk.add_child(hand); hand.add_child(o); out.append(hand)
+		var size := _under(sk, me).basis.get_scale().x * sk.get_bone_global_rest(sk.find_bone(hand.bone_name)).basis.get_scale().x # its own size, whatever the skeleton's
+		o.scale = Vector3.ONE / size; o.position = Vector3(0, 0.06 / size, 0)
+	return out

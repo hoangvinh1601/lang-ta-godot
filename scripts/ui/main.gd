@@ -149,7 +149,7 @@ func village() -> void:
 	st.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); st.position = Vector2(24, -154)
 	village_node.stick = st
 	var mm := Minimap.new(); mm.name = "minimap"; mm.view = village_node; root.add_child(mm)
-	var hud := VillageUI.new(); hud.view = village_node; hud.prefs = prefs; root.add_child(hud)
+	var hud := VillageUI.new(); hud.name = "hud"; hud.view = village_node; hud.prefs = prefs; root.add_child(hud)
 	village_node.on_window = [mm, bar, hud.xu.get_parent()]
 	hud.play_game.connect(open_game)
 

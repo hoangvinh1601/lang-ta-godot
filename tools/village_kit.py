@@ -285,7 +285,7 @@ mb = new_obj('mieu', mieu); mr = new_obj('roof', [(b, TILE, 2.0) for b in gable_
 export('mieu', [mb, mr])
 kiln = [(cyl((0, 0, 1.0), 1.8, 2.0, 14, 1.3), BRICK, 1.5), (cyl((0, 0, 2.3), 1.3, 0.6, 14, 0.5), BRICK, 1.5), (cyl((0, 0, 3.0), 0.3, 1.4, 8, 0.25), BRICK, 1.0), (cube((0, -1.55, 0.55), (0.9, 0.5, 1.1)), DARK, 1.0)]
 export('lo-gom', [new_obj('lo-gom', kiln)])
-stage = [(cube((0, 0, 0.5), (7.0, 5.0, 1.0)), PLANK, 1.5)] + [(cyl((sx * 3.3, sy * 2.3, 2.6), 0.14, 3.2, 8), RED, 1.0) for sx in (-1, 1) for sy in (-1, 1)] + [(cube((0, 2.45, 2.6), (6.6, 0.1, 3.2)), CLOTH[0], 1.0), (cube((0, -2.3, 4.25), (7.0, 0.14, 0.5)), RED, 1.0)]
+stage = [(cube((0, 0, 0.5), (7.0, 5.0, 1.0)), PLANK, 1.5)] + [(cyl((sx * 3.3, sy * 2.3, 2.6), 0.14, 3.2, 8), RED, 1.0) for sx in (-1, 1) for sy in (-1, 1)] + [(cube((0, 2.45, 2.6), (6.6, 0.1, 3.2)), CLOTH[0], 1.0), (cube((0, -2.3, 4.25), (7.0, 0.14, 0.5)), RED, 1.0)] + [(cube((0, -2.5 - 0.35 * k - 0.175, (0.75 - 0.25 * k) / 2), (2.4, 0.35, 0.75 - 0.25 * k)), PLANK, 1.2) for k in range(3)]
 sb = new_obj('san-khau', stage); sr = new_obj('roof', [(b, TILE, 2.0) for b in gable_roof(7.0, 5.0, 4.4, 1.6, 0.6, 0.12, curl=0.4)]); sr.parent = sb
 export('san-khau', [sb, sr])
 sw, sd = 12.0, 5.0

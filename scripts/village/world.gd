@@ -45,6 +45,8 @@ func _init(pc: bool) -> void:
 	for k in ["land", "hills"]:
 		for m in head.names[k]: add_child(_mesh([[int(m), Transform3D.IDENTITY]], land, false))
 	for k in head.rooms: for m in head.rooms[k]: _model(int(m)) # kept: the raw numbers go once the village stands
+	for k in head.holds: for m in head.holds[k].values(): _model(int(m))
+	for m in head.furniture.values() + [head.names["lua-non"]]: _model(int(m))
 	_todo = head.cells
 
 
@@ -155,8 +157,13 @@ func board() -> MeshInstance3D: return _words(head.board[0], head.board[1])
 
 ## The room of a building, as a place of its own (door.gd): floor and furniture, then the right, left, front and back wall,
 ## each by itself, so the ones between you and the camera can be left out.
-func room(P: Dictionary) -> Node3D:
-	var k := str(P.kind) + str(P.get("roof", ""))
+## decor: this one is yours: what you put in it [{item, x, y, z, turn}], and nothing else.
+func room(P: Dictionary, decor = null, floor_y := 0.0) -> Node3D:
+	var k := "housetile" if P.kind == "home" else str(P.kind) + str(P.get("roof", ""))
+	if decor != null:
+		var mine := Node3D.new(); for i in 5: mine.add_child(piece(int(head.rooms[k][i])))
+		if decor: mine.add_child(group(decor.map(func(d): return [int(head.furniture[d.item]), Transform3D(Basis(Vector3.UP, d.turn), Vector3(d.x, floor_y + d.y, d.z))])))
+		mine.position = Vector3(P.x, 0, P.z); mine.rotation.y = P.get("rot", 0.0); return mine
 	if not _rooms.has(k):
 		var g := Node3D.new()
 		for m in head.rooms[k]: g.add_child(piece(int(m)))

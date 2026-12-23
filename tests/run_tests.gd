@@ -35,6 +35,7 @@ func _init() -> void:
 		"test_avatar_keeps_only_known_values", "test_undecorate_returns_item", "test_seeds_do_not_come_back", "test_arena_field_is_on_land", "test_house_opens_when_built",
 		"test_camera_same_as_web", "test_camera_keeps_player_in_view", "test_every_look_finds_its_pieces", "test_every_square_is_drawn_once",
 		"test_page_carries_its_scripts", "test_walking_is_the_same_as_on_the_web", "test_wipe_leaves_no_name_behind", "test_credits_name_what_must_be_named",
+		"test_acts_same_as_web", "test_own_house_has_a_door",
 	]:
 		_count += 1; seed(1) # each test draws the same lots every time, whatever ran before it
 		call(t)
@@ -474,7 +475,7 @@ func test_every_square_is_drawn_once() -> void:
 			for e in w._rough[k].near:
 				if int(away) + int(e[0].node.visible) + int(e[1].node.visible) != 1: bad.append([level, at, k])
 	check(w._rough.size() > 15 and w._small.size() > 40 and bad.is_empty(), "plants of a square are drawn once, full or light or rough: %s" % [bad.slice(0, 4)])
-	for P in _data().PROPS: if _data().WALLED.has(P.kind): check(w.room(P).get_child_count() == 5, "a room has a floor and four walls")
+	for P in _data().PROPS: if _data().WALLED.has(P.kind): check(w.room(P).get_child_count() == 6, "a room has a floor, four walls and what stands in it")
 	w.free()
 
 
@@ -549,3 +550,22 @@ func test_house_opens_when_built() -> void:
 func test_arena_field_is_on_land() -> void:
 	var View := load("res://scripts/render/arena_view.gd")
 	for n in [9, 15, 19]: check(View.shore(n) > (n / 2.0 + Arena.MARGIN) * sqrt(2.0), "the corners of the field are dry on a board of %d" % n)
+
+
+func test_acts_same_as_web() -> void: # the numbers: pose() of the web build's src/game/acts.js
+	var D := _data(); var Acts := load("res://scripts/game/acts.gd")
+	for e in [["plough", 2.0, -38.6, 8.6, -1.571, 0.0], ["plough", 5.5, -42.015, 9.603, -0.337, 0.0], ["transplant", 4.0, -45.84, 15.0, -1.571, 0.0], ["fish", 1.0, 37.5, 24.0, 1.571, 0.0], ["climb", 0.55, 0.703, 1.456, 0.5, 0.65]]:
+		var at: Dictionary = {"x": 1.0, "z": 2.0, "rot": 0.5} if e[0] == "climb" else D.SPOTS.filter(func(p): return p.kind == e[0])[0]
+		var q: Dictionary = Acts.pose(D.ACTS[e[0]], at, e[1])
+		check(Vector4(q.x, q.z, q.face, q.up).distance_to(Vector4(e[2], e[3], e[4], e[5])) < 0.002, "%s at %s: %s" % [e[0], e[1], q])
+
+
+func test_own_house_has_a_door() -> void:
+	var D: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/village.json")); var walk = load("res://scripts/game/walk.gd").new(D); var door := Door.new(D); var cam := Follow.new(D, false)
+	var P: Dictionary = D.PROPS.filter(func(p): return p.kind == "build-plot")[0]; var n := cam.solids.size()
+	P.kind = "home"; door.settle(P); walk.settle(P); cam.raise(P, D.HOME.SOLIDS)
+	check(cam.solids.size() > n, "the camera does not mind the new house"); check(door.ground(P.x, P.z) > 0.3, "no floor")
+	for side in [0.0, 2.2]: # in at the door, and not through the wall beside it
+		walk.put(P.x + side, P.z + 6.0)
+		for i in 120: walk.walk(0.0, -1.0, 1.0 / 60.0, 0.0)
+		check((door.inside_of(walk.me.x, walk.me.z) >= 0) == (side == 0.0), "through the wall or shut out, %s m beside the door" % side)

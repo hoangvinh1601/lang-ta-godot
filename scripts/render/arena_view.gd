@@ -199,9 +199,7 @@ func item_mesh(kind: String, team: int) -> Node3D:
 			for m in n.find_children("*", "MeshInstance3D", true, false):
 				var mi := m as MeshInstance3D
 				var b: AABB = mi.transform * mi.get_aabb(); box = b if first else box.merge(b); first = false
-				var mat = mi.get_active_material(0)
-				if mat is StandardMaterial3D: # tint the model a little toward its team colour
-					var t: StandardMaterial3D = mat.duplicate(); t.albedo_color = Color.WHITE.lerp(col, 0.45); mi.material_override = t
+				mi.material_override = Clay.mat(col) # one clean colour, that of its side: over the model's own picture blue on yellow turned to olive
 			var k := 0.5 / maxf(box.size.x, maxf(box.size.y, box.size.z))
 			n.scale = Vector3.ONE * k; n.position.y = -box.position.y * k; g.add_child(n)
 			_add(g, _cyl(0.32, 0.32, 0.02, 20), col, 0.01) # a ring in team colour under it

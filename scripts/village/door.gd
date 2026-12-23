@@ -6,14 +6,14 @@ const SHUT := 0.16
 const OPEN := 0.24
 var props: Array
 var walled: Dictionary
-var floors: Dictionary
-var steps: Dictionary
+var _floors: Dictionary
+var _stands: Array # everything you can stand on
 var room := -1         # the building whose room is shown: its place in PROPS
 var dark := 0.0
 var going := false
 
 
-func _init(data: Dictionary) -> void: props = data.PROPS; walled = data.WALLED; floors = data.FLOOR_Y; steps = data.STEPS
+func _init(data: Dictionary) -> void: props = data.PROPS; walled = data.WALLED; _floors = data.FLOORS; _stands = (props + data.SPOTS).filter(func(p): return _floors.has(p.kind))
 
 
 ## A place in a building's own frame: x along its front, y out of its door.
@@ -31,15 +31,24 @@ func inside_of(x: float, z: float) -> int:
 	return -1
 
 
-## Height of the floor under a point: house plinths and porches, and the steps up to them.
+## Height of what you stand on: FLOORS (the web build's src/game/village.js) has it once for floors, steps, the bridge, the
+## stage, the piers; you, the villagers and the ring at your feet all read it here.
 func ground(x: float, z: float) -> float:
-	for P in props:
-		var W = walled.get(P.kind)
-		if W == null or absf(x - P.x) > 9.0 or absf(z - P.z) > 9.0: continue
-		var q := own(P, x, z); var out: float = q.y - W.d / 2 - 1.2; var S = steps.get(P.kind); var top: float = floors[P.kind]
-		if absf(q.x) < W.w / 2 + 0.5 and out < 0.0 and q.y > -W.d / 2 - 1.2: return top
-		if S and out >= 0.0 and out < S[1] and absf(q.x) < S[0]: return top * (1.0 - out / S[1])
+	for P in _stands:
+		if absf(x - P.x) > 9.0 or absf(z - P.z) > 9.0: continue
+		var q := own(P, x, z)
+		for f in _floors[P.kind]:
+			if q.x < f[0] or q.x > f[1] or q.y < f[2] or q.y > f[3]: continue
+			return f[4] if f.size() < 6 else lerpf(f[4], f[5], (q.x - f[0]) / (f[1] - f[0]) if f[6] == "x" else (q.y - f[2]) / (f[3] - f[2]))
 	return 0.0
+
+
+## The floor of a building's room.
+func floor_of(P: Dictionary) -> float: return _floors[P.kind][0][4]
+
+
+## Your own house stands: from now on it has a floor and a door like the others.
+func settle(P: Dictionary) -> void: _stands.append(P)
 
 
 ## How the ground lies under a ring 1.4 m wide: how steeply it rises along x and z, and between them its height, so on a
@@ -52,9 +61,8 @@ func lie(x: float, z: float) -> Vector3:
 ## Will you be over a threshold just before it is dark?
 func _ahead(p: Vector3, vel: Vector3) -> bool:
 	var q := p + vel * SHUT * 0.75; var next := inside_of(q.x, q.z)
-	if room >= 0: return next != room
-	if next < 0: return false
-	var at := own(props[next], p.x, p.z); return at.y > 0.0 and absf(at.x) < walled[props[next].kind].door / 2 + 0.3
+	if next == room: return false
+	var P: Dictionary = props[room if room >= 0 else next]; var at := own(P, p.x, p.z); return at.y > 0.0 and absf(at.x) < walled[P.kind].door / 2 + 0.3 # through its door, not up against a wall
 
 
 ## In the room you are held on the threshold until it is dark: where you may stand.

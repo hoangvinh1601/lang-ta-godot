@@ -2,7 +2,7 @@ extends SubViewport
 ## The shadows of the village in the browser build: a picture of how far everything is from the sun, drawn once when you
 ## have walked five metres, not again every frame. The clay shader looks each point up in it. (The PC build uses the
 ## engine's own shadows.)
-const SPAN := 68.0                               # metres across
+const SPAN := 60.0                               # metres across
 const FAR := 90.0
 const SUN := Vector3(18, 30, 12)
 const World := preload("res://scripts/village/world.gd")

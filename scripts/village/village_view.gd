@@ -215,7 +215,7 @@ func _process(raw_dt: float) -> void:
 		cam.look_at(cam.position + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)), Vector3.UP)
 		return
 	follow.follow(Vector3(pos.x, maxf(0.0, player.position.y + (0.95 if riding else 0.0)), pos.z), yaw, dt, vel, _held, door.room)
-	cam.position = follow.spot; cam.look_at(follow.look, Vector3.UP)
+	cam.position = follow.spot; cam.look_at(follow.look, Vector3.UP); player.visible = not follow.close
 	_show_world(level)
 
 

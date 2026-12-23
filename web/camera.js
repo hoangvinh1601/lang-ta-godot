@@ -575,6 +575,7 @@ const BUILT = { // the kit's own measures (lang-ta-godot/tools/village_kit.py)
   bell: (P) => [...roof(P, 1.5, 3.2, 4.4, 3.45, 1.5, 1.5)],
   chua: (P) => [box(P, 0.8, 0.8, 0, 3), box(P, 2.4, 2.4, 2.9, 5.3), box(P, 0.95, 1.75, 0, 2.4, 0, 4.15), planes(P, [[0, -1, 0, -5.1], ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]) => [2 * x, 2.9, 2 * z, 2.9 * 7.3])])],
   stall: (P) => [box(P, 1.7, 1.25, 1.9, 2.35)],
+  flag: (P) => [box(P, 0.7, 0.1, 4.9, 5.9, 0.72)],
 };
 for (const k of ['calligraphy', 'code-stall', 'hat-rack', 'painting-stall']) BUILT[k] = BUILT.stall;
 // Upright things: [radius, from, to] of trunk and crown, as the models have them. What is lower than 1.2 m never matters.
@@ -651,10 +652,10 @@ function cost(list, p, yaw, tilt, d, base, best = rest(p)) {
   if (list.some((S) => !S.thin && inside(S, c, VIEW.near))) hidden += 3; // the lens itself is in something, or scrapes along it
   if (hidden) return 9 + hidden + Math.abs(yaw - base) * 0.1 + d * 0.03; // nothing is clear: the least bad, rather close
   let full = 0; // how much of the picture is taken by things nearer than you
-  for (const [a, b] of RAYS) { const r = through(yaw, tilt, a, b); let t = Infinity; for (const S of list) t = Math.min(t, hit(S, c, r, 0)); if (t < d * 0.8) full += (b < 0 ? 0.6 : 1) * (t < 4 ? 4 : 1); } // right under the lens is worst
-  let trunk = 0; // a trunk right by the lens looks like a wall, worst in the middle of the picture
-  for (const S of list) if (S.thin && c.y < S.y1) { const x = S.x - c.x, z = S.z - c.z, n = Math.hypot(x, z), mid = (x * Math.sin(yaw) + z * Math.cos(yaw)) / n; if (n < 4.5 && mid > 0.6) trunk += (1.1 - n / 4.5) * (mid > 0.88 ? 1.3 : 0.6); }
-  return trunk + full * 0.17 + crossed * 0.4 + Math.abs(yaw - base) * 0.95 + Math.abs(tilt - best) * 0.9 + (1 - d / VIEW.d) * 0.9;
+  for (const [a, b] of RAYS) { const r = through(yaw, tilt, a, b); let t = Infinity; for (const S of list) t = Math.min(t, hit(S, c, r, 0)); if (t < d - 0.8) full += (b < 0 ? 0.6 : 1) * (t < 4 ? 4 : 1); } // right under the lens is worst
+  let trunk = 0; // a trunk right by the lens looks like a wall (it counts by how wide it looks), worst in the middle of the picture
+  for (const S of list) if (S.thin && c.y < S.y1) { const x = S.x - c.x, z = S.z - c.z, n = Math.hypot(x, z), mid = (x * Math.sin(yaw) + z * Math.cos(yaw)) / n; if (n < 4.5 && mid > 0.6) trunk += Math.min(2, 2.4 / n - 0.53) * (mid > 0.88 ? 1.3 : 0.6); }
+  return trunk + full * 0.22 + crossed * 0.4 + Math.abs(yaw - base) * 0.95 + Math.abs(tilt - best) * 0.9 + (1 - d / VIEW.d) * 0.9;
 }
 const blocked = (list, c, p) => list.some((S) => !S.thin && between(S, { x: p.x, y: p.y + VIEW.eye, z: p.z }, c, 0.2));
 const far = ([o, t, d]) => Math.abs(o) * 0.95 + Math.abs(t - VIEW.tilt) * 0.9 + (1 - d / VIEW.d) * 0.9;
@@ -680,13 +681,13 @@ function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9, room = null } =
     // where you will be in 0.6 and 1.2 seconds; standing still, where you would get to by setting off. Not through a wall.
     const go = Math.hypot(vel.x, vel.z) > 0.5 ? vel : { x: Math.sin(yaw) * 1.6, z: Math.cos(yaw) * 1.6 }, chest = { x: at.x, y: at.y + 1, z: at.z };
     const soon = [0.6, 1.2].map((t) => doorway({ x: at.x + go.x * t, y: at.y, z: at.z + go.z * t })).filter((q) => !list.some((S) => !S.thin && between(S, chest, { x: q.x, y: at.y + 1, z: q.z }, 0.25))); c.since += dt; c.sideFor += dt;
-    const best = rest(at), judge = ([o, t, d], limit = Infinity) => { // limit: the best so far; what cannot beat it is not worked out
-      const move = Math.abs(o - c.aim[0]) * 0.22 + (Math.abs(o - c.aim[0]) > 0.7 ? 0.2 : 0) + (o * c.side < 0 ? (c.sideFor < 2.5 ? 1 : 0.3) : 0) + Math.abs(t - c.aim[1]) * 0.15, least = move + Math.abs(o) * 0.95 + Math.abs(t - best) * 0.9 + (1 - d / VIEW.d) * 0.9; if (least >= limit) return least;
+    const best = rest(at), judge = ([o, t, d], limit = Infinity) => { // limit: the best so far; what cannot beat it is not worked out. Starting afresh there is no way to go and nothing to pass
+      const move = first ? 0 : Math.abs(o - c.aim[0]) * 0.22 + (Math.abs(o - c.aim[0]) > 0.7 ? 0.2 : 0) + (o * c.side < 0 ? (c.sideFor < 2.5 ? 1 : 0.3) : 0) + Math.abs(t - c.aim[1]) * 0.15, least = move + Math.abs(o) * 0.95 + Math.abs(t - best) * 0.9 + (1 - d / VIEW.d) * 0.9; if (least >= limit) return least;
       const now = cost(list, at, yaw + o, t, d, yaw, best); if (now > 9) return now + 3; if (now + move >= limit) return now + move;
       let next = now; for (const q of soon) next = Math.max(next, cost(list, q, yaw + o, t, d, yaw, best)); if (next > 9) return next; // it would be lost in a moment: time to go before that happens
-      const way = o === c.aim[0] ? 0 : [0.35, 0.7].reduce((n, k) => n + (blocked(list, spot(at, yaw + c.off + (o - c.off) * k, c.tilt + (t - c.tilt) * Math.min(1, k * 1.8), Math.max(2.5, c.d + (d - c.d) * k)), at) ? 0.6 : 0), 0); // on the way there it would run into something
+      const way = first || o === c.aim[0] ? 0 : [0.35, 0.7].reduce((n, k) => n + (blocked(list, spot(at, yaw + c.off + (o - c.off) * k, c.tilt + (t - c.tilt) * Math.min(1, k * 1.8), Math.max(2.5, c.d + (d - c.d) * k)), at) ? 0.6 : 0), 0); // on the way there it would run into something
       const to = spot(at, yaw + o, t, d), ex = to.x - c.x, ez = to.z - c.z, e2 = ex * ex + ez * ez; let brush = 0; // and it does not pass through a trunk to get there
-      if (e2 > 0.3) for (const S of list) if (S.thin) { const k = Math.max(0, Math.min(1, ((S.x - c.x) * ex + (S.z - c.z) * ez) / e2)); if (Math.hypot(c.x + ex * k - S.x, c.z + ez * k - S.z) < 0.6) brush = 0.8; }
+      if (!first && e2 > 0.3) for (const S of list) if (S.thin) { const k = Math.max(0, Math.min(1, ((S.x - c.x) * ex + (S.z - c.z) * ez) / e2)); if (Math.hypot(c.x + ex * k - S.x, c.z + ez * k - S.z) < 0.6) brush = 0.8; }
       return next + way + brush + move; };
     const turn = Math.abs(yaw - (c.last ?? yaw)) > 1e-4, hand = turn || held < (c.score >= 10 ? 0.25 : 0.9); c.last = yaw;
     if (hand) { c.off *= Math.exp(-dt * 5); c.aim = [0, c.aim[1], c.aim[2]]; c.best = null; c.sweep = 0; } // your hand on the view: no swinging of its own, only closer or higher
@@ -708,8 +709,8 @@ function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9, room = null } =
   // the promise: whatever the springs do, the camera is on your side of everything
   const to = spot(at, c.yaw, c.tilt, 1), o = { x: at.x, y: at.y + VIEW.eye, z: at.z }, dir = { x: to.x - o.x, y: to.y - o.y, z: to.z - o.z };
   let free = Infinity; for (const S of list) if (!S.thin && !S.small) free = Math.min(free, hit(S, o, dir, 0.2));
-  const most = Math.max(1.1, Math.min(c.d, free - 0.1)); c.real = most < c.real || first ? most : Math.min(most, c.real + dt * (2 + (most - c.real) * 4));
-  Object.assign(c, spot(at, c.yaw, c.tilt, c.real));
+  const most = Math.max(0.2, Math.min(c.d, free - 0.1)); c.real = most < c.real || first ? most : Math.min(most, c.real + dt * (2 + (most - c.real) * 4));
+  Object.assign(c, spot(at, c.yaw, c.tilt, c.real)); c.close = c.real < 1.9; // you turned your back to a wall: no room behind you, so you look out past your own head (it is not drawn) until your hand lets go and a better angle is found
   const ahead = c.room ? 0 : 2.6 * (c.real / VIEW.d); // you stand a little below the middle, with more of the way ahead
   const lx = at.x + Math.sin(c.yaw) * ahead, ly = at.y + VIEW.eye + (c.room ? -0.15 : 0.25), lz = at.z + Math.cos(c.yaw) * ahead; c.look = Math.atan2(c.y - ly, Math.hypot(lx - c.x, lz - c.z)); // look: how far down the picture really points
   c.tx = lx; c.ty = ly; c.tz = lz;
@@ -722,6 +723,6 @@ const sees = (c, q) => { const p = c.room ? q : doorway(q), list = nearBy(p, c.r
 
 return { VIEW, ROOM, BUILT, YARD, JOBS, SOLIDS, hit, crowded, cost, ANGLES, follow, openWalls, sees }; })();
 const { follow } = F['game/camera.js'], { PROPS } = F['game/village.js']; let c = {};
-// one step; the answer as numbers in a row: place, look-at point, own angle. room: the place in PROPS of the building whose room you are in, or -1
+// one step; the answer as numbers in a row: place, look-at point, own angle, whether it is right at your head. room: the place in PROPS of the building whose room you are in, or -1
 window.langtaCam = { reset() { c = {}; }, settle() { const o = c.off || 0; if (c.last !== undefined) { c.last += o; c.off = c.offV = 0; c.aim = [0, c.aim[1], c.aim[2]]; } return o; },
- step(x, y, z, yaw, dt, vx, vz, held, room) { follow(c, { x, y, z }, yaw, dt, { vel: { x: vx, z: vz }, held, room: PROPS[room] || null }); return [c.x, c.y, c.z, c.tx, c.ty, c.tz, c.off].map((v) => +v.toFixed(5)).join(); } }; })();
+ step(x, y, z, yaw, dt, vx, vz, held, room) { follow(c, { x, y, z }, yaw, dt, { vel: { x: vx, z: vz }, held, room: PROPS[room] || null }); return [c.x, c.y, c.z, c.tx, c.ty, c.tz, c.off, +c.close].map((v) => +v.toFixed(5)).join(); } }; })();

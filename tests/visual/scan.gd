@@ -11,7 +11,7 @@ func _init() -> void:
 	seed(7)
 	var a := OS.get_cmdline_user_args(); var out: String = a[0]; var part := (a[1] if a.size() > 1 else "0/1").split("/")
 	DirAccess.make_dir_recursive_absolute(out)
-	var most: float = JSON.parse_string(FileAccess.get_file_as_string("res://tests/visual/budget.json")).front
+	var budget: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/visual/budget.json")); var most: float = budget.front
 	var main: Node = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate(); root.add_child(main)
 	var v = main.village_node
 	while v == null or not v.open:
@@ -20,10 +20,10 @@ func _init() -> void:
 	for l in main.find_children("*", "CanvasLayer", true, false): l.visible = false
 	var env: Environment = v.find_children("*", "WorldEnvironment", true, false)[0].environment
 	var seen := []; var i := -1
-	for h in v.data.HOUSES.size(): for k in 6: for turn in [-90, 0, 90]:
+	for h in v.data.HOUSES: for a_b in budget.around: for turn in [-90, 0, 90]: # around: places in a house's own frame where a player can stand; nobody gets into the closed garden behind the hedge
 		i += 1
 		if i % int(part[1]) != int(part[0]): continue
-		var t: float = fmod(k * 60 + h * 17, 360.0); var at := Vector2(v.data.HOUSES[h].x, v.data.HOUSES[h].z) + Vector2(sin(deg_to_rad(t)), cos(deg_to_rad(t))) * 4.4
+		var off := Vector2(a_b[0], a_b[1]).rotated(-h.rot); var t := rad_to_deg(atan2(off.x, off.y)); var at := Vector2(h.x, h.z) + off
 		await _go(v, at, t + turn)
 		paused = true
 		var cam: Camera3D = v.cam; var far: float = cam.far; var mode := env.background_mode; var fog := env.fog_enabled

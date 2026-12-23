@@ -25,7 +25,8 @@ static func kinds(under: Node) -> Dictionary:
 			else: out[k] = [m, many, 1]
 			m = m.next_pass
 	for g in under.find_children("*", "GeometryInstance3D", true, false):
-		if g is MeshInstance3D and g.mesh:
+		if g is MeshInstance3D and g.material_override: note.call(g.material_override, false) # also when its shape is still empty, like the kite's string
+		elif g is MeshInstance3D and g.mesh:
 			for i in g.mesh.get_surface_count(): note.call(g.get_active_material(i), false)
 		elif g is MultiMeshInstance3D: note.call(g.material_override, true)
 		elif g is CPUParticles3D and g.mesh: note.call(g.material_override if g.material_override else g.mesh.surface_get_material(0), true)

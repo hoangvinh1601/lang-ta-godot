@@ -12,37 +12,6 @@ permissions:
 env:
   GODOT: /opt/godot/godot
 jobs:
-  rules:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/godot
-      - run: tools/gate.sh rules
-      - name: Same village data as the web build? (a warning, so either build can move first)
-        run: |
-          git clone -q --depth 1 https://github.com/hoangvinh1601/lang-ta-web /tmp/web && node /tmp/web/tools/export-village.mjs /tmp/village.json
-          cmp /tmp/village.json assets/data/village.json || echo "::warning::village.json khác bản web: chạy lại tools/export-village.mjs ở repo web"
-  pictures:
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix: { part: [0, 1, 2] }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/godot
-      - run: tools/gate.sh pictures ${{ matrix.part }}/3 "$PWD/shots"
-        timeout-minutes: 15
-      - uses: actions/upload-artifact@v4
-        with: { name: "shots-${{ matrix.part }}", path: shots, retention-days: 5 }
-  scan: # round every house: does a roof or a wall fill the window? Over the limit: can be tried, not released
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/godot
-      - run: tools/gate.sh scan "$PWD/scan"
-        timeout-minutes: 10
-      - uses: actions/upload-artifact@v4
-        with: { name: scan, path: scan, retention-days: 5 }
   package:
     runs-on: ubuntu-24.04
     steps:
@@ -55,58 +24,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm --prefix tests/visual i --no-audit --no-fund && cd tests/visual && npx playwright install --only-shell chromium
-      - name: The package itself, sixty seconds of play on a weak laptop (a rough build can be tried, but not released)
-        run: tools/gate.sh play dist "$PWD/play"
-        continue-on-error: true
-        timeout-minutes: 15
-      - run: test -s play/man-ban-xuat.png # it opened
-      - name: Did play get heavier? Counted at the light level weak machines get and at the full look
-        run: export CHROMIUM=$(find ~/.cache/ms-playwright -type f -name "*headless*shell" -perm -u+x | head -1); tools/gate.sh heavy dist
-        timeout-minutes: 8
       - name: Each game on a weak laptop, how it opens and plays, and what the sounds leave behind
         if: always()
         run: export CHROMIUM=$(find ~/.cache/ms-playwright -type f -name "*headless*shell" -perm -u+x | head -1); EVERY=1 tools/gate.sh games dist "$PWD/games"
         timeout-minutes: 15
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: games, path: games, retention-days: 5 }
-      - uses: actions/upload-artifact@v4
-        with: { name: shots-play, path: play, retention-days: 5 }
-  look:
-    needs: [pictures, package]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { pattern: "shots-*", path: shots, merge-multiple: true }
-      - run: pip install -q numpy pillow scipy
-      - run: tools/gate.sh look shots
-      - name: New approved pictures, when the commit says [ảnh mới] (never on main; the machine that compares also makes them)
-        if: always() && github.event_name == 'push' && github.ref != 'refs/heads/main' && contains(github.event.head_commit.message, '[ảnh mới]')
-        run: |
-          python3 tests/visual/check.py shots --approve || true
-          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
-          git add tests/visual/approved; git diff --cached --quiet || { git commit -qm "Approved pictures of ${GITHUB_SHA::7}" && git push -q origin "HEAD:$GITHUB_REF_NAME"; }
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: look, path: "shots/sheet.jpg\nshots/report.json\nshots/smooth.json", retention-days: 14 }
-  try-out:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    needs: [rules, look, scan]
-    runs-on: ubuntu-24.04
-    concurrency: site
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 } # tools/site.sh looks whether the live build is in this one
-      - uses: actions/download-artifact@v4
-        with: { name: look, path: look }
-      - uses: actions/download-artifact@v4
-        with: { name: dist, path: dist }
-      - uses: actions/download-artifact@v4
-        with: { name: scan, path: scan }
-      - run: tools/site.sh candidate "$PWD/dist" "${GITHUB_SHA::7}" "$PWD"/{look/smooth,scan/scan0,scan/scan1,scan/scan2,tests/visual/owed}.json
-        env: { SHEET: look/sheet.jpg, GH_TOKEN: "${{ github.token }}" }

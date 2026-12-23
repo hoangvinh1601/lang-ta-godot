@@ -63,6 +63,13 @@ jobs:
       - name: Did play get heavier? Counted at the light level weak machines get and at the full look
         run: export CHROMIUM=$(find ~/.cache/ms-playwright -type f -name "*headless*shell" -perm -u+x | head -1); tools/gate.sh heavy dist
         timeout-minutes: 8
+      - name: Each game on a weak laptop, how it opens and plays, and what the sounds leave behind
+        if: always()
+        run: export CHROMIUM=$(find ~/.cache/ms-playwright -type f -name "*headless*shell" -perm -u+x | head -1); tools/gate.sh games dist "$PWD/games"
+        timeout-minutes: 15
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: games, path: games, retention-days: 5 }
       - uses: actions/upload-artifact@v4
         with: { name: shots-play, path: play, retention-days: 5 }
   look:

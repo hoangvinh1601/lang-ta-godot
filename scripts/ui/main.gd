@@ -365,10 +365,10 @@ func _process(dt: float) -> void:
 
 
 func _steer(dt: float) -> void:
-	if Input.is_key_pressed(KEY_Q): arena.yaw += dt * 2.2
-	if Input.is_key_pressed(KEY_E): arena.yaw -= dt * 2.2
-	var fwd: float = (1.0 if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP) else 0.0) - (1.0 if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN) else 0.0) - stick.value.y
-	var side: float = (1.0 if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT) else 0.0) - (1.0 if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT) else 0.0) + stick.value.x
+	if Input.is_physical_key_pressed(KEY_Q): arena.yaw += dt * 2.2
+	if Input.is_physical_key_pressed(KEY_E): arena.yaw -= dt * 2.2
+	var fwd: float = (1.0 if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP) else 0.0) - (1.0 if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN) else 0.0) - stick.value.y
+	var side: float = (1.0 if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT) else 0.0) - (1.0 if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT) else 0.0) + stick.value.x
 	var fx := sin(arena.yaw)
 	var fz := cos(arena.yaw) # right = (-fz, fx)
 	session.move(fx * fwd - fz * side, fz * fwd + fx * side)
@@ -378,8 +378,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not arena:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_SPACE: session.place()
-		if event.keycode == KEY_V: arena.first_person = not arena.first_person
+		if event.physical_keycode == KEY_SPACE: session.place()
+		if event.physical_keycode == KEY_V: arena.first_person = not arena.first_person
 	if event is InputEventScreenDrag:
 		arena.yaw -= event.relative.x * 0.008
 

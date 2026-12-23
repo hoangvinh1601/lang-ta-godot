@@ -1,10 +1,10 @@
-"""Puts web/guard.js (a copy of lang-ta-web/src/guard.js) and web/glue.js into the page head of the browser build.
-Run after changing either file: python3 tools/page_head.py"""
+"""Puts web/guard.js and web/keys.js (copies of lang-ta-web/src/) and web/glue.js into the page head of the browser build.
+Run after changing any of them: python3 tools/page_head.py"""
 import re, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 def small(f): # without the comment lines
     return "\n".join(l for l in (root / "web" / f).read_text().splitlines() if not l.strip().startswith("//"))
-head = "<style>html,body{background:#8fd8ff}</style><script>%s</script><script>%s</script>" % (small("guard.js"), small("glue.js"))
+head = "<style>html,body{background:#8fd8ff}</style>" + "".join("<script>%s</script>" % small(f) for f in ["guard.js", "keys.js", "glue.js"])
 cfg = root / "export_presets.cfg"
 text = cfg.read_text()
 line = 'html/head_include="%s"\n' % head.replace("\\", "\\\\").replace('"', '\\"')

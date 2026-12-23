@@ -24,3 +24,9 @@
   G.getParameter = function (p) { return p === 3089 ? !!this.ltScissor : p === 36006 ? this.ltTarget || null : get.call(this, p); };
   HTMLCanvasElement.prototype.getContext = function (t, a) { return open.call(this, t, /webgl/.test(t) ? Object.assign({}, a, { powerPreference: 'default', preserveDrawingBuffer: false }) : a); };
 })();
+// Quiet while the tab is hidden.
+(function () {
+  var all = [], make = window.AudioContext; if (!make) return;
+  window.AudioContext = new Proxy(make, { construct: function (T, a) { var c = new T(...a); all.push(c); return c; } });
+  document.addEventListener('visibilitychange', function () { all.forEach(function (c) { if (c.state !== 'closed') (document.hidden ? c.suspend() : c.resume()); }); });
+})();

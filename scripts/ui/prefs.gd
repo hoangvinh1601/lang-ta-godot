@@ -99,12 +99,6 @@ func _process(dt: float) -> void:
 		if _late >= 3 and level > 0: _late = 0; _set_level(level - 1)
 
 
-func _notification(what: int) -> void:
-	if OS.has_feature("web"): return
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT: Engine.max_fps = 15 # another window is in use
-	elif what == NOTIFICATION_APPLICATION_FOCUS_IN: Engine.max_fps = 60
-
-
 ## Shadows need their own shaders, so whether there are any is settled when a scene opens; a drop in level turns them off.
 func shadows() -> bool:
 	return data.quality != "thap" and _start_level > 1 and level > 1

@@ -3,7 +3,7 @@ extends Control
 ## Same rules as the web build's village screen, on the shared life save (scripts/game/life.gd).
 
 const Life := preload("res://scripts/game/life.gd")
-const Style := preload("res://scripts/ui/style.gd")
+const Style := preload("res://scripts/render/style.gd")
 const Popup_ := preload("res://scripts/ui/popup.gd")
 const Interior := preload("res://scripts/village/interior.gd")
 const Todo := preload("res://scripts/village/todo.gd")
@@ -327,7 +327,7 @@ func quiz(q: Dictionary, title: String, intro: String) -> void:
 			var r := Jobs.answer_quiz(view.data, life, q, i); _save()
 			for k in buttons.size(): buttons[k].modulate = Color("#8fe08f") if k == q.answer else Color("#ffb0a8")
 			_row("Hay quá! Được %d xu." % r.xu if r.ok else "Chưa đúng rồi, câu đúng tô xanh. Thử lần khác nha!"))
-		buttons.append(b); list.add_child(b)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; buttons.append(b); list.add_child(b)
 	_close_button()
 
 

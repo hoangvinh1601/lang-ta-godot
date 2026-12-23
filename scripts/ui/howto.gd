@@ -1,7 +1,7 @@
 extends RefCounted
 ## What each game tells the player: its button, a one-line hint (HINT_3D: on the board played by hand), and the "Cách chơi" card shown before a real-time game.
 
-const Style := preload("res://scripts/ui/style.gd")
+const Style := preload("res://scripts/render/style.gd")
 const Popup_ := preload("res://scripts/ui/popup.gd")
 const Modes := preload("res://scripts/core/modes.gd")
 const BUTTON := {"keo-co": "Kéo!", "nem-con": "Ném!", "nhay-day": "Nhảy!"}

@@ -2,7 +2,7 @@ extends Control
 ## What every game on the screen has: the way out, a line about whose turn it is, a line about what to do, and when it is
 ## over who won, everybody's points, the reward, once more or back to the village.
 
-const Style := preload("res://scripts/ui/style.gd")
+const Style := preload("res://scripts/render/style.gd")
 const Fit := preload("res://scripts/ui/fit.gd")
 const Modes := preload("res://scripts/core/modes.gd")
 const LOOK := 1.4 # seconds to see how it ended before the result comes up

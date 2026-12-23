@@ -1,6 +1,6 @@
 extends Node3D
 ## The villagers: who they are, where their day takes them, what they say. And your own body, which the view moves.
-const Avatar := preload("res://scripts/ui/avatar.gd")
+const Avatar := preload("res://scripts/game/avatar.gd")
 const Look := preload("res://scripts/village/people_look.gd")
 const Clay := preload("res://scripts/render/clay.gd")
 const World := preload("res://scripts/village/world.gd")
@@ -97,7 +97,7 @@ func activity(n: Dictionary) -> Dictionary: return Walk.activity(n, t)
 
 func _label(parent: Node3D, y: float, size := 46) -> Label3D:
 	var l := Label3D.new(); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true
-	l.font = preload("res://scripts/ui/style.gd").font(800); l.font_size = size; l.outline_size = 14; l.modulate = Color("#3b2412"); l.outline_modulate = Color("#fff8e1")
+	l.font = preload("res://scripts/render/style.gd").font(800); l.font_size = size; l.outline_size = 14; l.modulate = Color("#3b2412"); l.outline_modulate = Color("#fff8e1")
 	l.width = 520; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.position.y = y; l.pixel_size = 0.0055
 	parent.add_child(l)
 	return l

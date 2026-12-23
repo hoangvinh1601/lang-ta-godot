@@ -13,9 +13,9 @@ const YardScreen := preload("res://scripts/ui/yard_screen.gd")
 const VillageScreen := preload("res://scripts/ui/village_screen.gd")
 const Lesson := preload("res://scripts/ui/lesson.gd")
 const Creator := preload("res://scripts/ui/creator.gd")
-const Avatar := preload("res://scripts/ui/avatar.gd")
+const Avatar := preload("res://scripts/game/avatar.gd")
 const Page := preload("res://scripts/ui/page.gd")
-const Style := preload("res://scripts/ui/style.gd")
+const Style := preload("res://scripts/render/style.gd")
 const Fit := preload("res://scripts/ui/fit.gd")
 const PrefsScript := preload("res://scripts/ui/prefs.gd")
 const Life := preload("res://scripts/game/life.gd")
@@ -92,7 +92,10 @@ func _page(title: String, back: Callable, back_text := "‹ Về") -> VBoxContai
 ## The village behind a menu: one small picture of it, taken as you leave, not the village itself drawn all the while.
 func _backdrop() -> Control:
 	if village_screen and village_screen.is_inside_tree() and DisplayServer.get_name() != "headless":
-		var im := get_viewport().get_texture().get_image(); var w := im.get_width() * 40 / im.get_height(); im.resize(w, 40, Image.INTERPOLATE_TRILINEAR); im.resize(w * 8, 320, Image.INTERPOLATE_CUBIC); _still = ImageTexture.create_from_image(im)
+		var im := get_viewport().get_texture().get_image()
+		while im.get_height() > 60: im.shrink_x2() # out of focus: small, then larger again in soft steps
+		for k in 3: im.resize(im.get_width() * 2, im.get_height() * 2, Image.INTERPOLATE_BILINEAR)
+		_still = ImageTexture.create_from_image(im)
 	if _still == null: return Style.background()
 	var t := TextureRect.new(); t.texture = _still; t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; t.modulate = Color(0.78, 0.86, 0.8)
 	return t
@@ -120,10 +123,18 @@ func lesson() -> void:
 	var l := Lesson.new(pick.game); l.closed.connect(func(): ways(pick.game)); _swap(l)
 
 
-func _segment(box: Container, label: String, key: String, options: Array) -> void:
-	box.add_child(Style.label(label)); var row := HBoxContainer.new(); var group := ButtonGroup.new(); box.add_child(row)
+## A question and its answer on one row where there is room, or the answer under it.
+func _ask(box: Container, words: String, answer: Control) -> void:
+	var l := Style.label(words); answer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if words.length() > 20 or Fit.narrow(box): box.add_child(l); box.add_child(answer); return
+	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 12); l.custom_minimum_size.x = 160; l.size_flags_horizontal = Control.SIZE_FILL; l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(l); row.add_child(answer); box.add_child(row)
+
+
+func _segment(box: Container, words: String, key: String, options: Array) -> void:
+	var row := HFlowContainer.new(); var group := ButtonGroup.new()
 	for o in options:
 		var b := Style.button(o[1], func(): pick[key] = o[0]); b.toggle_mode = true; b.button_group = group; b.button_pressed = pick[key] == o[0]; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(b)
+	_ask(box, words, row)
 
 
 ## How to play it: only what makes a difference in this game and this way of playing.
@@ -135,7 +146,7 @@ func setup(way: String) -> void:
 	if Modes.GAMES[pick.game].kind == "board": _segment(box, "Bàn chơi", "paper", [[false, "Bàn 3D, tay bốc"], [true, "Bàn giấy"]])
 	var levels: Array = Modes.TUG_LEVELS if pick.game == "keo-co" else Modes.LEVELS; pick.level = mini(pick.level, levels.size())
 	_segment(box, "Máy chơi", "level", range(levels.size()).map(func(i): return [i + 1, levels[i]]))
-	box.add_child(Style.label("Tên của bạn")); var name_in := Style.field(player_name, "Tên của bạn"); name_in.max_length = 16; name_in.text_changed.connect(func(t): player_name = t.strip_edges() if t.strip_edges() != "" else "Bạn"); box.add_child(name_in)
+	var name_in := Style.field(player_name, "Tên của bạn"); name_in.max_length = 16; name_in.text_changed.connect(func(t): player_name = t.strip_edges() if t.strip_edges() != "" else "Bạn"); _ask(box, "Tên của bạn", name_in)
 	box.add_child(Style.button("Chơi với máy", start, true))
 	if server_url != "" and pick.game == "caro": _online_setup(box)
 

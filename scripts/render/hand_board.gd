@@ -112,8 +112,8 @@ func show_state(state: Dictionary, _team: int, dt: float) -> void:
 	_shake = maxf(0.0, _shake - dt * 2.0)
 	aim(Vector3(0, TOP + (4.2 if oaq else 4.9), 5.6 if oaq else 6.2), Vector3(0, TOP, 0.2 if oaq else 0.4), _corners + [Vector3(0, TOP + 1.6, _across.position.z)], true)
 	cam.h_offset += sin(_t * 70.0) * _shake * 0.2; var size := get_viewport().get_visible_rect().size
-	mine.reach(cam.project_position(size * Vector2(0.62, 1.3), cam.position.distance_to(mine.position) * 0.62)); _their_arm() # your shoulder is yours: under the window
-	for l in [_tag] + _heaps.values().map(func(h): return h.tag): l.pixel_size = 0.8 / size.y # as large as the words on the screen, whatever its shape
+	mine.reach(cam.project_position(size * Vector2(0.62, 1.3), cam.position.distance_to(mine.position) * 0.5)); _their_arm() # your shoulder is yours: under the window
+	for l in [_tag] + _heaps.values().map(func(h): return h.tag): l.pixel_size = 0.52 / size.y # as large as the words on the screen, whatever its shape
 
 
 ## The other hand hangs on the villager's own shoulder: the arm on that side is folded away, or there would be three.
@@ -263,7 +263,7 @@ func _oaq_board() -> void:
 	_stones = _pebbles(80, Color("#9a9aa3"), Vector3.ZERO)
 	for q in [0, 6]: var s := SphereMesh.new(); s.radius = 0.36; s.height = 0.6; s.radial_segments = 7; s.rings = 4; _bigs.append(mesh(s, Clay.mat(Color("#5f5f68")), _pit(q) + Vector3(0, 0.32, -0.75)))
 	for t in [1, 2]:
-		var at := Vector3(-4.9, TOP, 2.25) if t == 1 else Vector3(4.9, TOP, -2.25); var tag := _label(); tag.position = at + Vector3(1.5, 0.25, 0) * (1 if t == 1 else -1); tag.visible = true; tag.modulate = Color("#1f5fb8") if t == 1 else Color("#b8322a")
+		var at := Vector3(-4.9, TOP, 2.35) if t == 1 else Vector3(4.9, TOP, -2.45); var tag := _label(); tag.position = at + Vector3(1.5, 0.25, 0) * (1 if t == 1 else -1); tag.visible = true; tag.modulate = Color("#1f5fb8") if t == 1 else Color("#b8322a")
 		_heaps[t] = {"stones": _pebbles(70, Color("#8d8d96"), at), "tag": tag}
 
 
@@ -282,7 +282,7 @@ func _oaq_lay() -> void:
 	_stones.visible_instance_count = k
 	for j in 2: _bigs[j].visible = _shown.big.get(j * 6, 0) > 0
 	for t in [1, 2]:
-		var heap: MultiMesh = _heaps[t].stones; heap.visible_instance_count = mini(70, _shown.score[t]); _heaps[t].tag.text = "%s: %d điểm" % ["Bạn" if t == 1 else "Máy", _shown.score[t]]
+		var heap: MultiMesh = _heaps[t].stones; heap.visible_instance_count = mini(70, _shown.score[t]); _heaps[t].tag.text = "%s: %d" % ["Bạn" if t == 1 else "Máy", _shown.score[t]]
 		for i in heap.visible_instance_count: var a := i * 2.4; var r := 0.1 + (i % 9) * 0.06; heap.set_instance_transform(i, Transform3D(Basis(), Vector3(cos(a) * r, 0.1 + i / 9 * 0.1, sin(a) * r)))
 
 

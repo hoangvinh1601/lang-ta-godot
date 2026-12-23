@@ -4,9 +4,9 @@ extends Node3D
 
 const Action := preload("res://scripts/games/action.gd")
 const Clay := preload("res://scripts/render/clay.gd")
-const Avatar := preload("res://scripts/ui/avatar.gd")
+const Avatar := preload("res://scripts/game/avatar.gd")
 const Look := preload("res://scripts/village/people_look.gd")
-const Style := preload("res://scripts/ui/style.gd")
+const Style := preload("res://scripts/render/style.gd")
 const HowTo := preload("res://scripts/ui/howto.gd")
 const GRASS := Color("#9dcf5e") # the village's
 const SHIRT := {1: 0x2f80ed, 2: 0xeb4b3d}
@@ -41,16 +41,17 @@ func aim(from: Vector3, to: Vector3, more: Array = [], rise := false) -> void:
 	if low and low.visible: # in the corner of a low window, else along the bottom
 		if low.anchor_left == 1.0: free.end.x = minf(free.end.x, low.position.x)
 		else: free.end.y = minf(free.end.y, low.position.y)
-	var wide := tall * free.size.x / size.y; var up := tall * maxf(0.15, 1.0 - 2.0 * free.position.y / size.y); var down := tall * maxf(0.15, 2.0 * free.end.y / size.y - 1.0)
+	var wide := tall * free.size.x / size.y; var high := tall * free.size.y / size.y
 	for c in people.values(): more = more + [c.position + Vector3(-0.8, 2.2, 0), c.position + Vector3(0.8, 0, 0)]
-	var least := from.distance_to(to); var d := (from - to).normalized(); var far := _back(d, to, more, wide, up, down, least)
-	if rise and far > least: d.y *= far / least; d = d.normalized(); far = _back(d, to, more, wide, up, down, least)
-	cam.position = to + d * far; cam.look_at(to); cam.h_offset = far * tall * (size.x - free.size.x) / size.y # to the middle of what is free
+	var least := from.distance_to(to); var d := (from - to).normalized(); var at := (free.get_center() - size / 2.0) * Vector2(2, -2) * tall / size.y # the middle of what is free
+	var far := _back(d, to, more, wide, high, at, least)
+	if rise and wide < high and far > least: d.y *= far / least; d = d.normalized(); far = _back(d, to, more, wide, high, at, least)
+	cam.position = to + d * far; cam.look_at(to); cam.h_offset = -at.x * far; cam.v_offset = -at.y * far
 
 
-func _back(d: Vector3, to: Vector3, points: Array, wide: float, up: float, down: float, least: float) -> float:
+func _back(d: Vector3, to: Vector3, points: Array, wide: float, high: float, at: Vector2, least: float) -> float:
 	var side := Vector3(d.z, 0, -d.x).normalized(); var over := d.cross(side); var far := least
-	for q: Vector3 in points: var p := q - to; far = maxf(far, p.dot(d) + maxf(absf(p.dot(side)) / wide, maxf(p.dot(over) / up, -p.dot(over) / down)))
+	for q: Vector3 in points: var p := q - to; var near := p.dot(d); far = maxf(far, near + maxf(absf(p.dot(side) + at.x * near) / wide, absf(p.dot(over) + at.y * near) / high))
 	return far
 
 

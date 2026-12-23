@@ -19,7 +19,7 @@ func _init(skin: Color, sleeve: Color) -> void:
 		_put(_cap(0.078, 0.4 if i in [1, 2] else 0.34), m, Vector3(0, 0, -0.15), knuckle).rotation.x = PI / 2
 	_put(_cap(0.088, 0.36), m, Vector3(0.36, -0.03, -0.08), self).rotation = Vector3(PI / 2, -0.7, 0)
 	var cuff := CylinderMesh.new(); cuff.top_radius = 0.23; cuff.bottom_radius = 0.25; cuff.height = 0.16; cuff.radial_segments = 14; _put(cuff, Clay.mat(sleeve.lightened(0.45)), Vector3(0, 0.02, 0.44), self).rotation.x = PI / 2
-	var arm := CylinderMesh.new(); arm.top_radius = 0.22; arm.bottom_radius = 0.17; arm.height = 1.0; arm.radial_segments = 12; _sleeve = _put(arm, Clay.mat(sleeve), Vector3.ZERO, self); _sleeve.top_level = true
+	var arm := CylinderMesh.new(); arm.top_radius = 0.26; arm.bottom_radius = 0.19; arm.height = 1.0; arm.radial_segments = 12; _sleeve = _put(arm, Clay.mat(sleeve), Vector3.ZERO, self); _sleeve.top_level = true
 	_shade = Clay.disc(1.3); _shade.top_level = true; add_child(_shade)
 
 

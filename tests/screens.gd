@@ -70,7 +70,7 @@ func press(text: String) -> bool:
 func look(what: String) -> void:
 	name = what; await wait(0.2); var view := Rect2(Vector2.ZERO, root.get_visible_rect().size).grow(1.0); var seen := []
 	for c in root.find_children("*", "Control", true, false):
-		if not c.is_visible_in_tree() or not (c is Label or c is BaseButton or c is LineEdit) or c.size.x < 2 or c.modulate.a < 0.1 or "text" in c and c.text == "" and c is Label: continue
+		if not c.is_visible_in_tree() or not (c is Label or c is BaseButton or c is LineEdit or c is TextEdit) or c.size.x < 2 or c.modulate.a < 0.1 or "text" in c and c.text == "" and c is Label: continue
 		var r: Rect2 = c.get_global_rect(); var cut := false; var q: Node = c.get_parent()
 		while q: cut = cut or q is ScrollContainer and not q.get_global_rect().encloses(r); q = q.get_parent()
 		var id: String = (c.text.left(28).replace("\n", " ") if "text" in c else "") + " " + c.get_class()
@@ -79,6 +79,8 @@ func look(what: String) -> void:
 		if not c is Label: check(minf(r.size.x, r.size.y) >= FINGER, "nhỏ hơn đầu ngón tay: %s %s" % [id, r.size])
 		if c is Button and c.autowrap_mode != TextServer.AUTOWRAP_OFF: # its words fit in it
 			var need: Vector2 = c.get_theme_font("font").get_multiline_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24, c.get_theme_font_size("font_size")); check(need.y <= r.size.y, "chữ tràn nút: %s cần %d, có %d" % [id, need.y, r.size.y])
+		if c is LineEdit or c is TextEdit: # dark on light, the hint in it too
+			var paper: Color = c.get_theme_stylebox("normal").bg_color; for k in ["font_color", "font_placeholder_color"]: check(paper.get_luminance() - paper.blend(c.get_theme_color(k)).get_luminance() > 0.35, "chữ khó đọc trong ô nhập: %s" % k)
 		if "text" in c and c.text != "": check(c.get_theme_font_size("font_size") >= 14, "chữ nhỏ: %s" % id)
 		seen.append([c, r, id])
 	for x in seen: # words or buttons lying on each other; a panel in the middle may cover what is behind it
@@ -151,6 +153,8 @@ func menus() -> void:
 	# an invitation ends when you walk away from it
 	if button("Chơi Caro với Tí Lém"):
 		name = "lời mời"; await there_and_back(func(): await press("Chơi Caro với Tí Lém"); await side("Nhân vật"); await wait(2.0); check(main.screen is Control and button("Xong") != null, "bị kéo khỏi màn nhân vật"); await press("‹ Về làng"); await wait(2.0))
+	name = "bảng trong làng"; var h = main.village_screen.hud; var D: Dictionary = main.village_node.data; h.life.home = {"kind": "rent", "at": 0.0, "decor": {"giua": "ban-ghe"}}
+	h.home_panel(); await look("nha"); h.bag(D.NPCS.filter(func(n): return n.get("shop", false))[0]); await look("cho"); h.quiz(h.Jobs.song_quiz(D), "Hát đối", "Liền chị hát: {first}"); await look("hat-doi"); h.panel.visible = false; h.life.home = null
 	# catching fish: the green part is there, and stopping in it catches
 	name = "bắt cá"; var hud = main.village_screen.hud; hud.catch_panel(); await look("bat-ca"); var z: Array = main.village_node.data.CATCH_ZONE; var fish: int = _fish(); var t := 0
 	while t < 600 and not (hud._swing > z[0] + 0.06 and hud._swing < z[1] - 0.06): await process_frame; t += 1
@@ -168,6 +172,7 @@ func games() -> void:
 		else: main.ways("caro")
 		await look("caro-chon"); check(button("Đơn đối kháng") != null, "Tí Lém rủ ra sân mà không chọn được sân")
 		await press("Đơn truyền thống"); await look("caro-dat"); await press("Chơi với máy"); await caro(); await home("caro"))
+	await there_and_back(func(): await press("Trò chơi"); await press("Kéo co"); await press("Đấu đội"); await look("keo-co-dat"); await press("‹ Về"); await press("‹ Về làng"))
 	for style in ["Đơn đối kháng", "Team đối kháng"]:
 		await there_and_back(func(): await enter("Caro", style); await look("san-caro" + ("-doi" if style[0] == "T" else "")); await yard_walk(); await press("‹"))
 	for q in [["Ô ăn quan", "Bàn 3D"], ["Cờ gánh", "Bàn 3D"], ["Ô ăn quan", "Bàn giấy"], ["Cờ gánh", "Bàn giấy"]]:
@@ -259,5 +264,7 @@ func action(game: String, whole: bool) -> void:
 			"nem-con" when s.ball.is_empty() and y.Action.current(y.g).id == "me" and y._power > 0.52 and y._power < 0.57: await press("Ném!")
 			"nhay-day" when fmod(s.phase, 1.0) > 0.82 and not s.air.get("me", 0.0) > 0 and not s.out.get("me", false): await press("Nhảy!")
 			"keo-co" when fmod(s.beat, 1.0) > 0.93 and s.pause <= 0.0 and not y.pull_btn.disabled: await press("Kéo!")
+	if not whole: # nobody stands behind a button or a line of words
+		for p in y.people.values(): var c: Vector2 = y.cam.unproject_position(p.position + Vector3(0, 1.0, 0)); check(main.screen.stage.get_global_rect().has_point(c) and not y.low.get_global_rect().has_point(c), "người chơi bị nút hay chữ che ở %s" % c)
 	if whole: check(y.g.over, "chưa hết ván"); await home(tag)
 	else: await press("‹")

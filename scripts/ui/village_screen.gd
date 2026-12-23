@@ -3,12 +3,12 @@ extends Control
 ## once and kept: a menu or a game takes it out of the picture (nothing of it is drawn or moves then) and it comes back as
 ## it was left. Whatever changed on this device meanwhile (xu won, a new look, everything wiped) is read again on the way back.
 
-const Style := preload("res://scripts/ui/style.gd")
+const Style := preload("res://scripts/render/style.gd")
 const Fit := preload("res://scripts/ui/fit.gd")
 const Popup_ := preload("res://scripts/ui/popup.gd")
 const Joystick := preload("res://scripts/ui/joystick.gd")
 const VillageView := preload("res://scripts/village/village_view.gd")
-const VillageUI := preload("res://scripts/village/village_ui.gd")
+const VillageUI := preload("res://scripts/ui/village_ui.gd")
 const Minimap := preload("res://scripts/village/minimap.gd")
 
 signal menu

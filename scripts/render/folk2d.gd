@@ -5,7 +5,7 @@ extends RefCounted
 const Oaq := preload("res://scripts/games/oaq.gd")
 const Ganh := preload("res://scripts/games/ganh.gd")
 const ItemDraw := preload("res://scripts/render/item_draw.gd")
-const Style := preload("res://scripts/ui/style.gd")
+const Style := preload("res://scripts/render/style.gd")
 const INK := Style.INK
 const WOOD := Color("#f0dcae")
 const SUN := Style.SUN

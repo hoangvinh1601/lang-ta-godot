@@ -6,7 +6,7 @@ func _init():
 	var P = load("res://scripts/ui/prefs.gd").new(); root.add_child(P)
 	v.prefs = P
 	root.add_child(v)
-	var ui = load("res://scripts/village/village_ui.gd").new(); ui.view = v; ui.prefs = P; root.add_child(ui)
+	var ui = load("res://scripts/ui/village_ui.gd").new(); ui.view = v; ui.prefs = P; root.add_child(ui)
 	for i in 30:
 		await process_frame
 	print("village ok: colliders ", v.data.COLLIDERS.size(), " npcs ", v.folk.npcs.size(), " anim ", v.anim != null, " player at ", v.pos)

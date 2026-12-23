@@ -4,7 +4,7 @@ extends Control
 const Folk := preload("res://scripts/render/folk2d.gd")
 const Oaq := preload("res://scripts/games/oaq.gd")
 const Ganh := preload("res://scripts/games/ganh.gd")
-const Style := preload("res://scripts/ui/style.gd")
+const Style := preload("res://scripts/render/style.gd")
 const TIME := {"pick": 0.9, "drop": 0.5, "eat": 1.4, "end": 1.2}
 
 signal closed

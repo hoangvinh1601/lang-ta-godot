@@ -2,7 +2,7 @@ extends Control
 ## A menu page: a bar with the way back and the title, and under it a cream panel that is never wider than the window and
 ## scrolls when it is taller. What the page holds goes into `box`.
 
-const Style := preload("res://scripts/ui/style.gd")
+const Style := preload("res://scripts/render/style.gd")
 const Scroll := preload("res://scripts/ui/scroll.gd")
 
 var box: VBoxContainer

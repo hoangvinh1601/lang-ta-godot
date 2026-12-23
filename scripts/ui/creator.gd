@@ -2,12 +2,12 @@ extends Control
 ## Character creator, the same choices as the web build: a turning 3D preview on the left,
 ## tabs of options and colours on the right. "Xong" saves and emits done(avatar).
 
-const Avatar := preload("res://scripts/ui/avatar.gd")
+const Avatar := preload("res://scripts/game/avatar.gd")
 const Look := preload("res://scripts/village/people_look.gd")
 const Clay := preload("res://scripts/render/clay.gd")
 const Scroll := preload("res://scripts/ui/scroll.gd")
 const Fit := preload("res://scripts/ui/fit.gd")
-const Style := preload("res://scripts/ui/style.gd")
+const Style := preload("res://scripts/render/style.gd")
 
 signal done(avatar: Dictionary)
 signal closed ## back without keeping anything

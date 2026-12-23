@@ -4,7 +4,7 @@ extends Control
 
 const Folk := preload("res://scripts/render/folk2d.gd")
 const Turn := preload("res://scripts/game/turn_game.gd")
-const Style := preload("res://scripts/ui/style.gd")
+const Style := preload("res://scripts/render/style.gd")
 const STEP := {"pick": 0.7, "drop": 0.38, "eat": 1.1, "end": 1.0}
 
 signal moved(move: Dictionary)

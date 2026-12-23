@@ -166,7 +166,7 @@ func _process(dt: float) -> void:
 		n.look_at_from_position(n.position, p1, Vector3.FORWARD if absf((p1 - p0).normalized().y) > 0.99 else Vector3.UP); n.rotate_object_local(Vector3.RIGHT, PI / 2)
 	var mid: float = s.rope; var mv := clampf((mid - a) / maxf(0.01, b - a), 0.0, 1.0)
 	ribbon.position = Vector3(mid, 0.76 - sag * 4.0 * mv * (1.0 - mv) - 0.25, 0)
-	aim(Vector3(0, 4.2, 10.5), Vector3(0, 1, 0)); _shake = maxf(0.0, _shake - dt); cam.h_offset = randf_range(-0.04, 0.04) * _shake * 4.0
+	aim(Vector3(0, 4.2, 10.5), Vector3(0, 1, 0)); _shake = maxf(0.0, _shake - dt); cam.h_offset += randf_range(-0.04, 0.04) * _shake * 4.0
 	_pop_t -= dt; pop.modulate.a = clampf(_pop_t / 0.3, 0.0, 1.0)
 	var hold := Tug.paused(g)
 	pull_btn.disabled = hold or me.slip > 0; brace_btn.disabled = hold

@@ -2,7 +2,7 @@ extends PanelContainer
 ## The pop-up card for one kéo co mini game (ghép ba, xếp gạch, thắt nút). Emits finished(ok) once.
 
 const Minis := preload("res://scripts/games/minis.gd")
-const Style := preload("res://scripts/ui/style.gd")
+const Style := preload("res://scripts/render/style.gd")
 const ITEMS := [["Nón", "#f2c94c"], ["Bánh", "#6fcf97"], ["Cam", "#f2994a"], ["Sen", "#f78fb3"], ["Cá", "#56ccf2"]]
 
 signal finished(ok: bool)

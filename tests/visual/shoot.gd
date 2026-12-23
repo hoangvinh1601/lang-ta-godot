@@ -17,7 +17,7 @@ func _init() -> void:
 	while v == null or not v.open:
 		await process_frame; v = main.village_node
 		if main.prefs: main.prefs.set_process(false) # drawing in software is slow: that must not lower the level the pictures show
-	await _run(60)
+	await _run(420) # until the line about the keys has gone, or a picture shows it half faded
 	var tour: Array = JSON.parse_string(FileAccess.get_file_as_string("res://tests/visual/tour.json"))
 	for i in tour.size():
 		if i % int(part[1]) == int(part[0]): await _spot(main, v, tour[i])

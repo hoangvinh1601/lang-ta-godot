@@ -17,6 +17,7 @@ Lấy `main` mới nhất, làm trên nhánh, đẩy lên. Sửa lỗi thì vi�
 | pictures + look | đồ vật bị cắt mất một phần, nhân vật bị che, chữ hoặc nút lòi ra ngoài hay bị đè, màn hình trống, vẽ quá nặng, hoặc hình khác ảnh đã duyệt |
 | package (Godot) | không xuất được, hoặc gói xuất ra không mở được |
 | smooth | 60 giây đi quanh làng trên máy yếu giả lập bị khựng. Bản khựng vẫn lên được link thử nhưng **không phát hành được** |
+| nặng lên (`tests/perf/play.mjs`) | số lệnh vẽ, tam giác, shader biên dịch lúc đi, lần chờ card tăng quá mức, đo ở mức nhẹ (máy yếu) và mức cao nhất |
 
 Mức cho phép nằm ở `tests/visual/budget.json`, các chỗ đi chụp ở `tests/visual/tour.json`. Không nới mức để cho qua; mức sai thì sửa ở một commit riêng có ghi lý do. Có lỗi hình mới ở chỗ chưa ai chụp thì thêm chỗ đó vào `tour.json`.
 

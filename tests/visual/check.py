@@ -97,6 +97,7 @@ def main():
             if fill > FILL: why.append(f'đồ vật trước mặt che {fill:.0%} màn hình')
             for k in ('draws', 'tris'):
                 if spot[k] > budget[k]: why.append(f'vẽ quá nặng: {k} {spot[k]:.0f}, mức cho phép {budget[k]}')
+        elif i in names or i[4:] not in info['screens'] and i != 'man-ban-xuat': why.append('có ảnh nhưng thiếu số đo: lượt chụp đứt giữa chừng')
         for t in (spot or info['screens'].get(i[4:], {})).get('ui', []): why.append(f'chữ hoặc nút {t}')
         if '@' in i: rows.append((i, i, small, small, why)); fails.update({i: why}); continue
         old = Image.open(old_path).convert('RGB') if os.path.exists(old_path) else None

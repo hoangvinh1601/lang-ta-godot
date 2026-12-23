@@ -1,6 +1,6 @@
 #!/bin/bash
 # The checks of this repo, one by one or all together; CI runs the same lines.
-#   tools/gate.sh rules | pictures <part>/<of> <out> | look <out> | export <folder> | play <folder> <out>
+#   tools/gate.sh rules | pictures <part>/<of> <out> | look <out> | export <folder> | play <folder> <out> | heavy <folder>
 # GODOT names the 4.3 binary (default: godot). A script error in the log fails the step even when Godot exits with 0.
 set -euo pipefail; cd "$(dirname "$0")/.."; G=${GODOT:-godot}
 KNOWN='resources still in use|ObjectDB instances leaked|Parameter "m" is null|MIME type|V-Sync|tex/Bark_|index [0-9]* couldn'
@@ -15,6 +15,7 @@ case ${1:-} in
     run "$G" --headless --path . -s tests/run_tests.gd
     run "$G" --headless --path . --script res://tests/in_the_way.gd -- --off=batch
     run "$G" --headless --path . --fixed-fps 60 -- --smoke
+    "$G" --headless --path . --script tests/shader_kinds.gd -- --max=26 | tail -1
     run "$G" --headless --path . --script tests/folk_smoke.gd
     run screen --resolution 640x360 --script tests/village_smoke.gd ;;
   pictures) import; run screen --fixed-fps 30 --resolution 960x540 --script tests/visual/shoot.gd -- "$3" "$2" ;;
@@ -24,5 +25,6 @@ case ${1:-} in
     "$G" --headless --path . --export-release "Windows Desktop" build/win/LangTa.exe; (cd build/win && zip -q -9 "$OLDPWD/$2/tai-ve/LangTa-Windows.zip" LangTa.exe)
     find "$2" -name '*.import' -delete; test -s "$2/index.pck" ;;
   play) [ -d tests/visual/node_modules ] || npm --prefix tests/visual i --no-audit --no-fund -s; node tests/visual/smooth.mjs "$2" "$3" ;;
+  heavy) for l in 1 3; do LEVEL=$l node tests/perf/play.mjs godot "$2" tests/visual; done ;; # what weak machines get, and the full look
   *) sed -n 2,5p "$0"; exit 2 ;;
 esac

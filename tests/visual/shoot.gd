@@ -15,7 +15,7 @@ func _init() -> void:
 	for f in ["life.json", "avatar.json", "settings.json"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
 	var main: Node = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate(); root.add_child(main)
 	var v = main.village_node
-	while v == null or not v._reveal.is_empty():
+	while v == null or not v._reveal.is_empty() or v._warm_up:
 		await process_frame; v = main.village_node
 		if main.prefs: main.prefs.set_process(false) # drawing in software is slow: that must not lower the level the pictures show
 	await _run(60)

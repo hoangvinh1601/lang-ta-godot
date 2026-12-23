@@ -2,6 +2,7 @@
 // heavier. Counts, not frame rates: this browser draws without a graphics card, so its speed says nothing about a
 // player's, but draw calls, shaders built while walking and calls that wait for the graphics card are the same everywhere.
 //   CHROMIUM=/path/to/chromium node tests/perf/play.mjs web|godot <folder to serve> [folder with node_modules/three]
+//   LEVEL=1 plays at the light level every first visit and every weak machine gets (default 3: the full look).
 // Needs puppeteer-core (and three@0.170.0 for the web build when the CDN is out of reach). The same file is in both repos.
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -15,6 +16,8 @@ const BUDGET = {
   web: { draws: 700, tris: 620e3, programsInPlay: 0, waits: 0, uploadKB: 60, jsMs: 40, opening: 730 },
   godot: { draws: 300, tris: 440e3, programsInPlay: 0, waits: 0, uploadKB: 90, jsMs: 40, opening: 420 },
 }[kind];
+const LEVEL = +(process.env.LEVEL ?? 3), LIGHT = { web: { draws: 530, tris: 470e3 }, godot: { draws: 230, tris: 250e3 } }[kind]; // a weak machine is comfortable with about 200 draws and 250,000 triangles: the Godot build is there, the web build is not yet (481 and 429,000 on 23/12), so only ever lower these
+if (LEVEL < 2) Object.assign(BUDGET, LIGHT);
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml' };
 const server = http.createServer(async (q, r) => {
   const p = decodeURIComponent(q.url.split('?')[0]);
@@ -30,8 +33,8 @@ page.on('request', async (q) => {
   if (three) { try { return q.respond({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: await readFile(join(mods, 'node_modules/three', three[1])) }); } catch { /* use the CDN */ } }
   q.continue();
 });
-await page.evaluateOnNewDocument(() => {
-  localStorage['langta.guard'] = JSON.stringify({ day: new Date().toDateString(), level: 3 }); // full look
+await page.evaluateOnNewDocument((level) => {
+  localStorage['langta.guard'] = JSON.stringify({ day: new Date().toDateString(), level });
   const G = WebGL2RenderingContext.prototype, n = { draws: 0, tris: 0, up: 0, programs: 0, waits: 0 }, frames = (window.perfFrames = []);
   const on = (name, f) => { const o = G[name]; G[name] = function (...a) { f(a); return o.apply(this, a); }; };
   on('drawElements', (a) => { n.draws++; n.tris += a[1] / 3; }); on('drawArrays', (a) => { n.draws++; n.tris += a[2] / 3; });
@@ -41,7 +44,7 @@ await page.evaluateOnNewDocument(() => {
   for (const w of ['readPixels', 'finish', 'getBufferSubData', 'getParameter']) on(w, () => { n.waits++; }); // each one stops the processor until the graphics card has caught up
   const raf = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (f) => raf((t) => { const was = { ...n }, s = performance.now(); f(t); if (n.draws > was.draws || n.programs > was.programs) frames.push({ ms: performance.now() - s, draws: n.draws - was.draws, tris: n.tris - was.tris, up: n.up - was.up, programs: n.programs - was.programs, waits: n.waits - was.waits }); });
-});
+}, LEVEL);
 await page.goto(`http://localhost:${server.address().port}/`);
 await page.evaluate(() => { window.langtaGuard.hold = true; }); // keep the full look: without a graphics card it would step down at once
 if (kind === 'web') {
@@ -57,4 +60,4 @@ const got = { draws: at('draws', 1), tris: Math.round(at('tris', 1)), programsIn
 await browser.close(); server.close();
 let bad = errors.length > 0; for (const e of errors) console.log('ERROR', e);
 for (const k in got) { const over = got[k] > BUDGET[k]; bad ||= over; console.log(`${over ? 'FAIL' : 'ok  '} ${k}: ${got[k]} (at most ${BUDGET[k]})`); }
-console.log(`${play.length} frames of play`); process.exit(bad || play.length < 15 ? 1 : 0);
+console.log(`${play.length} frames of play at level ${LEVEL}`); process.exit(bad || play.length < 15 ? 1 : 0);

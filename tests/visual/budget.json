@@ -12,7 +12,7 @@
   "query": "",
   "saved": {},
   "click": "",
-  "ready": "window.langtaReady",
+  "ready": "window.langtaOpen",
   "p95": 33,
   "worst": 100,
   "late": 3,

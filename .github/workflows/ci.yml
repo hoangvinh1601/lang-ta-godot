@@ -51,6 +51,9 @@ jobs:
         continue-on-error: true
         timeout-minutes: 15
       - run: test -s play/man-ban-xuat.png # it opened
+      - name: Did play get heavier? Counted at the light level weak machines get and at the full look
+        run: export CHROMIUM=$(find ~/.cache/ms-playwright -type f -name "*headless*shell" | head -1); tools/gate.sh heavy dist
+        timeout-minutes: 8
       - uses: actions/upload-artifact@v4
         with: { name: shots-play, path: play, retention-days: 5 }
   look:

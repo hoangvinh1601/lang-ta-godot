@@ -20,10 +20,10 @@ case ${1:-} in
     run screen --resolution 640x360 --script tests/village_smoke.gd ;;
   pictures) import; run screen --fixed-fps 30 --resolution 960x540 --script tests/visual/shoot.gd -- "$3" "$2" ;;
   look) python3 tests/visual/check.py "$2" ;;
-  export) import; rm -rf "$2"; mkdir -p "$2/music" "$2/tai-ve" build/win
+  export) import; rm -rf "$2"; mkdir -p "$2/music" "$2/tai-ve" build/win; touch "$2/.gdignore" # or the editor imports the package into the game, and now and then crashes on it
     "$G" --headless --path . --export-release "Web" "$2/index.html"; cp assets/audio/music/bai-2.mp3 assets/audio/music/bai-4.mp3 "$2/music/"
     "$G" --headless --path . --export-release "Windows Desktop" build/win/LangTa.exe; (cd build/win && zip -q -9 "$OLDPWD/$2/tai-ve/LangTa-Windows.zip" LangTa.exe)
-    find "$2" -name '*.import' -delete; test -s "$2/index.pck" ;;
+    rm "$2/.gdignore"; test -s "$2/index.pck" ;;
   play) [ -d tests/visual/node_modules ] || npm --prefix tests/visual i --no-audit --no-fund -s; node tests/visual/smooth.mjs "$2" "$3" ;;
   heavy) for l in 1 3; do LEVEL=$l node tests/perf/play.mjs godot "$2" tests/visual; done ;; # what weak machines get, and the full look
   *) sed -n 2,5p "$0"; exit 2 ;;

@@ -56,11 +56,6 @@ func refresh() -> void:
 	view.places.mark_houses(life.route.left if life.route else []); Life.save(life)
 
 
-## Leave the village and what you were at is not done.
-func _exit_tree() -> void:
-	if is_instance_valid(view): view.stop_act()
-
-
 func _save() -> void:
 	Life.save(life)
 	if xu.text != "%d xu" % life.xu and xu.text != "":

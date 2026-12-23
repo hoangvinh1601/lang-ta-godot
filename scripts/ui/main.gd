@@ -59,10 +59,6 @@ func _ready() -> void:
 		JavaScriptBridge.eval("window.langtaReady = Math.round(performance.now())")
 
 
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and is_instance_valid(village_screen) and not village_screen.is_inside_tree(): village_screen.free()
-
-
 func _input(e: InputEvent) -> void: Keys.heard(e, get_tree())
 
 
@@ -74,15 +70,13 @@ func _close() -> void:
 ## Shows c in place of whatever is on.
 func _swap(c: Control) -> void:
 	_close()
-	if c is GameScreen and c.outdoors and not village_screen.is_inside_tree(): ui.add_child(village_screen)
+	if c is GameScreen and c.outdoors and village_screen.where == VillageScreen.AWAY: village_screen.turn(VillageScreen.LENT)
 	_put_village_away.call_deferred(); screen = c; c.theme = Style.theme(); ui.add_child(c); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 ## Once the press that opened the screen has been dealt with: it still goes round among the village's buttons.
 func _put_village_away() -> void:
-	if not screen or not village_screen: return
-	if screen is GameScreen and screen.outdoors: village_screen.lend(true)
-	elif village_screen.is_inside_tree(): ui.remove_child(village_screen)
+	if screen and village_screen: village_screen.turn(VillageScreen.LENT if screen is GameScreen and screen.outdoors else VillageScreen.AWAY)
 
 
 ## Back to the village, where you left it.
@@ -93,8 +87,8 @@ func village() -> void:
 		village_screen = VillageScreen.new(prefs)
 		village_screen.menu.connect(home); village_screen.creator.connect(creator); village_screen.settings.connect(func(): settings(village)); village_screen.hud.play_game.connect(ways)
 		village_screen.entered.connect(func(): if not Store.read("avatar") is Dictionary: creator()) # the first time: who are you?
-	if not village_screen.is_inside_tree(): ui.add_child(village_screen)
-	village_screen.lend(false)
+		ui.add_child(village_screen)
+	village_screen.turn(VillageScreen.HERE)
 
 
 # --- menus -------------------------------------------------------------------------------------------

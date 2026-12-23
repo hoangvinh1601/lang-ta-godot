@@ -97,15 +97,19 @@ func _unhandled_key_input(e: InputEvent) -> void:
 
 
 # --- away and back -----------------------------------------------------------------------------------
+## HERE: you are in it. LENT: a game is played out in it, so it stays in the picture without its buttons and without you.
+## AWAY: a menu or an indoor game is on. The buttons wait unseen; taking them out and in again would lay out every word anew.
+enum {HERE, LENT, AWAY}
+var where := HERE
+func turn(to: int) -> void:
+	if to == where: return
+	if where == HERE: view.stop_act()
+	if to == AWAY: remove_child(view)
+	elif where == AWAY: add_child(view); move_child(view, 0)
+	where = to; visible = to == HERE; process_mode = PROCESS_MODE_INHERIT if to == HERE else PROCESS_MODE_DISABLED
+	if to != AWAY: view.lend(to == LENT)
+	if to == HERE: stick.let_go(); _more.visible = false; view.wear(); hud.refresh()
+
+
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_ENTER_TREE and is_node_ready(): _back()
-
-
-func _back() -> void: stick.let_go(); _more.visible = false; view.wear(); hud.refresh()
-
-
-## A game is played out in the village: it stays in the picture, without its buttons and without you.
-func lend(on: bool) -> void:
-	if visible != on: return
-	view.stop_act(); visible = not on; process_mode = PROCESS_MODE_DISABLED if on else PROCESS_MODE_INHERIT; view.lend(on)
-	if not on: _back()
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(view) and not view.get_parent(): view.free()

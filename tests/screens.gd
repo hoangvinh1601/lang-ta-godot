@@ -103,7 +103,7 @@ func first_time() -> void:
 	while not main.village_node.open: await process_frame
 	await look("mo-dau"); await press("Vào làng"); await look("tao-nhan-vat"); check(button("Xong") != null, "lần đầu không mời tạo nhân vật")
 	await press("Nữ" if button("Nữ") else "Dáng nữ"); await press("Xong"); await look("lang")
-	check(main.village_screen.is_inside_tree() and main.village_node.folk.look.body == "nu", "nhân vật mới không vào làng")
+	check(main.village_screen.is_visible_in_tree() and main.village_node.folk.look.body == "nu", "nhân vật mới không vào làng")
 	check(main.village_screen.hud.next.text != "" and main.village_screen.hud.next.is_visible_in_tree(), "không có dòng chỉ việc tiếp theo")
 
 

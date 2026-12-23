@@ -4,7 +4,7 @@ extends Control
 signal cell_tapped(cell: int)
 
 const ItemDraw := preload("res://scripts/render/item_draw.gd")
-const MARGIN := 5.0 # same as ArenaState.MARGIN
+const MARGIN := preload("res://scripts/game/arena_state.gd").MARGIN
 
 var mini := false
 var me := ""

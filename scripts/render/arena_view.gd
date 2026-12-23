@@ -2,7 +2,7 @@ extends Node3D
 ## Cartoon 3D arena built from primitive meshes: bright, rounded, light on low-end phones.
 ## Players are the same Kenney villagers as the village, in team colours; four pieces are Tripo3D models.
 
-const MARGIN := 5.0
+const MARGIN := preload("res://scripts/game/arena_state.gd").MARGIN
 const Look := preload("res://scripts/village/people_look.gd")
 const TEAM := {1: Color("#2f80ed"), 2: Color("#eb4b3d")}
 
@@ -108,9 +108,14 @@ func _place_camera(at: Vector3) -> void:
 		_cam.look_at(Vector3(at.x, 0.5, at.z) + f * 2.0)
 
 
+## The island holds the whole square field, corners too: things lie there and people walk there.
+static func shore(size: int) -> float:
+	return ceilf((size / 2.0 + MARGIN) * sqrt(2.0)) + 1.0
+
+
 func _world() -> void:
 	var c := n / 2.0
-	var r := n / 2.0 + MARGIN + 3.0
+	var r := shore(n)
 	var water := _mesh(_cyl(120, 120, 0.1), Color("#4cc3e8"))
 	water.position = Vector3(c, -0.6, c)
 	var island := _mesh(_cyl(r, r + 1.5, 0.8), Color("#7fd26a"))
@@ -139,7 +144,7 @@ func _world() -> void:
 	for k in 14:
 		var ang := k / 14.0 * TAU
 		var tree := _palm() if k % 3 else _bamboo()
-		tree.position = Vector3(c + cos(ang) * (r - 1), 0, c + sin(ang) * (r - 1))
+		tree.position = Vector3(c + cos(ang) * (r - 0.5), 0, c + sin(ang) * (r - 0.5))
 		add_child(tree)
 	var dinh := Node3D.new()
 	var hall := _mesh(_box(Vector3(3.2, 1.8, 2.4)), Color("#fff0c8"))
@@ -294,11 +299,4 @@ func _cyl(top: float, bottom: float, h: float, seg := 12) -> CylinderMesh:
 	c.bottom_radius = bottom
 	c.height = h
 	c.radial_segments = seg
-	return c
-
-
-func _capsule(r: float, h: float) -> CapsuleMesh:
-	var c := CapsuleMesh.new()
-	c.radius = r
-	c.height = h
 	return c

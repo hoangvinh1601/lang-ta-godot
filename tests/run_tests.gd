@@ -31,7 +31,7 @@ func _init() -> void:
 		"test_rules_same_as_web", "test_oaq_bots_finish", "test_ganh_bots_finish", "test_ai_hard_beats_easy",
 		"test_action_games_finish",
 		"test_tug_beat_beats_mashing", "test_tug_minis_random_and_distinct", "test_tug_harder_bots_win_more", "test_minis_can_be_won",
-		"test_avatar_keeps_only_known_values", "test_undecorate_returns_item", "test_seeds_do_not_come_back", "test_house_opens_when_built",
+		"test_avatar_keeps_only_known_values", "test_undecorate_returns_item", "test_seeds_do_not_come_back", "test_arena_field_is_on_land", "test_house_opens_when_built",
 		"test_camera_same_as_web", "test_camera_keeps_player_in_view", "test_every_look_finds_its_pieces", "test_a_tree_fades_whole",
 		"test_page_carries_its_scripts", "test_walking_is_the_same_as_on_the_web", "test_wipe_leaves_no_name_behind", "test_credits_name_what_must_be_named",
 	]:
@@ -547,3 +547,8 @@ func test_house_opens_when_built() -> void:
 	check(not Jobs.can_enter(D, l, "build", 1001.0), "no walking in while it is being built")
 	check(Jobs.can_enter(D, l, "build", 1001.0 + D.BUILD_SECONDS), "walk in once it stands")
 	check(not Jobs.can_enter(D, l, "rent", 9999.0), "the house for rent is not yours")
+
+
+func test_arena_field_is_on_land() -> void:
+	var View := load("res://scripts/render/arena_view.gd")
+	for n in [9, 15, 19]: check(View.shore(n) > (n / 2.0 + Arena.MARGIN) * sqrt(2.0), "the corners of the field are dry on a board of %d" % n)

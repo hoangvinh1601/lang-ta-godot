@@ -2,7 +2,8 @@ extends Node
 ## Settings, music and sound, kept in user://settings.json. One node under main, reached as Prefs.
 ## Quality "thap" draws the 3D view at 70% and turns shadows off, for weak phones.
 
-const VERSION := "0.2.0"
+## Which build this is: tools/publish.py writes it into the page.
+static var VERSION: String = str(JavaScriptBridge.eval("(document.querySelector('meta[name=ban]') || {}).content || 'đang làm'")) if OS.has_feature("web") else "đang làm"
 const FILE := "user://settings.json"
 const TRACKS := [["bai-1", "Sáo trúc"], ["bai-2", "Làng quê lãng mạn"], ["bai-4", "Mặt hồ chiều"]]
 const SFX := {"step": ["footstep00", "footstep02", "footstep04", "footstep06"], "coin": ["handleCoins", "handleCoins2"],

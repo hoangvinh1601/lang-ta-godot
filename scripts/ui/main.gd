@@ -311,6 +311,7 @@ func play(s) -> void:
 		actions.add_child(drop)
 		root.add_child(actions)
 	else:
+		root.add_child(Style.background()); root.get_child(-1).set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		board = BoardView.new()
 		board.set_anchors_preset(Control.PRESET_FULL_RECT)
 		board.offset_top = 70

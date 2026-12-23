@@ -33,7 +33,7 @@ func _init() -> void:
 		"test_tug_beat_beats_mashing", "test_tug_minis_random_and_distinct", "test_tug_harder_bots_win_more", "test_minis_can_be_won",
 		"test_avatar_keeps_only_known_values", "test_undecorate_returns_item",
 		"test_camera_same_as_web", "test_camera_keeps_player_in_view", "test_every_look_finds_its_pieces", "test_a_tree_fades_whole",
-		"test_page_carries_the_safe_start",
+		"test_page_carries_the_safe_start", "test_wipe_leaves_no_name_behind", "test_credits_name_what_must_be_named",
 	]:
 		_count += 1
 		call(t)
@@ -422,3 +422,19 @@ func test_page_carries_the_safe_start() -> void:
 		var lines := Array(FileAccess.get_file_as_string("res://web/%s.js" % f).split("\n")).filter(func(l): return l.strip_edges() != "" and not l.strip_edges().begins_with("//"))
 		check(lines.size() > 5 and lines.all(func(l): return l in head), "%s.js is in the page head as it is in web/ (run tools/page_head.py)" % f)
 	check(head.count("location.reload") == 1 and "function () { location.reload(); });" in head, "the only reload is the button's")
+
+
+## "Xoá dữ liệu trên máy này" has to take the character too: it holds the name the player typed.
+func test_wipe_leaves_no_name_behind() -> void:
+	Avatar.save({"name": "Bé Na"})
+	check(Avatar.load_saved().name == "Bé Na", "the character is saved")
+	var prefs: Node = load("res://scripts/ui/prefs.gd").new()
+	prefs.wipe(); prefs.free()
+	check(Avatar.load_saved().name == Avatar.DEFAULT.name, "the name is gone after wiping")
+
+
+## CC BY asks for a credit in the game itself, and so do the engine's and the font's licences.
+func test_credits_name_what_must_be_named() -> void:
+	var credits: String = load("res://scripts/ui/main.gd").CREDITS
+	for who in ["Tripo AI", "CC BY 4.0", "Polygon World", "Nunito", "Godot Engine"]:
+		check(who in credits, "%s is named in Ghi công" % who)

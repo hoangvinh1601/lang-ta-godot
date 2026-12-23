@@ -46,8 +46,7 @@ var npcs: Array = []
 var t := 0.0
 var _drag := false
 var _vc_mat: StandardMaterial3D = null
-var _smooth := 0 # seconds in a row at 28 frames or more (browser): after five, the finer shadow map, kept if it slows nothing
-var _was_fps := 0.0
+var _smooth := 0 # seconds in a row at 45 frames or more (browser): after six, the finer shadow map
 var _sun: DirectionalLight3D
 
 
@@ -902,12 +901,8 @@ func _process(dt: float) -> void:
 	_fps_t += dt
 	if _fps_t > 1.0 and OS.has_feature("web"):
 		_fps_t = 0.0
-		var fps := Engine.get_frames_per_second()
-		if _smooth < 5: _smooth = _smooth + 1 if fps >= 28 and _reveal.is_empty() else 0; _was_fps = fps
-		elif _smooth < 12:
-			_smooth += 1
-			if _smooth == 6: RenderingServer.directional_shadow_atlas_set_size(2048, true)
-			elif _smooth == 12 and fps < _was_fps * 0.85: RenderingServer.directional_shadow_atlas_set_size(1024, true) # it costs this machine too much
+		_smooth = _smooth + 1 if Engine.get_frames_per_second() >= 45 or _smooth > 6 else 0
+		if _smooth == 6: RenderingServer.directional_shadow_atlas_set_size(2048, true)
 		var P := Performance
 		JavaScriptBridge.eval("window.langtaFps = %d; window.langtaPerf = %s" % [Engine.get_frames_per_second(), JSON.stringify({"process_ms": P.get_monitor(P.TIME_PROCESS) * 1000.0, "physics_ms": P.get_monitor(P.TIME_PHYSICS_PROCESS) * 1000.0,
 			"draws": P.get_monitor(P.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), "prims": P.get_monitor(P.RENDER_TOTAL_PRIMITIVES_IN_FRAME), "objects": P.get_monitor(P.RENDER_TOTAL_OBJECTS_IN_FRAME), "nodes": P.get_monitor(P.OBJECT_NODE_COUNT),

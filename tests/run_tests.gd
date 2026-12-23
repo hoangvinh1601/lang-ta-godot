@@ -35,7 +35,7 @@ func _init() -> void:
 		"test_camera_same_as_web", "test_camera_keeps_player_in_view", "test_every_look_finds_its_pieces", "test_a_tree_fades_whole",
 		"test_page_carries_its_scripts", "test_walking_is_the_same_as_on_the_web", "test_wipe_leaves_no_name_behind", "test_credits_name_what_must_be_named",
 	]:
-		_count += 1
+		_count += 1; seed(1) # each test draws the same lots every time, whatever ran before it
 		call(t)
 	print("%d tests, %d failed" % [_count, _fails])
 	quit(1 if _fails > 0 else 0)
@@ -386,16 +386,16 @@ func test_tug_harder_bots_win_more() -> void:
 
 
 func test_minis_can_be_won() -> void:
-	var m := Minis.create("ghep")
-	check(Minis.has_move(m.grid), "ghép ba always starts with a move")
-	var tries := 0
-	while not m.done and tries < 200:
-		tries += 1
-		for y in Minis.N3:
-			for x in Minis.N3 - 1:
-				if not m.done and Minis.swap(m, Vector2i(x, y), Vector2i(x + 1, y)) > 0: pass
-				if not m.done and y < Minis.N3 - 1: Minis.swap(m, Vector2i(x, y), Vector2i(x, y + 1))
-	check(m.ok, "ghép ba won by trying swaps")
+	for k in 300: check(Minis.has_move(Minis._fresh3()), "a new table of ghép ba has a swap to make") # the rules deal one again whenever the table runs out
+	for r in 40:
+		var m := Minis.create("ghep"); var made := true
+		while made and not m.done:
+			made = false
+			for i in Minis.N3 * Minis.N3:
+				for d in [Vector2i.RIGHT, Vector2i.DOWN]:
+					var c := Vector2i(i % Minis.N3, i / Minis.N3); var to: Vector2i = c + d
+					if to.x < Minis.N3 and to.y < Minis.N3 and Minis.swap(m, c, to) > 0: made = true
+		check(m.ok, "ghép ba won by trying swaps")
 	for r in 20: # a player who looks for the move that closes a line, else drops a piece anywhere
 		var b := Minis.create("xep"); var n := 0
 		while not b.done and n < 40:

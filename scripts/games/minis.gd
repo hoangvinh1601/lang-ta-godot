@@ -19,15 +19,14 @@ const B := 6
 static func create(kind: String) -> Dictionary:
 	var m := {"kind": kind, "left": TIME[kind], "goal": 3, "score": 0, "done": false, "ok": false}
 	match kind:
-		"ghep":
-			m.grid = _fresh3()
-			while not has_move(m.grid): m.grid = _fresh3()
+		"ghep": m.grid = _fresh3()
 		"xep": _fresh_mat(m)
 		"nut": m.merge({"x": 0.0, "dir": 1.0, "speed": 0.7, "zone": randf_range(0.15, 0.65), "w": 0.2, "miss": 0})
 	return m
 
 
 # --- ghép ba -----------------------------------------------------------------
+## A new table: no line yet, and always a swap that makes one (about one table in a few hundred has none).
 static func _fresh3() -> Array:
 	var g := []
 	for y in N3:
@@ -38,7 +37,7 @@ static func _fresh3() -> Array:
 				k = randi() % KINDS
 			row.append(k)
 		g.append(row)
-	return g
+	return g if has_move(g) else _fresh3()
 
 
 static func _runs(g: Array) -> Array:

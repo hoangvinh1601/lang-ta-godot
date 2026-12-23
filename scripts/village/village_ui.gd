@@ -32,7 +32,7 @@ func _ready() -> void:
 	bar.add_child(Style.button("Túi đồ", bag)); bar.add_child(Style.button("Việc làng", jobs))
 	xu = Style.chip(); bar.add_child(xu)
 	act = Style.button("", do_act, true); act.visible = false
-	act.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); act.position = Vector2(-300, -110); act.custom_minimum_size = Vector2(260, 64); add_child(act)
+	act.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); act.position = Vector2(-300, -176); act.custom_minimum_size = Vector2(260, 64); add_child(act)
 	panel = PanelContainer.new(); panel.visible = false; panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.custom_minimum_size = Vector2(420, 0); panel.position = Vector2(-210, -250); add_child(panel)
 	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(400, 440); panel.add_child(sc)

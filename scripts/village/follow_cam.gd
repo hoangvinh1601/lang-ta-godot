@@ -23,7 +23,7 @@ var off := 0.0                # how far it has turned from the direction you cho
 var _like := 0.6 # the tilt it likes best where you are
 var close := false            # right at your head: do not draw you
 var room := -1                # the building whose room you are in: its place in PROPS (door.gd)
-var most_hits := 700          # how many solids may be looked at in one frame (tests: no limit)
+var most_hits := 1500         # how many solids may be looked at in one frame (tests: no limit)
 
 var _d := -1.0; var _tilt := 0.6; var _real := 0.0; var _aim := [0.0, 0.6, 8.4]; var _score := 0.0; var _since := 0.0; var _sweep := 0; var _best = null
 var _up := 0.0; var _side := 0.0; var _side_for := 9.0; var _look := 0.6; var _last := INF; var _rush := 0.0; var _yaw := 0.0
@@ -131,8 +131,12 @@ func _doorway(p: Vector3) -> Vector3:
 
 
 ## How bad the view from this angle is. 0: the usual place with nothing near; 10 or more: you are hidden or the camera is in something.
-func cost(list: Array[Solid], p: Vector3, yaw: float, tilt: float, d: float, base: float, best: float) -> float:
+func cost(near: Array[Solid], p: Vector3, yaw: float, tilt: float, d: float, base: float, best: float) -> float:
 	var c := _spot(p, yaw, tilt, d); var sx := cos(yaw); var sz := -sin(yaw); var hidden := 0; var crossed := 0
+	var list: Array[Solid] = [] # only what can stand in the picture nearer than you: one short sum each, in place of fifteen long ones
+	for S in near:
+		var x := S.x - c.x; var z := S.z - c.z; var on := z * sx - x * sz
+		if on > -S.r and on < d + S.r and absf(x * sx + z * sz) < S.r + 0.6 + minf(1.35 * (on + S.r), 0.75 * d): list.append(S)
 	for e in BODY:
 		var o := Vector3(p.x + sx * e[1], p.y + e[0], p.z + sz * e[1]); var solid := false
 		for S in list:
@@ -173,7 +177,7 @@ func _rest(p: Vector3) -> float:
 	return VIEW.tilt
 
 
-func _judge(A: Array, limit: float, list: Array[Solid], at: Vector3, soon: Array, yaw: float, first: bool) -> float: # first: starting afresh there is no way to go and nothing to pass
+func _judge(A: Array, limit: float, list: Array[Solid], at: Vector3, soon: Array, yaw: float, vel: Vector3, first: bool) -> float: # first: starting afresh there is no way to go and nothing to pass
 	var o: float = A[0]; var t: float = A[1]; var d: float = A[2]; var turn := absf(o - _aim[0])
 	var move: float = 0.0 if first else turn * 0.22 + (0.2 if turn > 0.7 else 0.0) + ((1.0 if _side_for < 2.5 else 0.3) if o * _side < 0.0 else 0.0) + absf(t - _aim[1]) * 0.15
 	var least: float = move + absf(o) * 0.95 + absf(t - _like) * 0.9 + (1.0 - d / VIEW.d) * 0.9
@@ -187,7 +191,8 @@ func _judge(A: Array, limit: float, list: Array[Solid], at: Vector3, soon: Array
 	var way := 0.0
 	if o != _aim[0] and not first:
 		for k: float in [0.35, 0.7]:
-			if _blocked(list, _spot(at, yaw + off + (o - off) * k, _tilt + (t - _tilt) * minf(1.0, k * 1.8), maxf(2.5, _d + (d - _d) * k)), at): way += 0.6
+			var then := at + Vector3(vel.x, 0, vel.z) * k * 0.8 # where you are when that much of the swing is done
+			if _blocked(list, _spot(then, yaw + off + (o - off) * k, _tilt + (t - _tilt) * minf(1.0, k * 1.8), maxf(2.5, _d + (d - _d) * k)), then): way += 0.6
 	var to := _spot(at, yaw + o, t, d); var ex := to.x - spot.x; var ez := to.z - spot.z; var e2 := ex * ex + ez * ez; var brush := 0.0
 	if e2 > 0.3 and not first:
 		for S in list:
@@ -230,18 +235,18 @@ func follow(p: Vector3, yaw: float, dt: float, vel := Vector3.ZERO, held := 9.0,
 		var turned := _last != INF and absf(yaw - _last) > 1e-4; var hand := turned or held < (0.25 if _score >= 10.0 else 0.9); _last = yaw
 		if hand: off *= exp(-dt * 5.0); _aim = [0.0, _aim[1], _aim[2]]; _best = null; _sweep = 0
 		var n := _angles.size() if first else (26 if _score >= 10.0 else 13)
-		if _sweep == 0: _best = null; _score = _judge(_aim, INF, list, at, soon, yaw, first)
+		if _sweep == 0: _best = null; _score = _judge(_aim, INF, list, at, soon, yaw, vel, first)
 		while n > 0 and _sweep < _angles.size() and (first or _hits < most_hits):
 			var A: Array = _angles[_sweep]; _sweep += 1; n -= 1
 			if hand and A[0] != 0.0: continue
-			var k := _judge(A, _best[0] if _best else INF, list, at, soon, yaw, first)
+			var k := _judge(A, _best[0] if _best else INF, list, at, soon, yaw, vel, first)
 			if _best == null or k < _best[0]: _best = [k, A]
 		if _sweep >= _angles.size():
 			if _best and (_best[0] < _score if first else (_best[0] < 9.0 or (_best[0] < _score - 1.5 and _since > 0.7)) if _score >= 10.0 else _best[0] < _score - 0.16 and _since > 0.8):
 				_aim = _best[1]; _since = 0.0; var s := signf(_aim[0])
 				if s != 0.0 and s != _side: _side = s; _side_for = 0.0
 			_sweep = 0
-	_rush = 0.6 if _score >= 10.0 else maxf(0.0, _rush - dt)
+	_rush = 0.6 if _score >= 10.0 or close else maxf(0.0, _rush - dt)
 	var hurry := 0.26 if _rush > 0.0 else 0.55
 	if first: off = _aim[0]; _tilt = _aim[1]; _d = _aim[2]
 	else: off = _spring(off, 0, _aim[0], hurry, 4.0 if _rush > 0.0 else 2.2, dt); _tilt = _spring(_tilt, 1, _aim[1], hurry * 0.6, 3.0 if _rush > 0.0 else 1.2, dt); _d = _spring(_d, 2, _aim[2], hurry, 9.0, dt)

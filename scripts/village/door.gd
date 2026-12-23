@@ -42,6 +42,13 @@ func ground(x: float, z: float) -> float:
 	return 0.0
 
 
+## How the ground lies under a ring 1.4 m wide: how steeply it rises along x and z, and between them its height, so on a
+## flight of steps the ring lies on them and does not cut into them.
+func lie(x: float, z: float) -> Vector3:
+	var e := ground(x + 0.7, z); var w := ground(x - 0.7, z); var s := ground(x, z + 0.7); var n := ground(x, z - 0.7); var dx := (e - w) / 1.4; var dz := (s - n) / 1.4
+	return Vector3(dx, maxf(ground(x, z), maxf(e + w, s + n) / 2) + 0.2 * Vector2(dx, dz).length(), dz)
+
+
 ## Will you be over a threshold just before it is dark?
 func _ahead(p: Vector3, vel: Vector3) -> bool:
 	var q := p + vel * SHUT * 0.75; var next := inside_of(q.x, q.z)

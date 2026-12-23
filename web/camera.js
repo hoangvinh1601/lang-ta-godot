@@ -256,7 +256,7 @@ const PROPS = [
   { kind: 'sign', x: -44, z: 45.5, r: 0.4, text: 'LÀNG BÊN' },
   { kind: 'mieu', x: -56, z: 56, r: 2.6 },
   { kind: 'sign', x: 38, z: 60, r: 0.4, text: 'XÓM CHÀI' },
-  ...[[47, 66, 0.5], [54, 60, 1.1], [41, 73, -0.4]].map(([x, z, rot]) => ({ kind: 'boat', x, z, rot, r: 2 })),
+  ...[[42.6, 63, 0.1], [41, -9, -0.15], [40.8, 73, -0.4]].map(([x, z, rot]) => ({ kind: 'boat', x, z, rot, r: 2 })),
   // things to use: a swing, the pagoda's bell, bamboo beds to sit on, a bamboo fence round the vegetable garden
   { kind: 'swing', x: -14, z: -23, rot: 0.3, r: 0 },
   { kind: 'bell', x: 31, z: -33, rot: 1.07, r: 1.4 },
@@ -309,6 +309,12 @@ function groundY(x, z) {
     if (S && out >= 0 && out < S[1] && Math.abs(q.x) < S[0]) return FLOOR_Y[p.kind] * (1 - out / S[1]);
   }
   return 0;
+}
+// How the ground lies under a ring 1.4 m wide: its middle height and how steeply it rises along x and z, so on a flight of
+// steps the ring lies on them and does not cut into them
+function groundLie(x, z) {
+  const R = 0.7, [e, w, s, n] = [groundY(x + R, z), groundY(x - R, z), groundY(x, z + R), groundY(x, z - R)], dx = (e - w) / (2 * R), dz = (s - n) / (2 * R);
+  return { y: Math.max(groundY(x, z), (e + w) / 2, (s + n) / 2) + 0.2 * Math.hypot(dx, dz), dx, dz };
 }
 // the walled building the point is inside, if any (a little inside the walls)
 function insideOf(x, z) {
@@ -541,7 +547,7 @@ function nearestNpc(p, t) {
 // Which side of its front yard a house has its vegetable bed on; the other side has a flowering bush, or its FOR RENT sign.
 const bedSide = (P) => (PROPS.filter((q) => q.kind === 'house').indexOf(P) % 2 ? 1 : -1);
 
-return { RADIUS, LAND, SPAWN, TALK_RANGE, SPEED, SPRINT, BODY, RIVER, ROADS, LOA, PLOT, PROPS, WALLED, PORCH, POST, WALL_GAP, wallPosts, FLOOR_Y, STEPS, groundY, insideOf, NPCS, ANNOUNCEMENTS, activity, npcPos, isMoving, distSeg, isFree, NATURE, COLLIDERS, solidNear, behindHedge, topSpeed, stepPlayer, walk, nearestNpc, bedSide }; })();
+return { RADIUS, LAND, SPAWN, TALK_RANGE, SPEED, SPRINT, BODY, RIVER, ROADS, LOA, PLOT, PROPS, WALLED, PORCH, POST, WALL_GAP, wallPosts, FLOOR_Y, STEPS, groundY, groundLie, insideOf, NPCS, ANNOUNCEMENTS, activity, npcPos, isMoving, distSeg, isFree, NATURE, COLLIDERS, solidNear, behindHedge, topSpeed, stepPlayer, walk, nearestNpc, bedSide }; })();
 F['game/camera.js'] = (() => { const { PROPS, NATURE, WALLED, bedSide } = F['game/village.js'];const { SPOTS } = F['game/life.js'];
 // The third-person camera. It stands behind you, and when a roof, a wall, a tree or a sign comes near its view it goes
 // and finds another angle by itself: a little to the side, higher, or closer. Nothing around you ever turns see-through.
@@ -572,7 +578,7 @@ const BUILT = { // the kit's own measures (lang-ta-godot/tools/village_kit.py)
   gate: (P) => [box(P, 0.7, 0.7, 0, 4.5, -2.6), box(P, 0.7, 0.7, 0, 4.5, 2.6), box(P, 3.8, 1.2, 4.3, 6.1)],
   mieu: (P) => [box(P, 1.1, 1.0, 0, 2.4), ...roof(P, 1.6, 2.4, 3.6, 2.6, 1.5, 1.5, 1.1, 1)],
   stage: (P) => [box(P, 3.3, 0.1, 1, 4.2, 0, -2.45), ...roof(P, 4.1, 4.2, 6.3, 4.6, 3.1, 3.1)],
-  bell: (P) => [...roof(P, 1.5, 3.2, 4.4, 3.45, 1.5, 1.5)],
+  bell: (P) => [box(P, 0.5, 0.5, 1.9, 3.2), ...roof(P, 1.5, 3.2, 4.4, 3.45, 1.5, 1.5)],
   chua: (P) => [box(P, 0.8, 0.8, 0, 3), box(P, 2.4, 2.4, 2.9, 5.3), box(P, 0.95, 1.75, 0, 2.4, 0, 4.15), planes(P, [[0, -1, 0, -5.1], ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]) => [2 * x, 2.9, 2 * z, 2.9 * 7.3])])],
   stall: (P) => [box(P, 1.7, 1.25, 1.9, 2.35)],
   flag: (P) => [box(P, 0.7, 0.1, 4.9, 5.9, 0.72)],
@@ -659,7 +665,7 @@ function cost(list, p, yaw, tilt, d, base, best = rest(p)) {
 }
 const blocked = (list, c, p) => list.some((S) => !S.thin && between(S, { x: p.x, y: p.y + VIEW.eye, z: p.z }, c, 0.2));
 const far = ([o, t, d]) => Math.abs(o) * 0.95 + Math.abs(t - VIEW.tilt) * 0.9 + (1 - d / VIEW.d) * 0.9;
-const TURNS = [0, 0.3, -0.3, 0.62, -0.62, 1, -1, 1.45, -1.45, 2.1, -2.1, 2.7, -2.7], POSES = [[0, 1], [0.2, 1], [0, 0.72], [0.28, 0.76], [0.1, 0.5], [-0.3, 0.82], [-0.24, 0.55], [-0.44, 0.42], [-0.36, 0.96]];
+const TURNS = [0, 0.3, -0.3, 0.62, -0.62, 1, -1, 1.45, -1.45, 2.1, -2.1, 2.7, -2.7], POSES = [[0, 1], [0.12, 1], [0, 0.72], [0.12, 0.76], [0.1, 0.5], [-0.3, 0.82], [-0.24, 0.55], [-0.44, 0.42], [-0.36, 0.96]];
 const ANGLES = TURNS.flatMap((t) => POSES.map(([a, k]) => [t, VIEW.tilt + a, VIEW.d * k])).sort((a, b) => far(a) - far(b)); // every angle it may choose from, the usual ones first
 
 // a spring without overshoot: v is its speed, kept in s[k + 'V']
@@ -681,11 +687,12 @@ function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9, room = null } =
     // where you will be in 0.6 and 1.2 seconds; standing still, where you would get to by setting off. Not through a wall.
     const go = Math.hypot(vel.x, vel.z) > 0.5 ? vel : { x: Math.sin(yaw) * 1.6, z: Math.cos(yaw) * 1.6 }, chest = { x: at.x, y: at.y + 1, z: at.z };
     const soon = [0.6, 1.2].map((t) => doorway({ x: at.x + go.x * t, y: at.y, z: at.z + go.z * t })).filter((q) => !list.some((S) => !S.thin && between(S, chest, { x: q.x, y: at.y + 1, z: q.z }, 0.25))); c.since += dt; c.sideFor += dt;
+    const then = (k) => ({ x: at.x + vel.x * k * 0.8, y: at.y, z: at.z + vel.z * k * 0.8 }); // where you are when that much of a swing is done
     const best = rest(at), judge = ([o, t, d], limit = Infinity) => { // limit: the best so far; what cannot beat it is not worked out. Starting afresh there is no way to go and nothing to pass
       const move = first ? 0 : Math.abs(o - c.aim[0]) * 0.22 + (Math.abs(o - c.aim[0]) > 0.7 ? 0.2 : 0) + (o * c.side < 0 ? (c.sideFor < 2.5 ? 1 : 0.3) : 0) + Math.abs(t - c.aim[1]) * 0.15, least = move + Math.abs(o) * 0.95 + Math.abs(t - best) * 0.9 + (1 - d / VIEW.d) * 0.9; if (least >= limit) return least;
       const now = cost(list, at, yaw + o, t, d, yaw, best); if (now > 9) return now + 3; if (now + move >= limit) return now + move;
       let next = now; for (const q of soon) next = Math.max(next, cost(list, q, yaw + o, t, d, yaw, best)); if (next > 9) return next; // it would be lost in a moment: time to go before that happens
-      const way = first || o === c.aim[0] ? 0 : [0.35, 0.7].reduce((n, k) => n + (blocked(list, spot(at, yaw + c.off + (o - c.off) * k, c.tilt + (t - c.tilt) * Math.min(1, k * 1.8), Math.max(2.5, c.d + (d - c.d) * k)), at) ? 0.6 : 0), 0); // on the way there it would run into something
+      const way = first || o === c.aim[0] ? 0 : [0.35, 0.7].reduce((n, k) => n + (blocked(list, spot(then(k), yaw + c.off + (o - c.off) * k, c.tilt + (t - c.tilt) * Math.min(1, k * 1.8), Math.max(2.5, c.d + (d - c.d) * k)), then(k)) ? 0.6 : 0), 0); // on the way there, while you walk on, it would run into something
       const to = spot(at, yaw + o, t, d), ex = to.x - c.x, ez = to.z - c.z, e2 = ex * ex + ez * ez; let brush = 0; // and it does not pass through a trunk to get there
       if (!first && e2 > 0.3) for (const S of list) if (S.thin) { const k = Math.max(0, Math.min(1, ((S.x - c.x) * ex + (S.z - c.z) * ez) / e2)); if (Math.hypot(c.x + ex * k - S.x, c.z + ez * k - S.z) < 0.6) brush = 0.8; }
       return next + way + brush + move; };
@@ -702,7 +709,7 @@ function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9, room = null } =
       c.sweep = 0;
     }
   }
-  if (c.score >= 10) c.rush = 0.6; else c.rush = Math.max(0, (c.rush || 0) - dt);
+  if (c.score >= 10 || c.close) c.rush = 0.6; else c.rush = Math.max(0, (c.rush || 0) - dt);
   const hurry = c.rush ? 0.26 : 0.55;
   if (first) { c.off = c.aim[0]; c.tilt = c.aim[1]; c.d = c.aim[2]; } else { spring(c, 'off', c.aim[0], hurry, c.rush ? 4 : 2.2, dt); spring(c, 'tilt', c.aim[1], hurry * 0.6, c.rush ? 3 : 1.2, dt); spring(c, 'd', c.aim[2], hurry, 9, dt); }
   c.yaw = yaw + c.off;

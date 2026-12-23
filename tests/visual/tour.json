@@ -14,7 +14,7 @@
   {"id": "cho", "name": "Chợ", "x": 26, "z": 16, "yaw": 90},
   {"id": "ao-chua", "name": "Ao làng và chùa", "x": 11, "z": -38, "yaw": 100},
   {"id": "ruong-lua", "name": "Ruộng lúa", "x": -30, "z": -4, "yaw": 270},
-  {"id": "cau-song", "name": "Cầu qua sông", "x": 52, "z": 0, "yaw": 90},
+  {"id": "cau-song", "name": "Cầu qua sông", "x": 33, "z": 0.8, "yaw": 90},
   {"id": "truong-lang", "name": "Trường làng", "x": -26, "z": 41, "yaw": 205},
   {"id": "nha-cuoi", "name": "Căn nhà cuối làng", "x": -61, "z": 32, "yaw": 180}
 ]

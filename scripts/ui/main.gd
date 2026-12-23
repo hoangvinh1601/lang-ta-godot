@@ -144,12 +144,13 @@ func village() -> void:
 	var hint := Label.new(); hint.text = "WASD hoặc phím mũi tên để đi, kéo chuột để xoay, phím V đổi góc nhìn"
 	hint.add_theme_stylebox_override("normal", Style._box(Color(Style.PAPER, 0.9))); hint.add_theme_font_size_override("font_size", 17); hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(hint); hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); hint.offset_left = 190; hint.offset_right = -190; hint.offset_top = -72; hint.offset_bottom = -24; hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	hint.create_tween().tween_property(hint, "modulate:a", 0.0, 1.0).set_delay(12.0) # long enough to read, then out of the way
+	village_node.first_steps.connect(func(): hint.create_tween().tween_property(hint, "modulate:a", 0.0, 0.6)) # you can walk: out of the way
 	var st := Joystick.new(); root.add_child(st)
 	st.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); st.position = Vector2(24, -154)
 	village_node.stick = st
-	var mm := Minimap.new(); mm.view = village_node; root.add_child(mm)
+	var mm := Minimap.new(); mm.name = "minimap"; mm.view = village_node; root.add_child(mm)
 	var hud := VillageUI.new(); hud.view = village_node; hud.prefs = prefs; root.add_child(hud)
+	village_node.on_window = [mm, bar, hud.xu.get_parent()]
 	hud.play_game.connect(open_game)
 
 

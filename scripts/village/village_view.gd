@@ -38,6 +38,9 @@ var stick: Control = null
 var prefs: Node = null
 var _step := 0.0
 var riding := false
+var on_window: Array = [] # what lies on the picture: names keep clear of it
+signal first_steps # you have walked a few metres: no need to be told how
+var _walked := 0.0
 var seated := ""        # "bed" or "swing" while sitting; E stands up
 var seat_y := 0.0
 var _splash := 0.0
@@ -187,6 +190,9 @@ func _process(raw_dt: float) -> void:
 		face = yaw
 	elif to.length() > 0.05:
 		face = atan2(to.x, to.y)
+	if _walked < 4.0:
+		_walked += vel.length() * dt
+		if _walked >= 4.0: first_steps.emit()
 	if moving and prefs and not swimming and not riding:
 		_step -= dt
 		if _step <= 0.0:
@@ -198,6 +204,9 @@ func _process(raw_dt: float) -> void:
 	pos.y = move_toward(pos.y, floor_y, dt * 3.0) # a step up, not a jump
 	player.position = pos + Vector3(0, seat_y, 0)
 	player.rotation.y = lerp_angle(player.rotation.y, face, min(1.0, dt * 12))
+	var mark: Node3D = player.get_node("mark"); var lie := door.lie(pos.x, pos.z); mark.visible = not swimming
+	mark.position.y = 0.0 if seated != "" or riding or wading else lie.y - pos.y
+	mark.basis = Basis(Quaternion(Vector3.UP, Vector3(-lie.x, 1, -lie.z).normalized().rotated(Vector3.UP, -player.rotation.y)))
 	_use_things(dt)
 	air.tick(dt, pos)
 	places.tick(t)
@@ -225,6 +234,7 @@ func _show_world(level: int) -> void:
 		var gone: Array = [false, false, false, false] if first else follow.open_walls()
 		for i in 4: _room.get_child(i + 1).visible = not gone[i]
 		return
+	folk.fit_words(cam, get_viewport().get_visible_rect().size, on_window.map(func(c: Control): return c.get_global_rect()))
 	world.show_near(pos.x, pos.z, level)
 	if shade and open:
 		var on := 1.0 if level > 0 else 0.0

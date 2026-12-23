@@ -1,6 +1,6 @@
 extends RefCounted
 ## Plays a match on this device with bots. Same interface as OnlineSession:
-## update(dt), state(), events(), move(mx, mz), place(cell = -1), shove(), close(), me.
+## config(), online(), update(dt), state(), events(), move(mx, mz), place(cell = -1), shove(), close(), me.
 
 const Modes := preload("res://scripts/core/modes.gd")
 const Match := preload("res://scripts/core/match_state.gd")
@@ -16,14 +16,22 @@ var _input := {}
 var _bot_wait := 0.0
 
 
-func _init(config: Dictionary, player_name: String, seed_value: int = Time.get_ticks_usec()) -> void:
+func _init(rules: Dictionary, player_name: String, seed_value: int = Time.get_ticks_usec()) -> void:
 	var humans := [{"id": me, "name": player_name, "team": 1}]
-	if Modes.STYLES[config.style].arena:
-		g = Arena.create(config, humans, seed_value)
+	if Modes.STYLES[rules.style].arena:
+		g = Arena.create(rules, humans, seed_value)
 	else:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = seed_value
-		g = {"match": Match.create(config, humans), "rng": rng, "items": [], "bodies": {}, "events": []}
+		g = {"match": Match.create(rules, humans), "rng": rng, "items": [], "bodies": {}, "events": []}
+
+
+func config() -> Dictionary:
+	return g.match.config
+
+
+func online() -> bool:
+	return false
 
 
 func update(dt: float) -> void:

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Talks to the Làng Ta test server (lang-ta-web/server) over WebSocket.
-## Same interface as LocalSession, plus room(), start() and the signals below.
+## Same interface as LocalSession, plus room, start() and the signals below.
 ## Point it at any host later: only the URL changes.
 
 signal room_changed(room: Dictionary)
@@ -20,6 +20,14 @@ func _init(url: String, hello: Dictionary) -> void:
 	_hello = hello
 	if _ws.connect_to_url(url) != OK:
 		failed.emit.call_deferred("Không kết nối được máy chủ")
+
+
+func config() -> Dictionary:
+	return room.config
+
+
+func online() -> bool:
+	return true
 
 
 func update(_dt: float) -> void:

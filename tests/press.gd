@@ -85,6 +85,14 @@ func t_mở_trò_khi_đang_ở_trong_nhà() -> void:
 	main.pick.merge({"game": "caro"}, true); main.start(); await wait(0.1); is_so(v.is_inside_tree(), false, "sân Caro thì làng cất đi"); main.pick.game = "nem-con"; main.start(); await wait(0.1); is_so([v.is_inside_tree(), v.cam.current], [true, false], "trò ngoài trời thì làng có lại")
 	main.village(); await wait(0.1); is_so([v.world.visible, v._room.visible, v.cam.current, v.air.env.background_mode == Environment.BG_SKY], [false, true, true, false], "về lại trong nhà")
 
+func t_máy_chậm_vẫn_đi_đủ_đường() -> void:
+	await open(); var v = main.village_node; var went := {}
+	for fps in [60, 20, 4]:
+		v.pos = Vector3(0, 0, 46); v.yaw = PI; await wait(0.5); v.set_process(false); v.stick.value = Vector2(0, -1); var from: Vector3 = v.pos
+		for i in fps * 4: v._process(1.0 / fps)
+		went[fps] = v.pos.distance_to(from); v.stick.value = Vector2.ZERO; v.set_process(true); await wait(0.5)
+	is_so(went[20] > went[60] * 0.93 and went[4] > went[60] * 0.93, true, "đi 4 giây ở 60, 20 và 4 khung hình một giây: %s m" % went)
+
 func t_việc_tiếp_theo_theo_luật() -> void:
 	await open(); is_so(hud().next.is_visible_in_tree() and hud().next.text.contains("Tí Lém"), true, "người mới"); await open({"xu": 5, "played": 1}); is_so(hud().next.text.contains("thuê nhà"), true, "chơi rồi, chưa có nhà: " + hud().next.text)
 

@@ -6,8 +6,8 @@ extends Node
 static var VERSION: String = str(JavaScriptBridge.eval("(document.querySelector('meta[name=ban]') || {}).content || 'đang làm'")) if OS.has_feature("web") else "đang làm"
 const Store := preload("res://scripts/game/store.gd")
 const TRACKS := [["bai-1", "Sáo trúc"], ["bai-2", "Làng quê lãng mạn"], ["bai-4", "Mặt hồ chiều"]]
-const SFX := {"step": ["footstep00", "footstep02", "footstep04", "footstep06"], "coin": ["handleCoins", "handleCoins2"],
-	"page": ["bookFlip1"], "door": ["doorOpen_1"], "drop": ["dropLeather"], "bell": ["bell.wav"], "splash": ["splash.wav"]}
+const SFX := {"step": ["footstep00.mp3", "footstep02.mp3", "footstep04.mp3", "footstep06.mp3"], "coin": ["handleCoins.mp3", "handleCoins2.mp3"],
+	"page": ["bookFlip1.mp3"], "door": ["doorOpen_1.mp3"], "drop": ["dropLeather.mp3"], "bell": ["bell.wav"], "splash": ["splash.wav"]}
 
 var data := {"music": 0.35, "sfx": 0.5, "quality": "cao", "track": 0}
 var _music := AudioStreamPlayer.new()
@@ -22,9 +22,11 @@ func _ready() -> void:
 	_read_level(); _start_level = level
 	if not OS.has_feature("web"): Engine.max_fps = 60
 	get_viewport().size_changed.connect(_resolution)
-	add_child(_music)
-	for i in 4:
-		var p := AudioStreamPlayer.new(); add_child(p); _fx.append(p)
+	if OS.has_feature("web"): # in the browser the page plays everything (web/glue.js)
+		var all := []; for k in SFX: all += SFX[k].map(func(f): return "sfx/" + f)
+		JavaScriptBridge.eval("langtaSounds(%s)" % JSON.stringify(all))
+	else:
+		add_child(_music); for i in 4: var p := AudioStreamPlayer.new(); add_child(p); _fx.append(p)
 	apply()
 
 
@@ -32,29 +34,13 @@ func save() -> void: Store.write("settings", data)
 
 
 func apply() -> void:
-	_music.volume_db = linear_to_db(maxf(data.music, 0.001))
-	if data.track < 0:
-		_music.stop()
-	elif not _music.playing:
-		var id: String = TRACKS[data.track][0]; var path := "res://assets/audio/music/%s.mp3" % id
-		if ResourceLoader.exists(path): _play(load(path))
-		else: _fetch(id) # the web build ships only the first song; the others download when picked (a smaller first load)
+	var song: String = "" if data.track < 0 else "%s.mp3" % TRACKS[data.track][0]
+	if OS.has_feature("web"): JavaScriptBridge.eval("langtaMusic('%s', %f)" % ["music/" + song if song else "", data.music])
+	elif song == "": _music.stop()
+	else:
+		_music.volume_db = linear_to_db(maxf(data.music, 0.001))
+		if not _music.playing: _music.stream = load("res://assets/audio/music/" + song); _music.stream.loop = true; _music.play()
 	_resolution()
-
-
-func _play(st: AudioStream) -> void:
-	if st is AudioStreamMP3: st.loop = true
-	_music.stream = st; _music.play()
-
-
-var _http: HTTPRequest
-func _fetch(id: String) -> void:
-	if _http: _http.cancel_request(); _http.queue_free()
-	_http = HTTPRequest.new(); add_child(_http)
-	_http.request_completed.connect(func(res, code, _h, body: PackedByteArray):
-		if res == HTTPRequest.RESULT_SUCCESS and code == 200 and data.track >= 0 and TRACKS[data.track][0] == id:
-			var st := AudioStreamMP3.new(); st.data = body; _play(st))
-	_http.request("music/%s.mp3" % id)
 
 
 ## How much to draw. In the browser the page's guard (web/guard.js) picks the level: it starts light, rises only while
@@ -120,14 +106,10 @@ func track_label() -> String:
 
 
 func sfx(kind: String, vol := 0.5) -> void:
-	var list: Array = SFX.get(kind, [])
-	if list.is_empty():
-		return
+	var file: String = SFX[kind].pick_random(); var loud: float = vol * data.sfx * 2.0
+	if OS.has_feature("web"): JavaScriptBridge.eval("langtaSound('sfx/%s', %f)" % [file, loud]); return
 	for p in _fx:
-		if not p.playing:
-			var f: String = list[randi() % list.size()]
-			p.stream = load("res://assets/audio/sfx/%s" % (f if "." in f else f + ".mp3"))
-			p.volume_db = linear_to_db(maxf(vol * data.sfx * 2.0, 0.001)); p.play(); return
+		if not p.playing: p.stream = load("res://assets/audio/sfx/" + file); p.volume_db = linear_to_db(maxf(loud, 0.001)); p.play(); return
 
 
 func report(text: String) -> String:

@@ -21,6 +21,10 @@ async function village(level) {
     P.linkProgram = function (...a) { n.shaders++; return link.apply(this, a); };
     const I = WebAssembly.instantiate, T = WebAssembly.instantiateStreaming, keep = (r) => { for (const v of Object.values((r.instance || r).exports)) if (v instanceof WebAssembly.Memory) window.__memory = v; return r; };
     WebAssembly.instantiate = (...a) => I(...a).then(keep); WebAssembly.instantiateStreaming = (...a) => T(...a).then(keep);
+    const heard = (window.__heard = { wait: [], cost: [], songs: [] }), start = AudioBufferSourceNode.prototype.start, sing = HTMLMediaElement.prototype.play; let asked = 0, say; // from the game's word to the note, and what it costs the frame
+    AudioBufferSourceNode.prototype.start = function (...a) { heard.wait.push(__realNow() - asked + (this.context.baseLatency || 0) * 1000); return start.apply(this, a); };
+    HTMLMediaElement.prototype.play = function () { heard.songs = [this]; return sing.call(this); };
+    Object.defineProperty(window, 'langtaSound', { configurable: true, set: (f) => { say = f; }, get: () => (...a) => { asked = __realNow(); say(...a); heard.cost.push(__realNow() - asked); } });
     window.__frames = (n) => { const o = []; for (let i = 0; i < n; i++) { const b = { ...__n }, t = __realNow(); __step(1); o.push([__realNow() - t, __n.draws - b.draws, __n.tris - b.tris, __n.shaders - b.shaders]); } return o; };
     window.__bench = () => { const t = __realNow(), a = new Float64Array(4096); let x = 1.1; for (let i = 0; i < 1.2e7; i++) { x = (x * 1.0000001 + a[i & 4095]) % 7; a[(i * 7) & 4095] = x; } return __realNow() - t; };
   }, level);
@@ -60,8 +64,12 @@ for (const level of [1, 3]) {
   const walk = async (s) => { for (let i = 0; i < s; i++) { const k = 'ws'[(i >> 2) & 1]; await page.keyboard.down(k); await second(); await page.keyboard.up(k); } };
   await walk(30); const a = await used(); await walk(90); const b = await used(); console.log(`Đi 90 giây có tiếng bước chân: bộ nhớ ${a} → ${b} MB`);
   if (b - a > GROWS) why.push(`bộ nhớ tăng ${(b - a).toFixed(1)} MB sau 90 giây đi, mức cho phép ${GROWS}`);
+  const h = await page.evaluate(() => ({ wait: __heard.wait.sort((a, b) => a - b), cost: __heard.cost.sort((a, b) => a - b) })), q = (l, k) => (l.length ? l[Math.floor((l.length - 1) * k)].toFixed(1) : '?');
+  console.log(`Tiếng động: gọi ${h.cost.length} lần, phát ${h.wait.length} lần; từ lúc gọi tới lúc phát ${q(h.wait, 0.5)} ms, 95% ${q(h.wait, 0.95)} ms; mỗi lần gọi tốn ${q(h.cost, 0.5)} ms, 95% ${q(h.cost, 0.95)} ms`);
+  if (h.wait.length < h.cost.length * 0.9 || h.cost.length < 100 || q(h.wait, 0.95) > 50) why.push('tiếng động thiếu hoặc trễ quá 50 ms');
   await click(page, R.music); for (let i = 0; i < 4; i++) await second(); const song = songs.find((x) => x.startsWith('2') && x.endsWith('bai-2.mp3')), bad = errors.filter((e) => /URL|music|mp3/i.test(e)); console.log('Chọn bài 2:', song || 'không tải', bad.join('; '));
-  if (!song || bad.length) why.push('chọn bài nhạc 2 mà không có tiếng: ' + (bad[0] || 'không tải file')); wrong.push(...errors); await close();
+  const sung = await page.evaluate(() => __heard.songs.map((a) => ({ file: a.src.split('/').pop(), paused: a.paused, at: +a.currentTime.toFixed(1) }))[0]); console.log('Nhạc đang chạy:', JSON.stringify(sung || null));
+  if (!song || bad.length || !sung || sung.paused || !(sung.at > 0)) why.push('chọn bài nhạc 2 mà không có tiếng: ' + (bad[0] || 'không tải file')); wrong.push(...errors); await close();
 }
 await browser.close(); site.close(); for (const e of [...new Set(wrong)].slice(0, 8)) why.push(`lỗi khi chạy: ${e}`);
 console.log('mức | trò | mở lâu nhất ms | shader lúc mở | giữa | 95% | tệ nhất ms | lệnh vẽ | tam giác 85% / nhiều nhất | shader giữa ván | về làng ms');

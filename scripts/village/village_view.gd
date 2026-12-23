@@ -211,7 +211,7 @@ var _fps_t := 0.0
 ## those raw numbers makes the whole view shiver at a perfect frame rate; this evens them out and never loses time.
 var _even := 1.0 / 60.0; var _owed := 0.0
 func _steady(dt: float) -> float:
-	if dt > 0.05 or absf(dt - _even) > _even * 0.6: _even = clampf(dt, 0.004, 0.05); _owed = 0.0; return minf(dt, 0.1) # a real change of pace
+	if dt > 0.05 or absf(dt - _even) > _even * 0.6: _even = clampf(dt, 0.004, 0.05); _owed = 0.0; return minf(dt, 0.25) # a real change of pace; walk.gd takes a long one in short steps, only a window that was away is cut off, as on the web
 	_even = lerpf(_even, dt, 0.08); var out := _even + _owed * 0.1; _owed += dt - out
 	return out
 
@@ -309,7 +309,7 @@ func _open_up() -> void:
 	if world.build(pos.x, pos.z, 10.0): return
 	if _warm_up == null:
 		if shade: shade.fill(); shade.follow(pos.x, pos.z)
-		_warm_up = WarmUp.new(); _warm_up.position.z = -1.0; _warm_up.start(self); cam.add_child(_warm_up); return
+		_warm_up = WarmUp.new(); _warm_up.position.z = -1.0; _warm_up.start(self, WarmUp.in_games()); cam.add_child(_warm_up); return
 	if _warm_up.step(): return
 	_warm_up.queue_free(); _warm_up = null; open = true
 	if OS.has_feature("web"): JavaScriptBridge.eval("window.langtaOpen = true") # all in and warm: tests measure play from here

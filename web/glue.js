@@ -30,3 +30,27 @@
   window.AudioContext = new Proxy(make, { construct: function (T, a) { var c = new T(...a); all.push(c); return c; } });
   document.addEventListener('visibilitychange', function () { all.forEach(function (c) { if (c.state !== 'closed') (document.hidden ? c.suspend() : c.resume()); }); });
 })();
+// Sound is the page's work, as in the web build: Godot 4.3 keeps every short sound it has ever played in the browser, 20 KB a
+// footstep, and turns a whole song into 40 MB before its first note. Browsers allow sound only after a first tap (for a finger, once it lifts) or key.
+(function () {
+  var a = new Audio(), on = false, ctx, kept = {}; a.loop = true;
+  function get(file) {
+    if (!ctx) ctx = new AudioContext();
+    return kept[file] || (kept[file] = fetch(file).then(function (r) { return r.arrayBuffer(); }).then(function (b) { return ctx.decodeAudioData(b); }).catch(function () { delete kept[file]; }));
+  }
+  window.langtaSounds = function (files) { files.forEach(get); };
+  window.langtaSound = function (file, volume) {
+    get(file).then(function (b) {
+      if (!b || ctx.state !== 'running') return;
+      var s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; g.gain.value = volume; s.connect(g).connect(ctx.destination); s.start();
+    });
+  };
+  function play() { if (ctx && ctx.state === 'suspended' && !document.hidden) ctx.resume(); if (on && a.paused && !document.hidden) a.play().catch(function () {}); }
+  window.langtaMusic = function (file, volume) {
+    a.volume = volume; on = !!file; if (!on) return a.pause();
+    var src = new URL(file, document.baseURI).href; if (a.src !== src) a.src = src;
+    play();
+  };
+  ['pointerdown', 'pointerup', 'keydown'].forEach(function (e) { addEventListener(e, play, true); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) a.pause(); else play(); });
+})();

@@ -2,10 +2,11 @@ extends Node3D
 ## The browser compiles each kind of surface the first time it is drawn, and on a laptop that can stop the game for a
 ## moment. While the village opens, this draws one of each kind right in front of the camera, one a frame and far too
 ## small to see, so nothing is left to compile when you turn round and meet your first bird or cloud.
+const Clay := preload("res://scripts/render/clay.gd")
 const FLAGS := ["transparency", "shading_mode", "vertex_color_use_as_albedo", "vertex_color_is_srgb", "blend_mode", "cull_mode", "depth_draw_mode", "no_depth_test", "diffuse_mode", "specular_mode",
 	"emission_enabled", "normal_enabled", "rim_enabled", "billboard_mode", "texture_filter", "disable_receive_shadows", "disable_fog", "grow", "proximity_fade_enabled", "distance_fade_mode"]
 
-var _todo: Array = [] # [material, drawn as many copies]
+var _todo: Array = [] # [material, drawn as many copies], or something to draw as it is
 var _now: Node3D
 
 
@@ -33,14 +34,21 @@ static func kinds(under: Node) -> Dictionary:
 	return out
 
 
-func start(under: Node) -> void:
-	_todo = kinds(under).values()
+## And what only the games have (tests/shader_kinds.gd goes through them all): many copies in clay, words of one size however far.
+static func in_games() -> Array:
+	var words := Label3D.new(); words.text = "."; words.billboard = BaseMaterial3D.BILLBOARD_ENABLED; words.no_depth_test = true; words.fixed_size = true; words.pixel_size = 0.00001
+	return [[Clay.mat(), true], words]
+
+
+func start(under: Node, more := []) -> void:
+	_todo = kinds(under).values() + more
 
 
 ## Draws the next one; false when there is nothing left.
 func step() -> bool:
 	if _now: _now.queue_free(); _now = null
 	if _todo.is_empty(): return false
+	if _todo[-1] is Node3D: _now = _todo.pop_back(); add_child(_now); return true
 	var it: Array = _todo.pop_back(); var speck := QuadMesh.new(); speck.size = Vector2.ONE * 0.0005
 	if it[1]:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = speck; mm.instance_count = 1; mm.set_instance_transform(0, Transform3D.IDENTITY)

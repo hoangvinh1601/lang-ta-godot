@@ -68,9 +68,8 @@ func _swap(c: Control) -> void:
 func _page(title: String, back: Callable) -> VBoxContainer:
 	var root := Style.background()
 	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.custom_minimum_size = Vector2(420, 0)
-	box.position = Vector2(-210, -260)
+	box.custom_minimum_size = Vector2(420, 0) # in the middle, however tall it gets
+	box.set_anchors_preset(Control.PRESET_CENTER); box.grow_horizontal = Control.GROW_DIRECTION_BOTH; box.grow_vertical = Control.GROW_DIRECTION_BOTH
 	box.add_theme_constant_override("separation", 14)
 	root.add_child(box)
 	var head := HBoxContainer.new()

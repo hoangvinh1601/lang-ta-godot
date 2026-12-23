@@ -5,10 +5,11 @@
 set -euo pipefail; cd "$(dirname "$0")/.."; G=${GODOT:-godot}
 KNOWN='resources still in use|ObjectDB instances leaked|Parameter "m" is null|MIME type|V-Sync'
 run() { # run Godot, show the log, fail on any error line that is not a known harmless one
-  local log; log=$(mktemp); "$@" 2>&1 | tee "$log"
+  local log; log=$(mktemp); [ "$1" = screen ] || set -- timeout 400 "$@" # a test that breaks half way never ends by itself
+  "$@" 2>&1 | tee "$log"
   if grep -E '^(SCRIPT )?ERROR|Parse Error|Assertion failed' "$log" | grep -Ev "$KNOWN"; then echo "HỎNG: có lỗi trong log"; exit 1; fi
 }
-screen() { xvfb-run -a -s "-screen 0 1280x720x24" "$G" --audio-driver Dummy --rendering-driver opengl3 --rendering-method gl_compatibility --path . "$@"; }
+screen() { timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" "$G" --audio-driver Dummy --rendering-driver opengl3 --rendering-method gl_compatibility --path . "$@"; }
 screens() { # the whole game by touch at four sizes of window, side by side, each with a save of its own
   local d w=() i; d=$(mktemp -d); for i in 0 1 2 3; do (XDG_DATA_HOME=$d/$i run "$G" --headless --path . --fixed-fps 60 -s tests/screens.gd -- $i > "$d/$i.txt") & w+=($!); done
   local bad=0; for i in 0 1 2 3; do wait "${w[$i]}" || bad=1; cat "$d/$i.txt"; done; return $bad

@@ -53,7 +53,7 @@ if (kind === 'web') {
   await page.waitForFunction(() => !document.querySelector('#enter').disabled, { timeout: 60000 });
   await page.evaluate(() => document.querySelector('#enter').click()); await sleep(300);
   await page.evaluate(() => document.querySelector('#creator .done')?.click()); await sleep(2500);
-} else { await page.waitForFunction(() => window.langtaOpen, { timeout: 90000 }); await sleep(500); for (const k of [1, 2]) { await page.keyboard.press('Enter'); await sleep(1500); } } // the title, then who you are
+} else { await page.waitForFunction(() => window.langtaOpen, { timeout: 90000 }); await sleep(500); for (const k of [1, 2]) { const n = await page.evaluate(() => perfFrames.length); await page.keyboard.press('Enter'); await page.waitForFunction((n) => perfFrames.length > n + 15, { timeout: 60000 }, n); } } // the title, then who you are: counted in frames, for a slow machine draws few in a second
 const opening = await page.evaluate(() => perfFrames.length);
 const key = (type, code) => page.evaluate((type, code) => { const to = document.querySelector('#village') ? window : document.querySelector('canvas'); to.dispatchEvent(new KeyboardEvent(type, { code, key: code.slice(-1).toLowerCase(), bubbles: true })); }, type, code);
 for (const [code, ms] of [['KeyW', 9000], ['KeyD', 3500], ['KeyV', 1500], ['KeyV', 500], ['KeyA', 3500]]) { await key('keydown', code); await sleep(ms); await key('keyup', code); } // on foot, along the houses, through your own eyes and back

@@ -12,7 +12,7 @@ func _init() -> void:
 		while not main.village_node or not main.village_node.open: await process_frame
 		main.village_screen.enter(); await process_frame; main.home(); for k in 3: await process_frame
 		if r < 3: main.free()
-		for k in 5: await process_frame
+		for k in 5: await process_frame; OS.delay_msec(40) # the sound thread lets go of what was playing in its own time
 		closed.append(count.call())
 	if closed[2] != closed[1]: bad += 1
 	print("%s the whole game, closed three times: %s" % ["ok  " if closed[2] == closed[1] else "FAIL", closed.slice(0, 3)])

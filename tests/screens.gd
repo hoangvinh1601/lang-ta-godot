@@ -198,12 +198,13 @@ func home(what: String) -> void:
 	await press("Về làng"); await wait(0.1); var paid: int = main.village_screen.hud.life.xu - before; check(paid in ([5, 10, 15] if won else [0, 5, 10]), "được %d xu" % paid); print(what, ": ", words, " +", paid)
 
 
+## A square is smaller than a finger: put it down nearby, slide to the square that lights up, let go.
 func caro() -> void:
 	var m = main.screen; var n := 0
 	while not m.session.state().over and n < 120:
 		var s: Dictionary = m.session.state()
 		if s.turn != 1: await wait(0.1); continue
-		var cell := Caro.ai_move(s.board, s.n, 1, 2, main.screen.session.g.rng); var lay: Array = m.board._layout(); await tap(m.board.get_global_transform() * (lay[0] + Vector2(cell % int(s.n) + 0.5, cell / int(s.n) + 0.5) * lay[1])); await wait(0.1); n += 1
+		var cell := Caro.ai_move(s.board, s.n, 1, 2, main.screen.session.g.rng); var lay: Array = m.board._layout(); var at: Vector2 = m.board.get_global_transform() * (lay[0] + Vector2(cell % int(s.n) + 0.5, cell / int(s.n) + 0.5) * lay[1]); await touch(at + (Vector2(3, 2) if cell < s.board.size() / 2 else Vector2(3, -2)) * Vector2(1 if cell % int(s.n) < 7 else -1, 1) * lay[1], true); check(m.board._on >= 0, "đặt ngón tay mà ô không sáng"); await slide(at, 3); await touch(at, false); await wait(0.1); n += 1
 		if n == 3: await look("caro")
 		check(m.session.state().board[cell] == 1, "chạm ô %d mà quân không xuống" % cell)
 
@@ -265,6 +266,6 @@ func action(game: String, whole: bool) -> void:
 			"nhay-day" when fmod(s.phase, 1.0) > 0.82 and not s.air.get("me", 0.0) > 0 and not s.out.get("me", false): await press("Nhảy!")
 			"keo-co" when fmod(s.beat, 1.0) > 0.93 and s.pause <= 0.0 and not y.pull_btn.disabled: await press("Kéo!")
 	if not whole: # nobody stands behind a button or a line of words
-		for p in y.people.values(): var c: Vector2 = y.cam.unproject_position(p.position + Vector3(0, 1.0, 0)); check(main.screen.stage.get_global_rect().has_point(c) and not y.low.get_global_rect().has_point(c), "người chơi bị nút hay chữ che ở %s" % c)
+		for p in y.people.values(): for h in [0.1, 1.0, 2.0]: var c: Vector2 = y.cam.unproject_position(p.position + Vector3(0, h, 0)); check(main.screen.stage.get_global_rect().has_point(c) and not y.low.get_global_rect().has_point(c), "người chơi bị nút hay chữ che ở %s" % c)
 	if whole: check(y.g.over, "chưa hết ván"); await home(tag)
 	else: await press("‹")

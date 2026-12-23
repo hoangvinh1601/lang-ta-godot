@@ -19,6 +19,7 @@ Cùng luật, cùng chế độ và cùng máy chủ với bản web: https://gi
 ```bash
 godot --headless --path . -s tests/run_tests.gd     # test tự động
 godot --headless --path . --fixed-fps 60 -s tests/press.gd   # bấm thật vào từng nút, đếm xu và đồ
+godot --headless --path . --fixed-fps 60 -s tests/screens.gd -- 1   # chơi cả game bằng chạm; 0 tới 3: 844x390, 390x844, 1366x768, 1920x1080
 godot --headless --path . -s tests/shader_kinds.gd -- --max=12   # quá nhiều loại bề mặt thì báo hỏng
 CHROMIUM=<chromium> node tests/perf/play.mjs godot <bản web đã xuất> <thư mục có node_modules>   # báo hỏng khi lúc chơi nặng lên
 godot --headless --path . --fixed-fps 60 -- --smoke # chạy thử 1 trận 2v2 với máy rồi thoát
@@ -31,8 +32,9 @@ Không có `LANGTA_SERVER` (bản trình duyệt: `?server=`) thì không hiện
 scripts/core/     luật Caro, chế độ, trận đấu (Dictionary thuần, giống bản web)
 scripts/game/     sân đối kháng, bot, local_session (chơi với máy)
 scripts/net/      online_session (WebSocket), snapshot (ảnh chụp trận dùng chung)
-scripts/render/   board_view (bàn 2D + bản đồ nhỏ), arena_view (sân 3D), item_draw
-scripts/ui/       main (các màn hình), joystick, style (giao diện hoạt hình)
+scripts/render/   bàn giấy, sân 3D, bàn 3D có tay bốc, style (chữ, màu, nút)
+scripts/village/  làng: cảnh, camera, dân làng, cửa
+scripts/ui/       main (đổi màn), village_screen, game_screen và các trò, page, popup, fit (cỡ màn)
 scenes/main.tscn  cảnh khởi động
 tests/            run_tests.gd
 ```

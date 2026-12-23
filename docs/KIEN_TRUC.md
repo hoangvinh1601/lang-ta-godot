@@ -18,4 +18,8 @@ Mỗi tầng chỉ dùng các tầng đứng trước nó. `tools/layers.py` can
 
 **Ánh sáng ở bản trình duyệt:** bộ vẽ nhẹ cộng thẳng các nguồn sáng, quá 1 là cháy trắng. Màn 3D mới phải có trong `budget.json` để được chụp.
 
-**Nợ đang có:** các chỗ gọi ngược ghi ở `tools/layers_debts.txt`, chỉ được giảm (phần lớn hết nợ khi chuyển `ui/style.gd` và `ui/avatar.gd` xuống tầng dưới).
+**Màn hình:** `ui/main.gd` chỉ đổi màn. Làng (`village_screen.gd`) dựng một lần rồi giữ: mở menu hay vào trò thì nó ra khỏi cảnh và dừng, về thì y như lúc đi. Mọi trò dùng khung `game_screen.gd` (nút về, dòng lượt, dòng chỉ cách làm, bảng kết quả) và báo xong bằng một tín hiệu `finished`. Menu dùng `page.gd`, bảng nổi dùng `popup.gd`.
+
+**Cỡ màn:** `fit.gd` là chỗ duy nhất quyết định độ to: một đơn vị là một điểm của máy, màn rộng hơn 1280x720 thì to theo. Đặt nút vào mép hay góc bằng `Style.pin`, không tự tính toạ độ. Sân 3D hỏi `yard.gd` (`aim`) để cảnh nằm giữa phần màn không bị nút che. `tests/screens.gd` chơi cả game bằng chạm ở bốn cỡ màn (`tools/gate.sh screens`), màn mới thì thêm một dòng `look` vào đó.
+
+**Nợ đang có:** các chỗ gọi ngược ghi ở `tools/layers_debts.txt`, chỉ được giảm: `local_session` dùng ảnh chụp trận của tầng mạng, và `yard.gd` tự mở thẻ cách chơi.

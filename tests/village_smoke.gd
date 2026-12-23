@@ -6,7 +6,7 @@ func _init():
 	var P = load("res://scripts/ui/prefs.gd").new(); root.add_child(P)
 	v.prefs = P
 	root.add_child(v)
-	var ui = load("res://scripts/ui/village_ui.gd").new(); ui.view = v; ui.prefs = P; root.add_child(ui)
+	var ui = load("res://scripts/ui/village_ui.gd").new(); ui.view = v; ui.prefs = P; root.add_child(ui); var bar := HBoxContainer.new(); root.add_child(bar); ui.fill(bar); bar.add_child(ui.next)
 	for i in 30:
 		await process_frame
 	print("village ok: colliders ", v.data.COLLIDERS.size(), " npcs ", v.folk.npcs.size(), " anim ", v.anim != null, " player at ", v.pos)
@@ -20,6 +20,7 @@ func _init():
 		v.pos = Vector3(sp.x + 0.5, 0, sp.z); await process_frame; await process_frame
 		var label: String = ui.act.text
 		ui.do_act()
+		if not v.act.is_empty(): v.act.t = v.act.seconds; await process_frame; await process_frame # the hands are done with it
 		print(id, ": ", label, " -> bag ", ui.life.bag)
 	ui.life.xu = 100
 	for id in ["paper", "rent", "buffalo", "buffalo", "plough"]:
@@ -29,6 +30,7 @@ func _init():
 		ui.do_act()
 		for i in 5: await process_frame
 		print(id, ": ", label, " -> xu ", ui.life.xu, " route ", ui.life.get("route"), " home ", ui.life.get("home") != null, " riding ", v.riding)
+	assert(ui.life.route and ui.life.home and not v.riding and v.act.kind == "plough", "a job at its place did not start")
 	v.act.t = v.act.seconds; await process_frame; await process_frame
 	print("after work xu ", ui.life.xu)
 	var n = v.folk.npcs[1]

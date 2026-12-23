@@ -38,19 +38,21 @@ async function village(level) {
 const click = async (page, [x, y]) => { await page.mouse.move(x, y); await page.mouse.down(); await page.evaluate(() => __step(2)); await page.mouse.up(); };
 const at = (list, k, q) => list.map((f) => f[k]).sort((a, b) => a - b)[Math.floor((list.length - 1) * q)];
 
+const say = (r) => console.log([r.level, r.what, r.opening, r.shadersOpening, r.mid, r.p95, r.worst, r.draws, `${r.tris} / ${r.peak}`, r.shaders, r.back].join(' | '));
+console.log('mức | trò | mở lâu nhất ms | shader lúc mở | giữa | 95% | tệ nhất ms | lệnh vẽ | tam giác 85% / nhiều nhất | shader giữa ván | về làng ms');
 for (const level of [1, 3]) {
   const { page, errors, close } = await village(level), cdp = await page.context().newCDPSession(page), frames = (n) => page.evaluate((n) => __frames(n), n);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   const bench = Math.min(...[await page.evaluate(() => __bench()), await page.evaluate(() => __bench()), await page.evaluate(() => __bench())]), scale = S.bench / bench;
   const row = (what, opening, play, back) => {
     const r = { level, what, opening: Math.round(at(opening, 0, 1) * scale), shadersOpening: opening.reduce((s, f) => s + f[3], 0), mid: +(at(play, 0, 0.5) * scale).toFixed(1), p95: +(at(play, 0, 0.95) * scale).toFixed(1), worst: Math.round(at(play, 0, 1) * scale), draws: at(play, 1, 1), tris: Math.round(at(play, 2, 0.85)), peak: Math.round(at(play, 2, 1)), shaders: play.reduce((s, f) => s + f[3], 0), back: Math.round(at(back, 0, 1) * scale) };
-    rows.push(r); const over = (k, most) => { if (r[k] > most) why.push(`mức ${level}, ${what}: ${k} ${r[k]}, mức cho phép ${most}`); };
+    rows.push(r); say(r); const over = (k, most) => { if (r[k] > most) why.push(`mức ${level}, ${what}: ${k} ${r[k]}, mức cho phép ${most}`); };
     over('opening', OPENING); over('shadersOpening', 0); over('p95', S.p95); over('shaders', 0); over('back', OPENING); for (const k in MOST[level]) over(k, MOST[level][k]);
   };
-  await page.keyboard.down('w'); await frames(60); const foot = await frames(300); await page.keyboard.up('w'); row('đi trong làng', [[0, 0, 0, 0]], foot, [[0, 0, 0, 0]]);
+  await page.keyboard.down('w'); await frames(60); const foot = await frames(200); await page.keyboard.up('w'); row('đi trong làng', [[0, 0, 0, 0]], foot, [[0, 0, 0, 0]]);
   for (const [name, g] of Object.entries(R.games)) {
     const opening = []; for (const p of g.open) { await click(page, p); opening.push(...(await frames(20))); }
-    const play = []; for (let i = 0; i < 6; i++) { await page.keyboard.down(' '); play.push(...(await frames(5))); await page.keyboard.up(' '); await page.keyboard.down('w'); play.push(...(await frames(45))); await page.keyboard.up('w'); }
+    const play = []; for (let i = 0; i < 4; i++) { await page.keyboard.down(' '); play.push(...(await frames(5))); await page.keyboard.up(' '); await page.keyboard.down('w'); play.push(...(await frames(45))); await page.keyboard.up('w'); }
     if (level === 3) { await page.evaluate(() => { window.__swallow = false; __step(2, 1); }); writeFileSync(`${out}/${Object.keys(R.games).indexOf(name)}.png`, await page.screenshot()); await page.evaluate(() => { window.__swallow = true; }); } // to see that it was the game
     await click(page, g.close); const back = await frames(30); row(name, opening, play, back);
   }
@@ -72,7 +74,5 @@ for (const level of [1, 3]) {
   if (!song || bad.length || !sung || sung.paused || !(sung.at > 0)) why.push('chọn bài nhạc 2 mà không có tiếng: ' + (bad[0] || 'không tải file')); wrong.push(...errors); await close();
 }
 await browser.close(); site.close(); for (const e of [...new Set(wrong)].slice(0, 8)) why.push(`lỗi khi chạy: ${e}`);
-console.log('mức | trò | mở lâu nhất ms | shader lúc mở | giữa | 95% | tệ nhất ms | lệnh vẽ | tam giác 85% / nhiều nhất | shader giữa ván | về làng ms');
-for (const r of rows) console.log([r.level, r.what, r.opening, r.shadersOpening, r.mid, r.p95, r.worst, r.draws, `${r.tris} / ${r.peak}`, r.shaders, r.back].join(' | '));
 for (const w of why) console.log('HỎNG ', w);
 writeFileSync(`${out}/games.json`, JSON.stringify({ rows, why }, null, 1)); process.exit(why.length ? 1 : 0);

@@ -29,7 +29,7 @@ func _things() -> void:
 	for w in M.bells: var o := _hung(w); bells.append({"p": data.PROPS[int(w.p)], "node": o, "a": 0.0, "v": 0.0})
 	for w in M.gates: var o := world.piece(int(w.m)); var h := Node3D.new(); h.transform = World.place(w.at); h.add_child(o); add_child(h); gates.append({"x": w.x, "z": w.z, "node": h, "a": 0.0})
 	for k in M.home: var o := world.piece(int(M.home[k].m), M.home[k].at); o.visible = k == "none"; add_child(o); _home[k] = o
-	_home.none.add_child(world.head.board)
+	_home.none.add_child(world.board())
 	for p in data.PROPS:
 		if p.kind != "field": continue
 		for k in 2: # bù nhìn: villagers' clothes on a pole, arms out (without a move playing the body stands like that)

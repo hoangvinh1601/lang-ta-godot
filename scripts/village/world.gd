@@ -41,7 +41,7 @@ func _init(pc: bool) -> void:
 	land = clay.duplicate(); land.set_shader_parameter("rim", 0.0)
 	signs = StandardMaterial3D.new(); signs.albedo_texture = load("res://assets/data/chu.png"); signs.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	signs.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	add_child(_words(part.call("signsP"), part.call("signsUV"))); head.board = _words(part.call("boardP"), part.call("boardUV"))
+	add_child(_words(part.call("signsP"), part.call("signsUV"))); head.board = [part.call("boardP"), part.call("boardUV")]
 	for k in ["land", "hills"]:
 		for m in head.names[k]: add_child(_mesh([[int(m), Transform3D.IDENTITY]], land, false))
 	for k in head.rooms: for m in head.rooms[k]: _model(int(m)) # kept: the raw numbers go once the village stands
@@ -149,6 +149,10 @@ func show_near(x: float, z: float, level: int) -> void:
 	for s in _small: s.node.visible = s.gap(x, z) < SMALL[level]
 
 
+## The board on a plot nobody has built on yet.
+func board() -> MeshInstance3D: return _words(head.board[0], head.board[1])
+
+
 ## The room of a building, as a place of its own (door.gd): floor and furniture, then the right, left, front and back wall,
 ## each by itself, so the ones between you and the camera can be left out.
 func room(P: Dictionary) -> Node3D:
@@ -159,6 +163,11 @@ func room(P: Dictionary) -> Node3D:
 		_rooms[k] = g
 	_rooms[k].position = Vector3(P.x, 0, P.z); _rooms[k].rotation.y = P.get("rot", 0.0)
 	return _rooms[k]
+
+
+## A room is in the picture only while you are in it: the others go with the village.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE: for k in _rooms: if is_instance_valid(_rooms[k]) and not _rooms[k].get_parent(): _rooms[k].free()
 
 
 var others: Array[ShaderMaterial] = [] # materials that must know where the shade picture lies

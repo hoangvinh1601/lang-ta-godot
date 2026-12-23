@@ -14,6 +14,7 @@ case ${1:-} in
   rules) import; python3 tools/publish_test.py; python3 tools/layers.py
     run "$G" --headless --path . -s tests/run_tests.gd
     run "$G" --headless --path . --fixed-fps 60 -s tests/rooms.gd
+    run "$G" --headless --path . -s tests/closing.gd
     run "$G" --headless --path . --fixed-fps 60 -- --smoke
     "$G" --headless --path . --script tests/shader_kinds.gd -- --max=12 | tail -1
     run "$G" --headless --path . --script tests/folk_smoke.gd

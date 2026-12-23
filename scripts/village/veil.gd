@@ -30,38 +30,33 @@ void fragment() {
 	ALPHA_LINE
 }
 "
-## Leaves, trunks and bamboo: open in a round patch between the camera (eye) and the player (see_at), with a soft edge.
+## Trees and bamboo. They are merged by the square, so every point carries the number of its tree. While a tree fades it
+## is left out of the merged mesh (whole; its shadow stays) and drawn on its own as thin glass, in the same two steps.
 const LEAF := "shader_type spatial;
-render_mode CULL;
+MODE
 uniform vec4 tint : source_color = vec4(1.0);
 uniform sampler2D tex : source_color, hint_default_white, filter_linear_mipmap;
 uniform bool painted = false;           // one colour per vertex
 uniform float cut = 0.0;
 uniform float rough = 0.9;
 uniform float rim = 0.0;
+uniform float gone = 0.0;
+uniform float thin[8];                  // the trees drawn on their own just now
 uniform vec3 eye;
-uniform vec4 see_at = vec4(0.0);
-varying vec3 at;
 varying vec3 paint;
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	paint = painted ? COLOR.rgb : vec3(1.0);
 	if (painted && !OUTPUT_IS_SRGB) paint = mix(pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), COLOR.rgb / 12.92, lessThan(COLOR.rgb, vec3(0.04045)));
+	LEAVE_OUT
 }
 void fragment() {
 	vec4 c = texture(tex, UV);
 	if (c.a < cut) discard;
-	if (see_at.w > 0.5 && distance(CAMERA_POSITION_WORLD, eye) < 0.2) { // not while the sun draws its shadows
-		vec3 a = at - eye; vec3 b = see_at.xyz - eye; float t = dot(a, b) / dot(b, b); float r = 0.15 + 1.5 * t;
-		if (t > 0.0 && t < 0.94) {
-			ivec2 p = ivec2(int(FRAGCOORD.x) & 3, int(FRAGCOORD.y) & 3); int m = (p.x ^ p.y); // 4 x 4 ordered grid
-			float g = float(((m & 1) << 3) | ((p.y & 1) << 2) | (m & 2) | ((p.y & 2) >> 1)) / 16.0 + 0.03;
-			if (g < 1.0 - smoothstep(0.7 * r, r, length(a - b * t))) discard;
-		}
-	}
 	ALBEDO = c.rgb * tint.rgb * paint; ROUGHNESS = rough; SPECULAR = 0.32; RIM = rim; RIM_TINT = 0.55;
+	ALPHA_LINE
 }
 "
+const LEAVE_OUT := "if (distance(INV_VIEW_MATRIX[3].xyz, eye) < 0.2) for (int i = 0; i < 8; i++) if (abs(thin[i] - NUMBER) < 0.3) VERTEX = vec3(0.0); // not while the sun draws its shadows"
 class Building:
 	var mesh: MeshInstance3D
 	var floor_y := 0.0
@@ -71,8 +66,11 @@ class Building:
 var list := {}               # prop id -> Building
 var solid: ShaderMaterial    # every building's one material
 var open: ShaderMaterial     # the same without the roof: only for the shadow while you are indoors
-var _leaves := {}            # a tree's own material -> the one that opens round the player
+var _leaves := {}            # a tree's own material -> the one that can leave trees out
 var _leaf_code := {}
+var _parts := {}             # tree -> [[mesh, its materials, place], ...]
+var _lone := {}              # tree -> the node that draws it while it fades
+var _glass := {}             # material + slot -> its two see-through steps
 var _ghosts: Array = []      # sets of [solid part, fading part]
 
 
@@ -118,30 +116,76 @@ func _merge(st: SurfaceTool, n: Node, xf: Transform3D, top: bool, roof: Node3D, 
 		if c is Node3D: _merge(st, c, xf * (c as Node3D).transform, top or c == roof, roof, keep)
 
 
-## A tree, a palm or a bush: every surface gets the material that opens round the player.
-func see_through(tree: Node3D) -> void:
+## A tree, a palm or a bush: every surface gets the material that can leave it out. n: its place in CAMERA.TREES.
+func see_through(tree: Node3D, n: int) -> void:
+	tree.set_meta("tree", n)
 	for mi: MeshInstance3D in tree.find_children("*", "MeshInstance3D", true, false):
 		if mi.material_override: mi.material_override = leaf(mi.material_override); continue
 		for i in mi.mesh.get_surface_count(): mi.set_surface_override_material(i, leaf(mi.get_active_material(i)))
 
 
-func leaf(mat: Material) -> Material:
+func _leaf_shader(mode: String, number: String, alpha: String) -> Shader:
+	var key := mode + number
+	if not _leaf_code.has(key):
+		var sh := Shader.new(); sh.code = LEAF.replace("MODE", "render_mode %s;" % mode).replace("LEAVE_OUT", LEAVE_OUT.replace("NUMBER", number) if number else "").replace("ALPHA_LINE", alpha); _leaf_code[key] = sh
+	return _leaf_code[key]
+
+
+## number: where a point finds the number of its tree: in the merged mesh, or with each copy of a bamboo stem.
+func leaf(mat: Material, number := "UV2.x") -> Material:
 	if not mat is BaseMaterial3D: return mat
-	if not _leaves.has(mat):
-		var cull := "cull_back" if mat.cull_mode == BaseMaterial3D.CULL_BACK else "cull_disabled"
-		if not _leaf_code.has(cull): var sh := Shader.new(); sh.code = LEAF.replace("CULL", cull); _leaf_code[cull] = sh
-		var m := ShaderMaterial.new(); m.shader = _leaf_code[cull]
+	var key := [mat, number]
+	if not _leaves.has(key):
+		var m := ShaderMaterial.new(); m.shader = _leaf_shader("cull_back" if mat.cull_mode == BaseMaterial3D.CULL_BACK else "cull_disabled", number, "")
 		m.set_shader_parameter("tint", mat.albedo_color); m.set_shader_parameter("painted", mat.vertex_color_use_as_albedo); m.set_shader_parameter("rough", mat.roughness)
 		if mat.albedo_texture: m.set_shader_parameter("tex", mat.albedo_texture)
 		if mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED: m.set_shader_parameter("cut", mat.alpha_scissor_threshold if mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR else 0.5)
 		if mat.rim_enabled: m.set_shader_parameter("rim", mat.rim)
-		_leaves[mat] = m
-	return _leaves[mat]
+		m.set_shader_parameter("thin", NO_TREE); m.set_meta("cull", "cull_back" if mat.cull_mode == BaseMaterial3D.CULL_BACK else "cull_disabled")
+		_leaves[key] = m
+	return _leaves[key]
+const NO_TREE := [-9.0, -9.0, -9.0, -9.0, -9.0, -9.0, -9.0, -9.0]
 
 
-## The leaves open between the camera and the player's middle; on = false in first person.
-func open_leaves(eye: Vector3, at: Vector3, on := true) -> void:
-	for m: ShaderMaterial in _leaves.values(): m.set_shader_parameter("eye", eye); m.set_shader_parameter("see_at", Vector4(at.x, at.y, at.z, 1.0 if on else 0.0))
+## A piece of tree n as it stands: how it is drawn while it fades.
+func part(n: int, mesh: Mesh, mats: Array, xf: Transform3D) -> void:
+	if not _parts.has(n): _parts[n] = []
+	_parts[n].append([mesh, mats, xf])
+
+
+func _glass_of(mat: ShaderMaterial, slot: int) -> ShaderMaterial:
+	var key := [mat, slot]
+	if not _glass.has(key):
+		var cull: String = mat.get_meta("cull"); var steps := []
+		for s in [["unshaded, depth_draw_always, " + cull, "ALPHA = 0.0;"], ["depth_draw_never, " + cull, "ALPHA = 1.0 - gone;"]]:
+			var m := ShaderMaterial.new(); m.shader = _leaf_shader(s[0], "", s[1]); m.render_priority = steps.size() + 1
+			for k in ["tint", "painted", "rough", "tex", "cut", "rim"]: m.set_shader_parameter(k, mat.get_shader_parameter(k))
+			steps.append(m)
+		steps[0].next_pass = steps[1]; _glass[key] = steps[0]
+	return _glass[key]
+
+
+## thin: what follow_cam.gd keeps, tree -> how far the whole of it is gone. eye: the camera.
+func show_trees(thin: Dictionary, eye: Vector3) -> void:
+	for n in _lone.keys():
+		if not thin.has(n): _lone[n].queue_free(); _lone.erase(n)
+	for n in thin:
+		if _lone.has(n) or not _parts.has(n) or _lone.size() >= 8: continue
+		var slot := 0
+		while _lone.values().any(func(q): return q.get_meta("slot") == slot): slot += 1
+		var one := Node3D.new(); one.set_meta("slot", slot)
+		for p in _parts[n]:
+			var g := MeshInstance3D.new(); g.mesh = p[0]; g.transform = p[2]; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			for i in p[1].size(): g.set_surface_override_material(i, _glass_of(p[1][i], slot))
+			one.add_child(g)
+		add_child(one); _lone[n] = one
+	for n in _lone:
+		for g: MeshInstance3D in _lone[n].get_children():
+			g.visible = thin[n] < 1.0
+			for i in g.get_surface_override_material_count(): g.get_surface_override_material(i).next_pass.set_shader_parameter("gone", thin[n])
+	var out := NO_TREE.duplicate(); var j := 0
+	for n in _lone: out[j] = float(n); j += 1
+	for m: ShaderMaterial in _leaves.values(): m.set_shader_parameter("eye", eye); m.set_shader_parameter("thin", out)
 
 
 ## veils: what follow_cam.gd keeps, prop id -> how far each part is gone. warm: draw one unchanged, to get its shader ready.

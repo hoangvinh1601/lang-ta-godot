@@ -32,7 +32,7 @@ func _init() -> void:
 		"test_life_same_goals_as_web", "test_life_garden_and_market", "test_action_games_finish",
 		"test_tug_beat_beats_mashing", "test_tug_minis_random_and_distinct", "test_tug_harder_bots_win_more", "test_minis_can_be_won",
 		"test_avatar_keeps_only_known_values", "test_undecorate_returns_item",
-		"test_camera_same_as_web", "test_camera_keeps_player_in_view", "test_every_look_finds_its_pieces",
+		"test_camera_same_as_web", "test_camera_keeps_player_in_view", "test_every_look_finds_its_pieces", "test_a_tree_fades_whole",
 	]:
 		_count += 1
 		call(t)
@@ -346,13 +346,16 @@ func test_undecorate_returns_item() -> void:
 	check(not Jobs.undecorate(l, "giua").ok, "nothing to put away twice")
 
 
-## The same place and angle give the same camera as the web build (40 spots worked out by its camera.js).
+## The same place and angle give the same camera as the web build (80 spots worked out by its camera.js: by buildings, then with a tree in the way).
 func test_camera_same_as_web() -> void:
 	var D := _data(); var bad := []
 	for s in JSON.parse_string(FileAccess.get_file_as_string("res://tests/camera_same_as_web.json")):
 		var c := Follow.new(D); c.follow(Vector3(s[0], s[1], s[2]), s[3], 0.016, int(s[4]))
 		var ids := c.veils.keys(); ids.sort()
-		if c.spot.distance_to(Vector3(s[5], s[6], s[7])) > 0.02 or ids != s[8].map(func(i): return int(i)): bad.append([s, c.spot, ids])
+		if c.spot.distance_to(Vector3(s[5], s[6], s[7])) > 0.02 or ids != s[8].map(func(i): return int(i)): bad.append([s, c.spot, ids]); continue
+		var thin: Array = c.thin.keys(); thin.sort(); var flat := []
+		for i in thin: flat.append_array([float(i), c.thin[i]])
+		if flat.size() != s[9].size() or range(flat.size()).any(func(i): return absf(flat[i] - s[9][i]) > 0.01): bad.append([s, flat])
 	check(bad.is_empty(), "camera as on the web: %s" % [bad])
 
 
@@ -366,9 +369,31 @@ func test_camera_keeps_player_in_view() -> void:
 		for q in [[0, 4.4, -1], [4.6, 0, -1], [0, -4.0, -1], [-4.6, 0, -1], [1.5, 3.1, -1], [0, 0, i], [2.2, 1.4, i]]:
 			var p := Vector3(P.x + q[0] * cos(r) + q[1] * sin(r), 0.35 if absf(q[1]) < 3.4 else 0.0, P.z - q[0] * sin(r) + q[1] * cos(r))
 			for a in 8:
-				c.d = -1.0; c.veils.clear(); c.follow(p, a * PI / 4, 0.1, q[2]); n += 1
+				c.d = -1.0; c.veils.clear(); c.thin.clear(); c.follow(p, a * PI / 4, 0.1, q[2]); n += 1
 				if not c.sees(p, q[2]): bad.append([i, q, a])
 	check(n > 900 and bad.is_empty(), "%d of %d views hide the player: %s" % [bad.size(), n, bad.slice(0, 6)])
+
+
+## The player's picture of 23 December: a palm between the camera and the player had a piece of its trunk cut out and its
+## leaves left solid. A tree in the way goes as one thing: all of its pieces leave the merged mesh and are drawn as glass.
+func test_a_tree_fades_whole() -> void:
+	var D := _data(); var c := Follow.new(D); var palm := -1
+	for i in D.CAMERA.TREES.size():
+		if D.CAMERA.TREES[i].kind == "palm" and Vector2(D.CAMERA.TREES[i].x + 17.4, D.CAMERA.TREES[i].z - 21.6).length() < 0.2: palm = i
+	c.follow(Vector3(-16.9, 0, 19.7), deg_to_rad(178), 0.1)
+	check(palm >= 0 and c.thin.get(palm, 0.0) > 0.5 and absf(c.d - Follow.VIEW_D) < 0.01, "the palm by the garden fades, the camera keeps its distance: %s" % [c.thin])
+	var veil = load("res://scripts/village/veil.gd").new(); veil.setup(0.8)
+	var tree := Node3D.new(); var green := StandardMaterial3D.new()
+	for k in 2: var m := MeshInstance3D.new(); m.mesh = BoxMesh.new(); m.material_override = green; tree.add_child(m)
+	veil.see_through(tree, 7)
+	for m in tree.get_children(): veil.part(7, m.mesh, [m.material_override], Transform3D.IDENTITY)
+	veil.show_trees({7: 0.75}, Vector3.ZERO)
+	var left_out: Array = veil.leaf(green).get_shader_parameter("thin"); var glass: Array = veil._lone[7].get_children()
+	check(left_out.has(7.0) and glass.size() == 2, "trunk and crown leave the merged mesh together and are both drawn as glass")
+	check(glass.all(func(g): return absf(g.get_surface_override_material(0).next_pass.get_shader_parameter("gone") - 0.75) < 0.01), "one number fades all of it")
+	check(not veil.LEAF.contains("FRAGCOORD") and veil.LEAF.count("discard") == 1, "no part of a tree is ever cut out by its place on the screen")
+	veil.show_trees({}, Vector3.ZERO); check(veil._lone.is_empty() and not veil.leaf(green).get_shader_parameter("thin").has(7.0), "and it is back when it is out of the way")
+	tree.free(); veil.free()
 
 
 func test_every_look_finds_its_pieces() -> void:

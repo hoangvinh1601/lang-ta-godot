@@ -46,7 +46,8 @@ var npcs: Array = []
 var t := 0.0
 var _drag := false
 var _vc_mat: StandardMaterial3D = null
-var _smooth := 0 # seconds in a row at 45 frames or more (browser): after six, the finer shadow map
+var _smooth := 0 # seconds in a row at 28 frames or more (browser): after five, the finer shadow map, kept if it slows nothing
+var _was_fps := 0.0
 var _sun: DirectionalLight3D
 
 
@@ -129,17 +130,20 @@ func _sky_life() -> void:
 	_birds = MultiMeshInstance3D.new(); _birds.multimesh = mm; _birds.material_override = bmat; _birds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_birds)
 	for i in 9: _bird_paths.append({"c": Vector3([-44, 10, 50][i % 3], 0, [-6, 30, -20][i % 3]), "r": rng.randf_range(10, 22), "h": rng.randf_range(11, 17), "w": rng.randf_range(0.35, 0.6) * (1 if i % 2 else -1), "a": rng.randf() * TAU})
 	# butterflies: small bright wings that flutter round you wherever you walk
-	var fly := CPUParticles3D.new(); var q := ArrayMesh.new() # two wings that beat in the shader, tinted per butterfly
-	var wa := []; wa.resize(Mesh.ARRAY_MAX)
-	wa[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(0, 0, 0.05), Vector3(-0.13, 0, 0.08), Vector3(-0.11, 0, -0.07), Vector3(0, 0, 0.05), Vector3(0.11, 0, -0.07), Vector3(0.13, 0, 0.08), Vector3(0, 0, -0.05), Vector3(0, 0, 0.05), Vector3(-0.11, 0, -0.07), Vector3(0, 0, -0.05), Vector3(0.11, 0, -0.07), Vector3(0, 0, 0.05)])
-	q.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, wa)
-	var fsh := Shader.new(); fsh.code = "shader_type spatial; render_mode unshaded, cull_disabled; void vertex() { VERTEX.y += abs(VERTEX.x) * sin(TIME * 22.0 + float(INSTANCE_ID) * 2.3) * 1.4; } void fragment() { ALBEDO = COLOR.rgb; }"
+	var fly := CPUParticles3D.new(); var q := SurfaceTool.new(); q.begin(Mesh.PRIMITIVE_TRIANGLES) # rounded wings, darker at the tips, on a dark body
+	for side in [-1.0, 1.0]:
+		for lobe in [[Vector3(0.004, 0, 0.02), Vector3(0.045, 0, 0.085), Vector3(0.095, 0, 0.09), Vector3(0.115, 0, 0.055), Vector3(0.085, 0, 0.01), Vector3(0.004, 0, 0.0)],
+				[Vector3(0.004, 0, 0.0), Vector3(0.07, 0, -0.005), Vector3(0.085, 0, -0.04), Vector3(0.055, 0, -0.075), Vector3(0.02, 0, -0.05)]]:
+			for k in range(1, lobe.size() - 1):
+				for v2: Vector3 in [lobe[0], lobe[k], lobe[k + 1]]: q.set_color(Color.WHITE.darkened(smoothstep(0.06, 0.115, v2.x) * 0.45)); q.add_vertex(Vector3(v2.x * side, 0, v2.z))
+	for v2 in [Vector3(0, 0.004, 0.06), Vector3(-0.01, 0.004, 0), Vector3(0.01, 0.004, 0), Vector3(0, 0.004, -0.05), Vector3(0.01, 0.004, 0), Vector3(-0.01, 0.004, 0)]: q.set_color(Color(0.12, 0.1, 0.1)); q.add_vertex(v2)
+	var fsh := Shader.new(); fsh.code = "shader_type spatial; render_mode unshaded, cull_disabled; void vertex() { VERTEX.y += abs(VERTEX.x) * sin(TIME * 16.0 + float(INSTANCE_ID) * 2.3) * 0.9; } void fragment() { ALBEDO = COLOR.rgb; }"
 	var fm := ShaderMaterial.new(); fm.shader = fsh
-	fly.mesh = q; fly.material_override = fm; fly.amount = 10; fly.lifetime = 7.0; fly.preprocess = 7.0; fly.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	fly.mesh = q.commit(); fly.material_override = fm; fly.amount = 10; fly.lifetime = 7.0; fly.preprocess = 7.0; fly.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	fly.emission_box_extents = Vector3(9, 0.6, 9); fly.gravity = Vector3.ZERO; fly.direction = Vector3(1, 0.3, 0); fly.spread = 180
 	fly.initial_velocity_min = 0.4; fly.initial_velocity_max = 1.1; fly.local_coords = false
 	fly.scale_amount_curve = Curve.new(); fly.scale_amount_curve.add_point(Vector2(0, 0)); fly.scale_amount_curve.add_point(Vector2(0.1, 1)); fly.scale_amount_curve.add_point(Vector2(0.9, 1)); fly.scale_amount_curve.add_point(Vector2(1, 0))
-	var g := Gradient.new(); g.set_color(0, Color("#ffd54a")); g.set_color(1, Color("#ff8fb1")); g.add_point(0.5, Color("#ffffff"))
+	var g := Gradient.new(); g.set_color(0, Color("#ffd54a")); g.set_color(1, Color("#ff8fb1")); g.add_point(0.5, Color("#8fc8ff"))
 	fly.color_initial_ramp = g; fly.particle_flag_align_y = false
 	fly.position = Vector3(0, 1.0, 0); fly.name = "butterflies"; _butterflies = fly; add_child(fly)
 var _butterflies: CPUParticles3D
@@ -197,7 +201,7 @@ func _world() -> void:
 	var sun := DirectionalLight3D.new(); _sun = sun
 	sun.light_color = Color("#ffcf92"); sun.light_energy = 0.95 if full else 0.3 # warm mid-afternoon: golden, without dark sides
 	sun.rotation_degrees = Vector3(-36, 50, 0)
-	sun.shadow_enabled = (prefs == null or prefs.shadows()) and not _off("shadow"); sun.directional_shadow_max_distance = 32; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if _t("pssm") else DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.shadow_enabled = (prefs == null or prefs.shadows()) and not _off("shadow"); sun.directional_shadow_max_distance = 26 if OS.has_feature("web") else 32; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if _t("pssm") else DirectionalLight3D.SHADOW_ORTHOGONAL
 	if not sun.shadow_enabled: sun.light_energy = 0.62 # the web renderer lights a shadowless sun far more weakly: same look either way
 	add_child(sun)
 	cam = Camera3D.new(); cam.fov = 55; cam.near = 0.15; cam.far = 260; add_child(cam) # near 0.15: no walls cut open close to the lens
@@ -324,22 +328,25 @@ func _batch() -> void:
 		var mi := m as MeshInstance3D
 		if mi.mesh == null or mi.skin != null or mi.get_parent() is Skeleton3D or not mi.visible:
 			continue
-		var skip := false; var q: Node = mi
+		var skip := false; var q: Node = mi; var tree := -1
 		while q != self:
 			if keep.has(q): skip = true; break
+			if q.has_meta("tree"): tree = q.get_meta("tree")
 			q = q.get_parent()
 		if skip:
 			continue
 		var xf := global_transform.affine_inverse() * mi.global_transform if is_inside_tree() else _local_xf(mi)
-		for sfc in mi.mesh.get_surface_count():
-			var mat: Material = mi.material_override if mi.material_override else mi.get_active_material(sfc)
-			var arr: Array = mi.mesh.surface_get_arrays(sfc)
+		var mesh: Mesh = mi.mesh; var mats := range(mesh.get_surface_count()).map(func(i): return mi.material_override if mi.material_override else mi.get_active_material(i))
+		if tree >= 0:
+			veil.part(tree, mesh, mats, xf); mesh = _numbered(mesh, tree)
+		for sfc in mesh.get_surface_count():
+			var mat: Material = mats[sfc]; var arr: Array = mesh.surface_get_arrays(sfc)
 			# merged per square, so what is behind the camera or far away is still skipped (one island-wide mesh was drawn whole every frame, three times with shadows)
 			var cell := Vector2i(floori(xf.origin.x / BATCH), floori(xf.origin.z / BATCH))
 			var key := [mat, cell, str([arr[Mesh.ARRAY_COLOR] != null, arr[Mesh.ARRAY_TEX_UV] != null, arr[Mesh.ARRAY_TANGENT] != null, arr[Mesh.ARRAY_TEX_UV2] != null])]
 			if not groups.has(key):
 				var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); groups[key] = st
-			groups[key].append_from(mi.mesh, sfc, Transform3D(Basis(), -Vector3((cell.x + 0.5) * BATCH, 0, (cell.y + 0.5) * BATCH)) * xf)
+			groups[key].append_from(mesh, sfc, Transform3D(Basis(), -Vector3((cell.x + 0.5) * BATCH, 0, (cell.y + 0.5) * BATCH)) * xf)
 		if mi.get_child_count() > 0: mi.mesh = null # a roof, a swing seat or a bell hangs under it: keep the node
 		else: mi.queue_free()
 	for key in groups:
@@ -347,6 +354,23 @@ func _batch() -> void:
 		var out := MeshInstance3D.new(); out.mesh = groups[key].commit(); out.material_override = key[0]; out.position = mid
 		if not _t("novr"): out.visibility_range_end = 110.0; out.visibility_range_end_margin = 10.0
 		add_child(out)
+
+
+## The same mesh with the number of its tree on every point.
+func _numbered(mesh: Mesh, n: int) -> Mesh:
+	var out := ArrayMesh.new()
+	for i in mesh.get_surface_count():
+		var a := mesh.surface_get_arrays(i); var uv := PackedVector2Array(); uv.resize(a[Mesh.ARRAY_VERTEX].size()); uv.fill(Vector2(n, 0)); a[Mesh.ARRAY_TEX_UV2] = uv
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return out
+
+
+## The place in the camera's list of trees of the one standing at p.
+func _tree_no(kind: String, p: Dictionary) -> int:
+	for i in data.CAMERA.TREES.size():
+		var T: Dictionary = data.CAMERA.TREES[i]
+		if T.kind == kind and absf(T.x - p.x) < 0.01 and absf(T.z - p.z) < 0.01: return i
+	return -1
 
 
 func _local_xf(n: Node3D) -> Transform3D:
@@ -393,22 +417,23 @@ func _prop(p: Dictionary) -> void:
 			name_board.billboard = BaseMaterial3D.BILLBOARD_DISABLED; name_board.modulate = Color("#ffe9a8"); name_board.outline_size = 0; name_board.double_sided = false # no mirror writing from behind
 			_building(p, k, null, [], name_board)
 		"chua":
-			g.add_child(_model("res://assets/models/pw/chua-mot-cot.glb", 9.3, 0, true))
+			var temple := _model("res://assets/models/pw/chua-mot-cot.glb", 9.3, 0, true); g.add_child(temple); veil.see_through(temple, _tree_no("chua", p))
 			var pond := _cyl(4.6, 0.06, "#4fb7e3", Vector3(0, 0.04, 0), g); _water(pond)
 			_cyl(5.5, 0.05, "#d9c08a", Vector3(0, 0.02, 0), g)
 		"terrace":
-			g.add_child(_model("res://assets/models/pw/ruong-bac-thang.glb", 0, 17))
+			g.add_child(_model("res://assets/models/pw/ruong-bac-thang.glb", 0, 17)); veil.see_through(g, _tree_no("terrace", p))
 		"pond":
 			var w := _cyl(p.get("water", p.r), 0.06, "#4fb7e3", Vector3(0, 0.04, 0), g); _water(w)
 			_cyl(p.get("water", p.r) + 0.8, 0.05, "#d9c08a", Vector3(0, 0.02, 0), g)
 		"banyan":
-			g.add_child(_model("res://assets/models/pw/tree-round.glb", 11)); veil.see_through(g)
+			g.add_child(_model("res://assets/models/pw/tree-round.glb", 11)); veil.see_through(g, _tree_no("banyan", p))
 		"fruit-tree":
-			g.add_child(_model("res://assets/models/nature/CommonTree_1.glb", 5.5)); veil.see_through(g)
+			g.add_child(_model("res://assets/models/nature/CommonTree_1.glb", 5.5))
 			for i in 7: # ripe fruit you can pick
 				var a := i * 2.4; _ball(0.16, "#ff9f1a" if i % 2 else "#e8452c", Vector3(cos(a) * (1.1 + (i % 3) * 0.35), 3.0 + (i % 3) * 0.5, sin(a) * (1.1 + (i % 3) * 0.35)), g)
+			veil.see_through(g, _tree_no("fruit-tree", p)) # the fruit goes with the tree
 		"haystack":
-			_kit("cay-rom", g)
+			veil.see_through(_kit("cay-rom", g), _tree_no("haystack", p))
 		"field":
 			_field(g, p)
 		"well":
@@ -420,7 +445,7 @@ func _prop(p: Dictionary) -> void:
 		"stage":
 			_building(p, _kit("san-khau", g))
 		"kiln":
-			_kit("lo-gom", g)
+			veil.see_through(_kit("lo-gom", g), _tree_no("kiln", p))
 		"mieu":
 			_building(p, _kit("mieu", g))
 		"swing":
@@ -540,7 +565,7 @@ func _nature() -> void:
 		var path: String = {"palm": "res://assets/models/pw/palm.glb", "bush": "res://assets/models/nature/Bush_Common.glb", "rock": "res://assets/models/nature/Rock_Medium_1.glb"}[n.kind]
 		var o := _model(path, 6.5 * n.scale) if n.kind == "palm" else _model(path, 0, 2.0 * n.scale)
 		o.position = Vector3(n.x, 0, n.z); o.rotation.y = n.rot; add_child(o)
-		if n.kind != "rock": veil.see_through(o)
+		veil.see_through(o, _tree_no(n.kind, n))
 	# lũy tre: Kenney's bamboo (CC0), 6 stems a clump, every stem one instance of one MultiMesh, as in the web build
 	var src: Node = load("res://assets/models/kenney/crops_bambooStageB.glb").instantiate()
 	var parts := src.find_children("*", "MeshInstance3D", true, false)
@@ -548,13 +573,15 @@ func _nature() -> void:
 		return
 	var mesh: Mesh = (parts[0] as MeshInstance3D).mesh
 	var box := mesh.get_aabb(); var k0: float = 1.0 / max(box.size.y, 0.001)
-	var xf := []
+	var xf := []; var no := []; var mat: Material = veil.leaf(_mat("#8cc63f"), "INSTANCE_CUSTOM.x") # the kit's own colour reads blue under this sky
 	for n in bamboo:
+		var tree := _tree_no("bamboo", n)
 		for k in 6:
 			var a: float = k * 1.05 + n.rot; var r := 0.3 + (k % 3) * 0.35; var h: float = (5.5 + (k * 3 % 5) * 0.7) * n.scale
-			var b := Basis().rotated(Vector3.UP, a * 2.3).rotated(Vector3(0, 0, 1), sin(a) * 0.1).scaled(Vector3.ONE * h * k0)
-			xf.append(Transform3D(b, Vector3(n.x + cos(a) * r, -box.position.y * h * k0, n.z + sin(a) * r)))
-	_scatter(self, mesh, veil.leaf(_mat("#8cc63f")), xf, 70.0) # the kit's own colour reads blue under this sky; squares culled like the grass
+			var b := Basis().rotated(Vector3.UP, a * 2.3).rotated(Vector3(0, 0, 1), sin(a) * 0.1) * Basis.from_scale(Vector3(0.4, 1, 0.4) * h * k0) # slim stems, as on the web
+			xf.append(Transform3D(b, Vector3(n.x + cos(a) * r, -box.position.y * h * k0, n.z + sin(a) * r))); no.append(tree)
+			veil.part(tree, mesh, [mat], xf[-1])
+	_scatter(self, mesh, mat, xf, 70.0, no) # squares culled like the grass
 	src.free()
 
 
@@ -573,16 +600,18 @@ func _plant_mesh(name: String) -> Array: # [mesh, height, texture] from a Quater
 ## Squares of 32 m: a few hundred MultiMeshes in all. (16 m squares made 700, and past about 1,500 things to draw
 ## the web build's culling lost track and drew an empty village on an Intel UHD.)
 const CELL := 32.0
-func _scatter(parent: Node3D, mesh: Mesh, mat: Material, xf: Array, far := 30.0) -> void:
+func _scatter(parent: Node3D, mesh: Mesh, mat: Material, xf: Array, far := 30.0, no := []) -> void: # no: which clump each copy belongs to
 	var cells := {}
-	for t in xf:
-		var key := Vector2i(floori(t.origin.x / CELL), floori(t.origin.z / CELL))
+	for i in xf.size():
+		var t: Transform3D = xf[i]; var key := Vector2i(floori(t.origin.x / CELL), floori(t.origin.z / CELL))
 		if not cells.has(key): cells[key] = []
-		cells[key].append(t)
+		cells[key].append(i)
 	for key in cells:
-		var list: Array = cells[key]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = list.size()
+		var list: Array = cells[key]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = not no.is_empty(); mm.mesh = mesh; mm.instance_count = list.size()
 		var mid := Vector3.ZERO if _t("nomid") else Vector3((key.x + 0.5) * CELL, 0, (key.y + 0.5) * CELL) # the range is measured from the node, so each square sits at its own middle
-		for i in list.size(): mm.set_instance_transform(i, Transform3D(list[i].basis, list[i].origin - mid))
+		for i in list.size():
+			mm.set_instance_transform(i, Transform3D(xf[list[i]].basis, xf[list[i]].origin - mid))
+			if mm.use_custom_data: mm.set_instance_custom_data(i, Color(no[list[i]], 0, 0))
 		var mi := MultiMeshInstance3D.new(); mi.position = mid; mi.multimesh = mm; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if not _t("novr"): mi.visibility_range_end = far; mi.visibility_range_end_margin = 4.0; mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		parent.add_child(mi)
@@ -663,6 +692,7 @@ func _smoke() -> void:
 
 # --- places to do things: garden plots, fishing spots, pebble piles, big stones -------------------
 func _spots() -> void:
+	var named := [] # one name for places of a kind that lie together (four garden plots)
 	for sp in data.get("SPOTS", []):
 		var g := Node3D.new(); g.position = Vector3(sp.x, 0, sp.z); add_child(g)
 		match sp.kind:
@@ -681,8 +711,12 @@ func _spots() -> void:
 				ring.material_override = _mat("#ffd54a"); ring.position.y = 0.03; ring.scale.y = 0.2; g.add_child(ring)
 			"fish":
 				_box(Vector3(1.4, 0.15, 2.2), "#b7793f", Vector3(0, 0.25, 0), g)
-		var sign := _label(g, 2.0 if sp.kind != "plot" else 1.4, 34)
-		sign.text = str(data.SPOT_NAME.get(sp.kind, sp.kind))
+		if named.any(func(q): return q.kind == sp.kind and Vector2(q.x - sp.x, q.z - sp.z).length() < 6.0): continue
+		named.append(sp)
+		var group: Array = data.SPOTS.filter(func(q): return q.kind == sp.kind and Vector2(q.x - sp.x, q.z - sp.z).length() < 6.0); var mid := Vector3.ZERO
+		for q in group: mid += Vector3(q.x - sp.x, 0, q.z - sp.z) / group.size()
+		var sign := _label(g, 2.2, 64); sign.position += mid; sign.text = str(data.SPOT_NAME.get(sp.kind, sp.kind))
+		sign.no_depth_test = false; sign.visibility_range_end = 22.0 # near enough to read; houses and trees hide it
 
 
 ## Ride the buffalo: you sit on its back and go a bit faster.
@@ -717,7 +751,7 @@ func mark_houses(ids: Array) -> void:
 	for h in data.HOUSES:
 		if h.id in ids:
 			var n := Node3D.new(); n.position = Vector3(h.x, 0, h.z); add_child(n)
-			var l := _label(n, 6.5, 40); l.text = "Giao báo ở đây"; _marks[h.id] = n
+			var l := _label(n, 6.5, 80); l.text = "Giao báo ở đây"; _marks[h.id] = n
 
 
 ## Draw what grows on a plot: k from 0 (just planted) to 1 (ripe).
@@ -804,7 +838,7 @@ func _npc_at(n: Dictionary) -> Vector3:
 func _label(parent: Node3D, y: float, size := 46) -> Label3D:
 	var l := Label3D.new(); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true
 	l.font = preload("res://scripts/ui/style.gd").font(800); l.font_size = size; l.outline_size = 14; l.modulate = Color("#3b2412"); l.outline_modulate = Color("#fff8e1")
-	l.width = 520; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.position.y = y; l.pixel_size = 0.004
+	l.width = 520; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.position.y = y; l.pixel_size = 0.0055
 	parent.add_child(l)
 	return l
 
@@ -817,7 +851,7 @@ func say(id: String, text: String, secs := 4.0) -> void:
 	if who == null:
 		return
 	if not who.has_meta("bubble"):
-		who.set_meta("bubble", _label(who, 3.4))
+		who.set_meta("bubble", _label(who, 2.75))
 	var b: Label3D = who.get_meta("bubble"); b.text = text; b.visible = true
 	b.set_meta("until", t + secs)
 
@@ -868,8 +902,12 @@ func _process(dt: float) -> void:
 	_fps_t += dt
 	if _fps_t > 1.0 and OS.has_feature("web"):
 		_fps_t = 0.0
-		_smooth = _smooth + 1 if Engine.get_frames_per_second() >= 45 or _smooth > 6 else 0
-		if _smooth == 6: RenderingServer.directional_shadow_atlas_set_size(2048, true)
+		var fps := Engine.get_frames_per_second()
+		if _smooth < 5: _smooth = _smooth + 1 if fps >= 28 and _reveal.is_empty() else 0; _was_fps = fps
+		elif _smooth < 12:
+			_smooth += 1
+			if _smooth == 6: RenderingServer.directional_shadow_atlas_set_size(2048, true)
+			elif _smooth == 12 and fps < _was_fps * 0.85: RenderingServer.directional_shadow_atlas_set_size(1024, true) # it costs this machine too much
 		var P := Performance
 		JavaScriptBridge.eval("window.langtaFps = %d; window.langtaPerf = %s" % [Engine.get_frames_per_second(), JSON.stringify({"process_ms": P.get_monitor(P.TIME_PROCESS) * 1000.0, "physics_ms": P.get_monitor(P.TIME_PHYSICS_PROCESS) * 1000.0,
 			"draws": P.get_monitor(P.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), "prims": P.get_monitor(P.RENDER_TOTAL_PRIMITIVES_IN_FRAME), "objects": P.get_monitor(P.RENDER_TOTAL_OBJECTS_IN_FRAME), "nodes": P.get_monitor(P.OBJECT_NODE_COUNT),
@@ -946,7 +984,7 @@ func _process(dt: float) -> void:
 			var sp := float(e.n.move.get("speed", 1.0))
 			e.ap.speed_scale = clampf(sp / {"run": RUN_CLIP_SPEED, "walk": 0.5, "carry": 0.56}[want], 0.7, 3.0) if walking and want in ["run", "walk", "carry"] else 1.0
 		if e.n.get("activity") is Dictionary: # a small tag: busy for how long, or free to talk
-			if not e.has("tag"): e.tag = _label(e.body, 3.0, 30)
+			if not e.has("tag"): e.tag = _label(e.body, 2.35, 44)
 			var far: bool = Vector2(q.x - pos.x, q.z - pos.z).length() > 16
 			var bub = e.body.get_meta("bubble") if e.body.has_meta("bubble") else null
 			e.tag.visible = not far and not (bub and bub.visible)
@@ -957,7 +995,7 @@ func _process(dt: float) -> void:
 			var b: Label3D = who.get_meta("bubble")
 			if b.visible and t > float(b.get_meta("until", 0.0)): b.visible = false
 	if first: # eyes at head height, looking where you face; roofs stay on (you may be indoors)
-		veil.show_veils({}); veil.open_leaves(Vector3.ZERO, Vector3.ZERO, false)
+		veil.show_veils({}); veil.show_trees({}, Vector3.ZERO)
 		cam.position = pos + Vector3(0, EYE + (0.6 if riding else 0.0), 0) # fixed to the eyes: easing here makes the view swim
 		cam.look_at(cam.position + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)), Vector3.UP)
 		return
@@ -970,9 +1008,9 @@ func _process(dt: float) -> void:
 		return
 	follow.follow(Vector3(pos.x, maxf(0.0, pos.y), pos.z), yaw, dt, inside.get("id", -1))
 	cam.position = follow.spot; cam.look_at(follow.look, Vector3.UP)
-	veil.open_leaves(follow.spot, pos + Vector3(0, 0.9, 0))
 	if _reveal.is_empty() and _warm > 0: _warm -= 1
 	veil.show_veils(follow.veils, walled[0].id if _reveal.is_empty() and _warm > 0 and not walled.is_empty() else -1)
+	veil.show_trees(follow.thin, follow.spot)
 
 
 ## What each villager's body does (same as the web build's npcMove): walk, carry a pole, fish, kneel at the wheel, chat…

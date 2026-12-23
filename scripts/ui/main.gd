@@ -161,7 +161,9 @@ func village() -> void:
 	bar.add_child(Style.button("Nhân vật", func(): village_node.queue_free(); village_node = null; creator()))
 	bar.add_child(Style.button("Cài đặt", func(): village_node.queue_free(); village_node = null; settings(village)))
 	var hint := Label.new(); hint.text = "WASD hoặc phím mũi tên để đi, kéo chuột để xoay, phím V đổi góc nhìn"
-	hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); hint.position = Vector2(-220, -40); root.add_child(hint)
+	hint.add_theme_stylebox_override("normal", Style._box(Color(Style.PAPER, 0.9))); hint.add_theme_font_size_override("font_size", 17); hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	root.add_child(hint); hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); hint.offset_left = 190; hint.offset_right = -190; hint.offset_top = -72; hint.offset_bottom = -24; hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	hint.create_tween().tween_property(hint, "modulate:a", 0.0, 1.0).set_delay(12.0) # long enough to read, then out of the way
 	var st := Joystick.new(); root.add_child(st)
 	st.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); st.position = Vector2(24, -154)
 	village_node.stick = st

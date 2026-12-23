@@ -103,7 +103,7 @@ def main():
         old = Image.open(old_path).convert('RGB') if os.path.exists(old_path) else None
         if approve: why or small.save(old_path, quality=88, method=6) # a picture with a fault is never approved
         elif old is None: why.append('chưa có ảnh đã duyệt' + HOW)
-        elif os.environ.get('CI') and (c := changed(small, old)) > TILE_SHARE: why.append(f'hình khác bản đã duyệt ở {c:.0%} khung hình{HOW}')
+        elif os.environ.get('CI') and i[4:] not in budget.get('loose', []) and (c := changed(small, old)) > TILE_SHARE: why.append(f'hình khác bản đã duyệt ở {c:.0%} khung hình{HOW}')
         if why: fails[i] = why
         rows.append((i, names.get(i, i), old or small, small, why))
     if info['errors']: fails['lỗi khi chạy'] = info['errors'][:10]

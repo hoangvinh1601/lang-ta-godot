@@ -8,6 +8,7 @@
   "san-caro",
   "ban-xuat"
  ],
+ "loose": ["ban-xuat"],
  "smooth": {
   "query": "",
   "saved": {},

@@ -3,9 +3,10 @@
 The same file in both repos; standard library only.
 
   publish.py candidate <site> <dist> <id> [x.json ...]   a build that passed: the try-out link (/thu/) points at it
-  publish.py release   <site> <version>       the live link points at the very build that is on the try-out link;
-                                              refused while one of those files gives a reason ("why"):
-                                              not smooth, a blocked view, something the owner turned down
+  publish.py release   <site> <version> <id>  the live link points at the very build that is on the try-out link; <id> is
+                                              the build whose pictures the owner said yes to, any other is refused.
+                                              Refused too while something measured is wrong (not smooth, a blocked view).
+                                              What the owner once turned down (owed.json) is listed: the yes covers it
   publish.py patch     <site> <dist> <id> <version>   a security fix with the same look goes live at once, and every build
                                               without the fix leaves the site (tools/site.sh checks that it may)
   publish.py rollback  <site> [version]       the live link points back at an earlier release (default: the one before,
@@ -68,20 +69,29 @@ def adopt(site, version='0.18.0'):
     write(f'{site}/phien-ban.json', [entry]); go_live(site, entry)
 
 
+def files(d):
+    return {os.path.relpath(os.path.join(r, f), d): open(os.path.join(r, f), 'rb').read() for r, _, fs in os.walk(d) for f in fs}
+
+
 def candidate(site, dist, id, *found):
     """found: what smooth.mjs and the scan measured, and owed.json. A rough build may be tried, never released."""
+    why = lambda files: [w for f in files for w in read(f, {}).get('why', [f'thiếu kết quả đo {os.path.basename(f)}'])]
+    owed = [f for f in found if os.path.basename(f) == 'owed.json']
     os.makedirs(f'{site}/b', exist_ok=True); open(f'{site}/.nojekyll', 'w').close(); adopt(site)
+    was = read(f'{site}/thu/ban.json', {}).get('id')
+    if was and os.path.isdir(f'{site}/b/{was}') and files(f'{site}/b/{was}') == files(dist): id = was  # only notes or tests changed: the same game, so a yes to its pictures still holds
     if os.path.exists(f'{site}/b/{id}'): shutil.rmtree(f'{site}/b/{id}')
     shutil.copytree(dist, f'{site}/b/{id}')
-    point(site, 'thu', id, f'bản thử {id}'); write(f'{site}/thu/ban.json', {'id': id, 'date': time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime()), 'rough': [w for f in found or [''] for w in read(f, {}).get('why', [f'thiếu kết quả đo {os.path.basename(f)}'])]})
+    point(site, 'thu', id, f'bản thử {id}'); write(f'{site}/thu/ban.json', {'id': id, 'date': time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime()), 'rough': why([f for f in found if f not in owed] or ['']), 'owed': why(owed)})
     if not os.path.exists(f'{site}/ban.json'): first = {'version': '0.18.0', 'id': id, 'date': time.strftime('%Y-%m-%d')}; write(f'{site}/phien-ban.json', [first]); go_live(site, first)  # a new site has no live build yet
     prune(site)
 
 
-def release(site, version):
+def release(site, version, seen):
     if not re.fullmatch(r'\d+\.\d+\.\d+', version): sys.exit('Số phiên bản có dạng 0.19.0')
     log, trial = read(f'{site}/phien-ban.json', []), read(f'{site}/thu/ban.json')
     if not trial: sys.exit('Chưa có bản thử nào')
+    if trial['id'] != seen: sys.exit(f"Chủ dự án đồng ý với ảnh của bản {seen}, nhưng link thử đang là bản {trial['id']}: gửi ảnh của bản này rồi hỏi lại")
     if trial.get('rough'): sys.exit('Bản thử chưa đủ mượt để phát hành: ' + '; '.join(trial['rough']))
     if any(e['version'] == version for e in log): sys.exit(f'Phiên bản {version} đã phát hành rồi, chọn số khác')
     entry = {'version': version, 'id': trial['id'], 'date': time.strftime('%Y-%m-%d')}

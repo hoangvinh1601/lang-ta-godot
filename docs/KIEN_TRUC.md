@@ -14,7 +14,7 @@ Mỗi tầng chỉ dùng các tầng đứng trước nó. `tools/layers.py` can
 
 **Luật và dữ liệu lưu:** xu, túi, nhà, vườn chỉ đổi trong `life.gd` và `jobs.gd`; màn hình chỉ hỏi và gọi. `store.gd` là chỗ duy nhất mở file lưu, `Life.normalize` làm sạch mọi thứ đọc lên, theo đúng ca mẫu của bản web (`tests/same_as_web.json`). `tools/layers.py` canh cả hai. `tests/press.gd` bấm thật vào từng nút.
 
-**Trang web của bản này:** `web/guard.js` (chép từ `src/guard.js` của bản web) và `web/glue.js` được đưa vào `export_presets.cfg` bằng `python3 tools/page_head.py`. Quên chạy thì chốt `rules` đỏ.
+**Trang web của bản này:** `web/guard.js` (chép từ `src/guard.js` của bản web) và `web/glue.js` được đưa vào `export_presets.cfg` bằng `python3 tools/page_head.py`. Quên chạy thì chốt `rules` đỏ. Trong trình duyệt, tiếng động và nhạc do trang phát từ các file nằm cạnh trang (`sfx/`, `music/`); Godot 4.3 giữ lại mọi tiếng đã phát, nên đừng trả việc này cho nó. Vật liệu hay chữ chỉ có trong một trò thì khai ở `warm_up.gd` `in_games`, không thì trò đó đứng hình khi mở.
 
 **Ánh sáng ở bản trình duyệt:** bộ vẽ nhẹ cộng thẳng các nguồn sáng, quá 1 là cháy trắng. Màn 3D mới phải có trong `budget.json` để được chụp.
 

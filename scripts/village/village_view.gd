@@ -204,7 +204,7 @@ func _world() -> void:
 	if not sun.shadow_enabled: no_shadow.call()
 	elif prefs: prefs.level_changed.connect(func(): if not prefs.shadows() and sun.shadow_enabled: no_shadow.call())
 	add_child(sun)
-	cam = Camera3D.new(); cam.fov = 55; cam.near = 0.15; cam.far = 260; add_child(cam) # near 0.15: no walls cut open close to the lens
+	cam = Camera3D.new(); cam.fov = 55; cam.near = 6.0; cam.far = 260; add_child(cam) # near 0.15: no walls cut open close to the lens
 
 
 var _mats := {}

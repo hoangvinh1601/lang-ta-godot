@@ -1,6 +1,6 @@
 # Làng Ta, bản Godot
 
-Đọc trước khi sửa: `docs/KIEN_TRUC.md` (file nào ở đâu), `docs/QUY_TRINH.md` (đường tới link chính).
+Đọc trước khi sửa: `docs/nhom/dieu-phoi.md` ở repo web (mục tiêu, việc đang làm), `docs/KIEN_TRUC.md` (file nào ở đâu), `docs/QUY_TRINH.md` (đường tới link chính).
 
 - Làm trên nhánh riêng, lấy `main` mới nhất trước khi gộp. `main` xanh thì lên link thử `/thu/`, không lên link chính.
 - Phát hành và quay lại chỉ qua workflow `release`, `rollback`, khi chủ dự án đồng ý. Không đẩy tay lên `gh-pages`.

@@ -19,6 +19,7 @@ const ON_HEAD := ["dau", "toc", "mat", "may", "mieng", "ma", "rau"]
 
 static var _scene: PackedScene   # the skeleton with its moves and one empty mesh
 static var _parts := {}          # piece -> colour slot -> surface arrays
+static var _sewn := {}           # the same pieces sewn together, before any colour: [arrays, [slot, points] ...]
 static var _dressed := {}        # look -> finished mesh, shared by everyone dressed alike
 static var _matte: StandardMaterial3D
 
@@ -77,8 +78,17 @@ static func _load() -> void:
 static func _dress(look: Dictionary) -> ArrayMesh:
 	var names := pieces(look); var col := colours(look); var key := hash([names, col, look.get("face")])
 	if _dressed.has(key): return _dressed[key]
-	var v := PackedVector3Array(); var n := PackedVector3Array(); var c := PackedColorArray(); var ix := PackedInt32Array(); var b := PackedInt32Array(); var w := PackedFloat32Array()
-	var stretch: Vector3 = FACE.get(look.get("face"), Vector3.ONE)
+	var cut := hash([names, look.get("face")]); if not _sewn.has(cut): _sewn[cut] = _sew(names, FACE.get(look.get("face"), Vector3.ONE))
+	var arr: Array = _sewn[cut][0].duplicate(); var c := PackedColorArray()
+	for part in _sewn[cut][1]: var paint := PackedColorArray(); paint.resize(part[1]); paint.fill(col[part[0]]); c.append_array(paint)
+	arr[Mesh.ARRAY_COLOR] = c
+	var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); mesh.surface_set_material(0, _matte)
+	_dressed[key] = mesh
+	return mesh
+
+
+static func _sew(names: Array, stretch: Vector3) -> Array:
+	var v := PackedVector3Array(); var n := PackedVector3Array(); var parts := []; var ix := PackedInt32Array(); var b := PackedInt32Array(); var w := PackedFloat32Array()
 	for piece: String in names:
 		for slot: String in _parts[piece]:
 			var a: Array = _parts[piece][slot]; var at := v.size(); var pv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
@@ -87,13 +97,11 @@ static func _dress(look: Dictionary) -> ArrayMesh:
 				for i in pv.size():
 					if pv[i].y > 0.6: pv[i] = Vector3(pv[i].x * stretch.x, 0.6 + (pv[i].y - 0.6) * stretch.y, pv[i].z * stretch.z)
 			v.append_array(pv); n.append_array(a[Mesh.ARRAY_NORMAL]); b.append_array(a[Mesh.ARRAY_BONES]); w.append_array(a[Mesh.ARRAY_WEIGHTS])
-			var paint := PackedColorArray(); paint.resize(pv.size()); paint.fill(col[slot]); c.append_array(paint)
+			parts.append([slot, pv.size()])
 			for i: int in a[Mesh.ARRAY_INDEX]: ix.append(i + at)
 	var arr := []; arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = n; arr[Mesh.ARRAY_COLOR] = c; arr[Mesh.ARRAY_BONES] = b; arr[Mesh.ARRAY_WEIGHTS] = w; arr[Mesh.ARRAY_INDEX] = ix
-	var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); mesh.surface_set_material(0, _matte)
-	_dressed[key] = mesh
-	return mesh
+	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = n; arr[Mesh.ARRAY_BONES] = b; arr[Mesh.ARRAY_WEIGHTS] = w; arr[Mesh.ARRAY_INDEX] = ix
+	return [arr, parts]
 
 
 ## A dressed, animated villager; its AnimationPlayer is under it.

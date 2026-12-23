@@ -176,7 +176,8 @@ func _bamboo() -> Node3D:
 
 
 ## Tripo3D models (CC BY 4.0, see assets/models/tripo/ASSETS.md) for four of the pieces.
-const TRIPO := {"non-la": "langta-non-la", "am-tra": "langta-am-tra", "gao-dua": "langta-gao-dua", "doi-guoc": "langta-doi-guoc"}
+## Read with the game itself: from the disk in the middle of a match each would hold up a frame.
+const TRIPO := {"non-la": preload("res://assets/models/tripo/langta-non-la.glb"), "am-tra": preload("res://assets/models/tripo/langta-am-tra.glb"), "gao-dua": preload("res://assets/models/tripo/langta-gao-dua.glb"), "doi-guoc": preload("res://assets/models/tripo/langta-doi-guoc.glb")}
 
 
 ## Village items in team colour. Same set for both teams; colour tells them apart.
@@ -184,18 +185,15 @@ func item_mesh(kind: String, team: int) -> Node3D:
 	var col: Color = TEAM[team]
 	var g := Node3D.new()
 	if TRIPO.has(kind):
-		var res = load("res://assets/models/tripo/%s.glb" % TRIPO[kind])
-		if res:
-			var n: Node3D = res.instantiate()
-			var box := AABB(); var first := true
-			for m in n.find_children("*", "MeshInstance3D", true, false):
-				var mi := m as MeshInstance3D
-				var b: AABB = mi.transform * mi.get_aabb(); box = b if first else box.merge(b); first = false
-				mi.material_override = Clay.mat(col) # one clean colour, that of its side: over the model's own picture blue on yellow turned to olive
-			var k := 0.5 / maxf(box.size.x, maxf(box.size.y, box.size.z))
-			n.scale = Vector3.ONE * k; n.position.y = -box.position.y * k; g.add_child(n)
-			_add(g, _cyl(0.32, 0.32, 0.02, 20), col, 0.01) # a ring in team colour under it
-			return g
+		var n: Node3D = TRIPO[kind].instantiate()
+		var box := AABB(); var first := true
+		for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+			var b: AABB = mi.transform * mi.get_aabb(); box = b if first else box.merge(b); first = false
+			mi.material_override = Clay.mat(col) # one clean colour, that of its side
+		var k := 0.5 / maxf(box.size.x, maxf(box.size.y, box.size.z))
+		n.scale = Vector3.ONE * k; n.position.y = -box.position.y * k; g.add_child(n)
+		_add(g, _cyl(0.32, 0.32, 0.02, 20), col, 0.01) # a ring in team colour under it
+		return g
 	match kind:
 		"non-la":
 			_add(g, _cyl(0.01, 0.38, 0.3, 16), col, 0.05)

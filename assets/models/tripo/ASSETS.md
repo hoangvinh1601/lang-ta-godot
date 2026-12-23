@@ -15,14 +15,13 @@
 | langta-gao-dua.glb | Gáo dừa cán tre | 3.000 | Quân cờ "gao-dua"; cán nằm trong lòng gáo |
 | langta-doi-guoc.glb | Đôi guốc mộc quai đỏ | 3.000 | Quân cờ "doi-guoc"; hình còn thô, nên làm lại |
 
-Màu đội: các món là màu tự nhiên; trong game tô thêm màu xanh/đỏ (vòng sáng hoặc nhân màu vật liệu) để phân biệt đội.
+Màu đội: mỗi món tô một màu của đội, nên trong kho chỉ giữ hình khối; ảnh màu gốc đã bỏ (còn trong lịch sử git).
 
 ## Trong game (cập nhật vòng 13, 2026-12-22)
-- Texture đã thu nhỏ còn 512×512 để bản web tải nhanh.
 - **Nhân vật trong game là mẫu tự nặn** (`../rig/chibi.glb`, dựng bằng `tools/chibi_build.py`, khoảng 40 giây): giảm mặt hai chibi Tripo làm hở lưới và nhòe ảnh, nên giữ dáng của chúng và nặn lại thành từng mảnh kín (đầu, tóc, 5 bộ áo quần, 4 loại nón, mắt, miệng...), mỗi mảnh một màu, chung một bộ xương và 28 động tác.
   - Thêm kiểu tóc hay áo: thêm một hàm hình dạng và một dòng `add(...)`, chạy lại công cụ, thêm tên vào `scripts/village/people_look.gd` và `src/game/dress.js` của bản web.
 - Nón lá: quân cờ Caro đối kháng; còn dùng làm nón cho bé gái trong Godot.
-- Ấm trà, gáo dừa, đôi guốc: quân cờ trong Caro đối kháng bản Godot, nhân màu đội.
+- Ấm trà, gáo dừa, đôi guốc: quân cờ trong Caro đối kháng bản Godot.
 
 ## Làng (assets/data/world.bin, không phải Tripo)
 Nhà, cây, ruộng dựng bằng code (tools/village_kit.py, tools/plants_build.py) cho bản web; `lang-ta-web/tools/export-world.mjs` xuất nguyên làng đó sang đây. Một chất liệu đất nặn, không ảnh dán.

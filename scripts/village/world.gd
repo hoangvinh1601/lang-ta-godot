@@ -41,7 +41,7 @@ func _init(pc: bool) -> void:
 	land = clay.duplicate(); land.set_shader_parameter("rim", 0.0)
 	signs = StandardMaterial3D.new(); signs.albedo_texture = load("res://assets/data/chu.png"); signs.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	signs.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	add_child(_words(part.call("signsP"), part.call("signsUV"))); head.board = [part.call("boardP"), part.call("boardUV")]
+	add_child(_words(part.call("signsP"), part.call("signsUV"))); head.boards = {}; for k in ["plot", "free", "yours"]: head.boards[k] = [part.call(k + "P"), part.call(k + "UV")]
 	for k in ["land", "hills"]:
 		for m in head.names[k]: add_child(_mesh([[int(m), Transform3D.IDENTITY]], land, false))
 	for k in head.rooms: for m in head.rooms[k]: _model(int(m)) # kept: the raw numbers go once the village stands
@@ -151,8 +151,8 @@ func show_near(x: float, z: float, level: int) -> void:
 	for s in _small: s.node.visible = s.gap(x, z) < SMALL[level]
 
 
-## The board on a plot nobody has built on yet.
-func board() -> MeshInstance3D: return _words(head.board[0], head.board[1])
+## Words that change or go away: on the bare plot, and what the board of the house to let says before and after you take it.
+func board(k: String) -> MeshInstance3D: return _words(head.boards[k][0], head.boards[k][1])
 
 
 ## The room of a building, as a place of its own (door.gd): floor and furniture, then the right, left, front and back wall,

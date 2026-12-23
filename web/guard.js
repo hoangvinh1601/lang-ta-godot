@@ -57,10 +57,10 @@
   addEventListener('pagehide', passed);
 
   function words(text, button, run, back) {
-    var card = D.createElement('div'), b = D.createElement('button'); card.className = 'guard'; card.textContent = text;
+    var card = D.createElement('div'), b = D.createElement('button'), had = D.activeElement; card.className = 'guard'; card.textContent = text;
     card.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;gap:18px;align-items:center;justify-content:center;text-align:center;padding:24px;color:#3b2a1e;font:600 20px/1.5 Nunito,system-ui,sans-serif;background:' + back;
     b.textContent = button; b.onclick = run; b.style.cssText = 'font:800 18px Nunito,system-ui,sans-serif;padding:12px 22px;border:3px solid #3b2a1e;border-radius:16px;background:#ffd54a;color:#3b2a1e;cursor:pointer';
-    card.appendChild(b); D.body.appendChild(card); return card;
+    card.appendChild(b); D.body.appendChild(card); return { remove: function () { card.remove(); if (had) had.focus(); } }; // the keys go to the game again
   }
 
   // Whose turn it is to draw: coming to a window takes it, and the others hear that through the storage they share.

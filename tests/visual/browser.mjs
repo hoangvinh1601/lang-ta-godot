@@ -3,12 +3,10 @@
 import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
 import { extname, join } from 'node:path';
 
 const ROOT = join(import.meta.dirname, '../..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.gltf': 'model/gltf+json' };
-const MODULES = join(ROOT, 'node_modules/three');
 
 export async function serve(dir = ROOT) {
   const s = createServer(async (q, r) => {
@@ -22,8 +20,9 @@ export async function serve(dir = ROOT) {
 export const launch = () => chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 
 function ownClock() {
+  // As in a real browser a frame is told when it began, which can be before the moment something was started: the clock runs 20 ms ahead of it.
   let now = 0, seed = 7, id = 0; const queue = new Map(), start = Date.parse('2026-01-01T08:00:00Z');
-  window.__realNow = performance.now.bind(performance); performance.now = () => now; Date.now = () => start + now;
+  window.__realNow = performance.now.bind(performance); performance.now = () => now + 20; Date.now = () => start + now;
   Math.random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   window.requestAnimationFrame = (f) => { queue.set(++id, f); return id; }; window.cancelAnimationFrame = (i) => queue.delete(i);
   const later = new Map(), real = window.setTimeout.bind(window), unreal = window.clearTimeout.bind(window); let tid = 1e9; // notes that vanish after 2 seconds: seconds of the game's clock too
@@ -36,21 +35,19 @@ function ownClock() {
   window.__at = (s) => { __step(Math.round((s * 1000 - now) * 0.06)); seed = 7; }; // loading takes a different number of frames each time: start from the same moment
 }
 
-// The page, its errors, and three.js from node_modules (same version as the CDN) with one line added: remember who drew last.
-export async function open(browser, url, { clock = true, width = 1280, height = 720, touch = false, saved = {} } = {}) {
+// The page, its errors, and three.js with one line added: remember who drew last.
+export async function open(browser, url, { clock = true, width = 1280, height = 720, touch = false, saved = {}, before = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch }), page = await ctx.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(`${e.message}`)); page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('requestfailed', (r) => errors.push(`không tải được ${r.url()}`)); page.on('response', (r) => r.status() >= 400 && !r.url().endsWith('favicon.ico') && errors.push(`${r.status()} ${r.url()}`));
   await page.route('**/favicon.ico', (r) => r.fulfill({ status: 204 }));
-  await page.route('https://cdn.jsdelivr.net/npm/three@*/**', async (r) => {
-    const f = join(MODULES, new URL(r.request().url()).pathname.replace(/^\/npm\/three@[^/]+/, ''));
-    if (!existsSync(f)) return r.abort();
-    let body = await readFile(f, 'utf8');
-    if (f.endsWith('three.module.js')) body = body.replace('this.render = function ( scene, camera ) {', 'this.render = function ( scene, camera ) { if ( globalThis.__quiet ) return; globalThis.__drawn = { renderer: this, scene, camera };');
-    r.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body });
+  await page.route('**/three.module.min.js', async (r) => {
+    const body = await readFile(join(ROOT, 'vendor/three/three.module.min.js'), 'utf8');
+    r.fulfill({ contentType: 'text/javascript', body: body.replace(/this\.render=function\((\w+),(\w+)\)\{(?=if\(void 0!==\2&&!0!==\2\.isCamera)/, (all, s, c) => `${all}if(globalThis.__quiet)return;globalThis.__drawn={renderer:this,scene:${s},camera:${c}};`) });
   });
   if (clock) await page.addInitScript(ownClock);
   await page.addInitScript((o) => { for (const k in o) localStorage.setItem(k, o[k]); }, saved);
+  if (before) await page.addInitScript(before);
   await page.goto(url);
   return { page, errors, close: () => ctx.close() };
 }

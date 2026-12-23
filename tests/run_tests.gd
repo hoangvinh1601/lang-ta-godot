@@ -569,7 +569,7 @@ func test_page_carries_its_scripts() -> void:
 	for f in ["guard", "keys", "glue"]:
 		var lines := Array(FileAccess.get_file_as_string("res://web/%s.js" % f).split("\n")).filter(func(l): return l.strip_edges() != "" and not l.strip_edges().begins_with("//"))
 		check(lines.size() > 5 and lines.all(func(l): return l in head), "%s.js is in the page head as it is in web/ (run tools/page_head.py)" % f)
-	check(head.count("location.reload") == 1 and "b.onclick = function () { location.reload(); };" in head, "the only reload is the button's")
+	check(head.count("location.reload") == 1 and "'Mở lại ở chế độ nhẹ', function () { location.reload(); }" in head, "the only reload is the button's")
 	check(cfg.get_value("preset.0.options", "html/canvas_resize_policy") == 0, "the page sizes the canvas (web/glue.js), not Godot 4.3, which made it again every frame at 125%")
 
 

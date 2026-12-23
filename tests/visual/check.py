@@ -51,6 +51,10 @@ def changed(new, approved):
     return float((tiles > TILE_DIFF).mean())
 
 
+def heavy(row, budget):
+    return [f'vẽ quá nặng: {k} {row[k]:.0f}, mức cho phép {budget[k]}' for k in ('draws', 'tris') if row.get(k, 0) > budget[k]]
+
+
 def main():
     shots, approve = sys.argv[1], '--approve' in sys.argv
     info = {'spots': {}, 'screens': {}, 'errors': []}
@@ -59,8 +63,8 @@ def main():
     tour = json.load(open(f'{HERE}/tour.json')); budget = json.load(open(f'{HERE}/budget.json'))
     names = {t['id']: t['name'] for t in tour}
     ids = [t['id'] for t in tour] + ['man-' + k for k in budget['screens']]
-    for k, v in info['screens'].items():  # phone sizes: only the layout is checked
-        if k not in budget['screens'] and v['ui']: budget['screens'].append(k); ids.append('man-' + k)
+    for k, v in info['screens'].items():  # phone sizes: only the layout and the weight are checked
+        if k not in budget['screens'] and (v['ui'] or heavy(v, budget)): budget['screens'].append(k); ids.append('man-' + k)
     os.makedirs(APPROVED, exist_ok=True)
     fails, rows = {}, []
     for i in ids:
@@ -72,10 +76,8 @@ def main():
         if spot:
             share, size = seen(shots, i)
             if share < SEEN or size < 150: why.append(f'chỉ thấy {share:.0%} nhân vật')
-            for k in ('draws', 'tris'):
-                if spot[k] > budget[k]: why.append(f'vẽ quá nặng: {k} {spot[k]:.0f}, mức cho phép {budget[k]}')
         elif i in names or i[4:] not in info['screens'] and i != 'man-ban-xuat': why.append('có ảnh nhưng thiếu số đo: lượt chụp đứt giữa chừng')
-        for t in (spot or info['screens'].get(i[4:], {})).get('ui', []): why.append(f'chữ hoặc nút {t}')
+        row = spot or info['screens'].get(i[4:], {}); why += heavy(row, budget) + [f'chữ hoặc nút {t}' for t in row.get('ui', [])]
         if '@' in i: rows.append((i, i, small, small, why)); fails.update({i: why}); continue
         old = Image.open(old_path).convert('RGB') if os.path.exists(old_path) else None
         if approve: why or small.save(old_path, quality=88, method=6) # a picture with a fault is never approved

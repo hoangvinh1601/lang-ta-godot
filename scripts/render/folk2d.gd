@@ -48,7 +48,7 @@ static func oaq(ci: CanvasItem, s: Dictionary, at: Rect2, mine: bool, ui := {}) 
 		for k in int(g.c[i]):
 			var a := k * 2.4; var d := w * (0.08 + (k % 6) * 0.045)
 			ci.draw_circle(c.position + Vector2(c.size.x / 2, c.size.y * (0.6 if end else 0.42)) + Vector2(cos(a), sin(a)) * d, w * 0.055, [Color("#8d8d96"), Color("#a39a8a"), Color("#7a7a84")][k % 3])
-		_text(ci, c.end - Vector2(c.size.x / 2, w * 0.17), str(g.c[i] + (10 if g.big.get(i, 0) else 0)), w * 0.18)
+		_text(ci, c.end - Vector2(c.size.x / 2, 6.0 + maxf(14.0, w * 0.18) * 0.55 + (w * 0.09 if end else 0.0)), str(g.c[i] + (10 if g.big.get(i, 0) else 0)), w * 0.18)
 	if not step.is_empty():
 		var words: String = {"pick": "Bốc %d viên" % step.hand, "drop": "Còn %d viên" % step.hand if step.hand else "Hết sỏi trên tay", "eat": "Ăn %d điểm!" % step.get("v", 0), "end": "Gặp ô quan, dừng" if step.get("why") == "quan" else "Hai ô trống, mất lượt"}[step.k]
 		_tag(ci, Vector2(pit(at, step.i).get_center().x, at.get_center().y), words, w * 0.15, at, Color("#eb4b3d") if step.k == "eat" else INK)

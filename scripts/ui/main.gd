@@ -66,9 +66,14 @@ func _notification(what: int) -> void:
 func _input(e: InputEvent) -> void: Keys.heard(e, get_tree())
 
 
+## What is on stops at once, and is gone at the end of the frame: the press that closes it may still be going round in it.
+func _close() -> void:
+	if screen: screen.process_mode = PROCESS_MODE_DISABLED; screen.queue_free(); screen = null
+
+
 ## Shows c in place of whatever is on.
 func _swap(c: Control) -> void:
-	if screen: screen.queue_free()
+	_close()
 	if c is GameScreen and c.outdoors and not village_screen.is_inside_tree(): ui.add_child(village_screen)
 	_put_village_away.call_deferred(); screen = c; c.theme = Style.theme(); ui.add_child(c); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
@@ -83,7 +88,7 @@ func _put_village_away() -> void:
 ## Back to the village, where you left it.
 func village() -> void:
 	stop_session()
-	if screen: screen.queue_free(); screen = null
+	_close()
 	if village_screen == null:
 		village_screen = VillageScreen.new(prefs)
 		village_screen.menu.connect(home); village_screen.creator.connect(creator); village_screen.settings.connect(func(): settings(village)); village_screen.hud.play_game.connect(ways)

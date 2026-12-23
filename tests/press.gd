@@ -82,6 +82,7 @@ func t_tên_phím_theo_tay_người_chơi() -> void:
 func t_mở_trò_khi_đang_ở_trong_nhà() -> void:
 	await open(); var v = main.village_node; var h: Dictionary = v.data.PROPS.filter(func(q): return q.kind == "house")[0]; await stand(h.x, h.z); await wait(1.0); is_so([v._room != null, v.world.visible], [true, false], "đang ở trong nhà")
 	main.pick.merge({"game": "nhay-day", "style": "team", "teamSize": 2}, true); main.start(); await wait(0.1); is_so([v.world.visible, v._room.visible, v.air.env.background_mode == Environment.BG_SKY], [true, false, true], "trò chơi ở ngoài sân")
+	main.pick.merge({"game": "caro"}, true); main.start(); await wait(0.1); is_so(v.is_inside_tree(), false, "sân Caro thì làng cất đi"); main.pick.game = "nem-con"; main.start(); await wait(0.1); is_so([v.is_inside_tree(), v.cam.current], [true, false], "trò ngoài trời thì làng có lại")
 	main.village(); await wait(0.1); is_so([v.world.visible, v._room.visible, v.cam.current, v.air.env.background_mode == Environment.BG_SKY], [false, true, true, false], "về lại trong nhà")
 
 func t_việc_tiếp_theo_theo_luật() -> void:

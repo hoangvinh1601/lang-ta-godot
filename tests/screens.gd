@@ -14,6 +14,7 @@ var main: Node; var shots := ""; var bad := {}; var nr := 0; var name := ""
 func _init() -> void:
 	var a := OS.get_cmdline_user_args(); nr = int(a[0]) if a.size() else 0
 	if a.size() > 1: shots = a[1]; DirAccess.make_dir_recursive_absolute(shots)
+	RenderingServer.render_loop_enabled = false # software drawing is slow, the game is not: drawn only for a picture
 	for f in ["life.json", "avatar.json", "settings.json"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
 	seed(3); await process_frame; root.size = SIZES[nr]; await process_frame
 	main = load("res://scenes/main.tscn").instantiate(); root.add_child(main); await process_frame
@@ -29,9 +30,7 @@ func check(ok: bool, what: String) -> bool:
 
 
 func wait(sec: float) -> void:
-	if shots != "": RenderingServer.render_loop_enabled = false # software drawing is slow, the game is not
 	for i in maxi(1, int(sec * 60)): await process_frame
-	RenderingServer.render_loop_enabled = true
 
 
 # --- a finger ------------------------------------------------------------------------------------------
@@ -89,7 +88,8 @@ func look(what: String) -> void:
 			if x[0] == y[0] or not x[0] is BaseButton or y[0].is_ancestor_of(x[0]) or x[0].is_ancestor_of(y[0]) or _panel(x[0]) != _panel(y[0]): continue
 			var both: Rect2 = x[1].grow(-3).intersection(y[1].grow(-3)); check(both.get_area() <= 0.0, "đè nhau: %s và %s" % [x[2], y[2]])
 	if shots != "":
-		await process_frame; await process_frame; await process_frame; root.get_texture().get_image().save_png("%s/%dx%d-%s.png" % [shots, SIZES[nr].x, SIZES[nr].y, what])
+		RenderingServer.render_loop_enabled = true; for i in 3: await process_frame
+		root.get_texture().get_image().save_png("%s/%dx%d-%s.png" % [shots, SIZES[nr].x, SIZES[nr].y, what]); RenderingServer.render_loop_enabled = false
 
 
 func _panel(c: Node) -> Node:

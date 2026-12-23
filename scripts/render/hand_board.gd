@@ -255,7 +255,7 @@ func _oaq_board() -> void:
 	_stones = _pebbles(80, Color("#9a9aa3"), Vector3.ZERO)
 	for q in [0, 6]: var s := SphereMesh.new(); s.radius = 0.36; s.height = 0.6; s.radial_segments = 7; s.rings = 4; _bigs.append(mesh(s, Clay.mat(Color("#5f5f68")), _pit(q) + Vector3(0, 0.32, -0.75)))
 	for t in [1, 2]:
-		var at := Vector3(-4.9, TOP, 2.35) if t == 1 else Vector3(4.9, TOP, -2.45); var tag := _label(); tag.position = at + Vector3(1.5, 0.25, 0) * (1 if t == 1 else -1); tag.visible = true; tag.modulate = Color("#1f5fb8") if t == 1 else Color("#b8322a")
+		var at := Vector3(-4.9, TOP, 2.35) if t == 1 else Vector3(4.9, TOP, -2.75); var tag := _label(); tag.position = at + Vector3(1.5, 0.25, 0) * (1 if t == 1 else -1); tag.visible = true; tag.modulate = Color("#1f5fb8") if t == 1 else Color("#b8322a")
 		_heaps[t] = {"stones": _pebbles(70, Color("#8d8d96"), at), "tag": tag}
 
 

@@ -6,7 +6,7 @@ extends Node3D
 
 const FILE := "res://assets/data/world.bin"
 ## How far (metres) the full plants, the light ones and grass reach, for each level of the page's guard; a PC sees further.
-const FULL := [0.0, 3.0, 18.0, 28.0, 45.0]
+const FULL := [0.0, 3.0, 16.0, 24.0, 45.0]
 const LIGHT := [8.0, 12.0, 26.0, 40.0, 70.0]
 const SMALL := [18.0, 24.0, 40.0, 52.0, 80.0]
 
@@ -159,6 +159,11 @@ func room(P: Dictionary) -> Node3D:
 		_rooms[k] = g
 	_rooms[k].position = Vector3(P.x, 0, P.z); _rooms[k].rotation.y = P.get("rot", 0.0)
 	return _rooms[k]
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for o in _rooms.values() + [head.board]: if is_instance_valid(o): o.free() # a room nobody is in, a board nobody has hung: outside the tree
 
 
 var others: Array[ShaderMaterial] = [] # materials that must know where the shade picture lies

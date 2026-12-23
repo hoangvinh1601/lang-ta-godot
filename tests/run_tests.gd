@@ -379,8 +379,7 @@ func test_camera_keeps_player_in_view() -> void:
 	check(most < 2500, "one frame of the camera looks at %d things" % most)
 
 
-## The player's picture of 23 December: a palm between the camera and the player had a piece of its trunk cut out and its
-## leaves left solid. A tree in the way goes as one thing: all of its pieces leave the merged mesh and are drawn as glass.
+## A square of plants is there full, light or rough by its distance: never twice, never missing.
 func test_every_square_is_drawn_once() -> void:
 	var w = load("res://scripts/village/world.gd").new(false); while w.build(0, 46, 100.0): pass
 	var bad := []

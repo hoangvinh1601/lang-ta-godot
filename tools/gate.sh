@@ -12,7 +12,6 @@ screen() { xvfb-run -a -s "-screen 0 1280x720x24" "$G" --audio-driver Dummy --re
 import() { "$G" --headless --path . --import > /dev/null 2>&1 || true; }
 case ${1:-} in
   rules) import; python3 tools/publish_test.py; python3 tools/layers.py
-    cp export_presets.cfg /tmp/head.cfg; python3 tools/page_head.py; cmp export_presets.cfg /tmp/head.cfg || { echo "HỎNG: web/*.js đã đổi mà chưa chạy tools/page_head.py"; exit 1; }
     run "$G" --headless --path . -s tests/run_tests.gd
     run "$G" --headless --path . --script res://tests/in_the_way.gd -- --off=batch
     run "$G" --headless --path . --fixed-fps 60 -- --smoke

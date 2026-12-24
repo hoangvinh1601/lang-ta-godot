@@ -24,6 +24,8 @@ Một vòng là một đợt việc, từ lúc nhận góp ý tới lúc lên li
 ## 1. Một vòng sửa hoặc nâng cấp, theo đúng thứ tự
 Làm trên nhánh riêng, lấy `main` mới nhất. Bước sau chỉ bắt đầu khi bước trước xong. Cách làm từng bước: skill `game-root-fix`.
 
+**Chọn cỡ trước** (chủ dự án, 24/12): bước 2 và 3 lúc nào cũng làm. Việc nhỏ chỉ chạy bài kiểm của phần đó. Việc vừa thêm một lượt toàn bộ bài kiểm và một nhóm soát. Chỉ việc lớn hoặc mới (viết lại phần lõi, đổi cảnh cả game, chơi mạng, dữ liệu lưu, gộp nhiều nhánh) mới đi đủ 11 bước, và kiểm ba lượt đúng một lần ở cuối.
+
 | Bước | Làm gì | Xong khi |
 |---|---|---|
 | 1. Rà mã | đọc hết đường đi của phần bị lỗi, từ dữ liệu tới hình; ghi mã thừa, mã trùng, bản vá cũ còn sót | có danh sách và số đo trước khi sửa |
@@ -35,14 +37,13 @@ Làm trên nhánh riêng, lấy `main` mới nhất. Bước sau chỉ bắt đ�
 | 7. Các nhóm soát | thiết kế, độ mượt, trải nghiệm, an ninh, bug, mỗi nhóm trên cùng một bản | mỗi nhóm trả lời Đạt hoặc Không đạt, có bằng chứng |
 | 8. Đánh giá, góp ý | điều phối gom lại, bỏ ý trùng, xếp theo hại nhiều hay ít | một danh sách việc |
 | 9. Sửa và cải tiến | từng việc quay lại bước 2, vẫn sửa từ gốc | không còn việc phải sửa; sau 3 lượt vẫn còn thì hỏi chủ dự án giữa hai hướng đi |
-| 10. Kiểm ba lượt | **lượt 1** chức năng: toàn bộ bài kiểm, từng trò, mọi góp ý cũ; **lượt 2** hình và độ mượt trên máy yếu nhất; **lượt 3** như người chơi thật: đúng gói sẽ phát hành, 10 phút đầu. Làm ở cả hai bản | ba lượt đều đạt. Phải sửa thêm thì chạy lại cả ba |
+| 10. Kiểm ba lượt | **lượt 1** chức năng: toàn bộ bài kiểm, từng trò, mọi góp ý cũ; **lượt 2** hình và độ mượt trên máy yếu nhất; **lượt 3** như người chơi thật: đúng gói sẽ phát hành, 10 phút đầu. Làm ở cả hai bản | ba lượt đều đạt. Lượt đỏ mà chỗ sửa nhỏ thì chạy lại lượt đó và phần nó chạm tới; chạm phần lõi thì chạy lại cả ba |
 | 11. Chủ dự án duyệt | một câu hỏi, như mục trên | đồng ý thì phát hành |
 
 **Không vá chồng lên.** Dấu hiệu đang vá: thêm điều kiện riêng cho một nhà hay một cây; thêm cờ, thêm hẹn giờ để né lỗi; thêm phần thứ hai làm cùng việc với phần cũ; nới mức cho phép; giữ mã cũ "phòng khi cần". Gặp một dấu hiệu thì dừng, về bước 2.
 
 - Bản sửa **thay** đoạn cũ. Số dòng mã (`git diff --stat`), lệnh vẽ, tam giác và dung lượng tải sau khi sửa không được tăng; phải tăng thì ghi lý do ở `docs/nhom/dieu-phoi.md`.
 - Một lỗi bị nhắc lần thứ hai: dừng, tìm lại gốc và thêm bài kiểm cho chỗ đã để lọt. Phần đã sửa 3 lần vẫn lỗi thì viết lại phần đó.
-- Việc nhỏ như đổi chữ, đổi giá: bước 3, 4 rồi vào lượt kiểm chung của vòng.
 
 ## 2. Chốt tự động (`.github/workflows/ci.yml`)
 | Chốt | Đỏ khi |

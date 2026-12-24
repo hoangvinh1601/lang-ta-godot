@@ -64,11 +64,11 @@ jobs:
         run: export CHROMIUM=$(find ~/.cache/ms-playwright -type f -name "*headless*shell" -perm -u+x | head -1); tools/gate.sh heavy dist
         timeout-minutes: 8
       - name: Each game on a weak laptop, how it opens and plays, and what the sounds leave behind
-        if: always()
+        if: ${{ !cancelled() }}
         run: export CHROMIUM=$(find ~/.cache/ms-playwright -type f -name "*headless*shell" -perm -u+x | head -1); EVERY=1 tools/gate.sh games dist "$PWD/games"
         timeout-minutes: 15
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ !cancelled() }}
         with: { name: games, path: games, retention-days: 5 }
       - uses: actions/upload-artifact@v4
         with: { name: shots-play, path: play, retention-days: 5 }
@@ -82,7 +82,7 @@ jobs:
       - uses: ./.github/godot
       - run: pip install -q pillow && tools/gate.sh touch "$PWD/soi"
         timeout-minutes: 10
-      - if: always() # what there is, is worth seeing
+      - if: ${{ !cancelled() }} # what there is, is worth seeing
         run: |
           mkdir -p tam && python3 tests/visual/touch.py soi tam/godot-
           git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
@@ -99,13 +99,13 @@ jobs:
       - run: pip install -q numpy pillow scipy
       - run: tools/gate.sh look shots
       - name: New approved pictures, when the commit says [ảnh mới] (never on main; the machine that compares also makes them)
-        if: always() && github.event_name == 'push' && github.ref != 'refs/heads/main' && contains(github.event.head_commit.message, '[ảnh mới]')
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref != 'refs/heads/main' && contains(github.event.head_commit.message, '[ảnh mới]') }}
         run: |
           python3 tests/visual/check.py shots --approve || true
           git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
           git add tests/visual/approved; git diff --cached --quiet || { git commit -qm "Approved pictures of ${GITHUB_SHA::7}" && git push -q origin "HEAD:$GITHUB_REF_NAME"; }
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ !cancelled() }}
         with: { name: look, path: "shots/sheet.jpg\nshots/report.json\nshots/smooth.json", retention-days: 14 }
   try-out:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'

@@ -44,6 +44,7 @@ func _snap(name: String) -> void:
 
 
 func _goto(v, s: Dictionary) -> void:
+	# the same words every time (rand), and nobody chats: a picture may differ only where the game does
 	v.stop_act(); v.pos = Vector3(s.x, 0, s.z); v.yaw = deg_to_rad(s.yaw); v.face = v.yaw; v.player.rotation.y = v.yaw; v.follow.reset(); v.t = 40.0; v.moments._chat = INF; v.moments._loa = INF; v.moments.react.rand = func() -> float: return 0.0; v.walk.put(s.x, s.z)
 	for b in v.folk.find_children("*", "Label3D", true, false) + v.player.find_children("*", "Label3D", true, false): b.set_meta("until", 0.0) # the clock goes back for each picture: nothing said before it is still in the air
 	await _run(45)

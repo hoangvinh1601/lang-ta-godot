@@ -17,12 +17,13 @@ func _init():
 
 ## A kind that only a game draws would be compiled when it opens, all in one frame: warm_up.gd has to know of it.
 func in_games(village: Dictionary) -> int:
-	await process_frame; root.size = Vector2i(1280, 720); FileAccess.open("user://avatar.json", FileAccess.WRITE).store_string("{}"); var hold := Node3D.new(); var warm := WarmUp.in_games()
+	await process_frame; root.size = Vector2i(1280, 720); FileAccess.open("user://avatar.json", FileAccess.WRITE).store_string("{}"); var hold := Node3D.new(); var warm := WarmUp.to_come()
 	var known := village.keys(); var words := []; var missed := 0; for w in warm: if w is Array: known.append(WarmUp.kind(w[0]) + (" many" if w[1] else ""))
 	else: words.append(like(w)); hold.add_child(w)
 	var main: Node = load("res://scenes/main.tscn").instantiate(); root.add_child(main); await process_frame
 	while not main.village_node.open: await process_frame
-	await process_frame; main.village_screen.enter(); for l in main.village_node.find_children("*", "Label3D", true, false): words.append(like(l))
+	await process_frame; main.village_screen.enter(); for i in 5: await process_frame
+	for l in main.village_node.find_children("*", "Label3D", true, false): if not like(l) in words: missed += 1; printerr("FAIL: làng: chưa làm nóng chữ %s" % l.text); break # a villager's words come up only when you are near
 	for w in [["caro", "team"], ["o-an-quan", "classic"], ["co-ganh", "classic"], ["keo-co", "team"], ["nhay-day", "team"], ["nem-con", "team"]]:
 		main.pick.merge({"game": w[0], "style": w[1], "pk": "team" if w[1] == "team" else "solo", "teamSize": 2, "level": 1, "paper": false}, true); main.start(); for i in 5: await process_frame
 		var here := WarmUp.kinds(main.screen); for k in here: if not k in known: missed += 1; printerr("FAIL: %s: chưa làm nóng %s%s" % [w[0], "nhiều bản " if here[k][1] else "", here[k][0].shader.resource_path if here[k][0] is ShaderMaterial else k])

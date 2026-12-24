@@ -317,7 +317,7 @@ func _open_up() -> void:
 	if world.build(pos.x, pos.z, 10.0): return
 	if _warm_up == null:
 		if shade: shade.fill(); shade.follow(pos.x, pos.z)
-		yard = world.by_name(data.YARD); _warm_up = WarmUp.new(); _warm_up.position.z = -1.0; _warm_up.start(self, WarmUp.in_games()); cam.add_child(_warm_up); return
+		yard = world.by_name(data.YARD); _warm_up = WarmUp.new(); _warm_up.position.z = -1.0; _warm_up.start(self, WarmUp.to_come()); cam.add_child(_warm_up); return
 	if _warm_up.step(): return
 	_warm_up.queue_free(); _warm_up = null; open = true
 	if OS.has_feature("web"): JavaScriptBridge.eval("window.langtaOpen = true") # all in and warm: tests measure play from here

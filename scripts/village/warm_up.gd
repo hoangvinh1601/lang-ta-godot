@@ -34,10 +34,13 @@ static func kinds(under: Node) -> Dictionary:
 	return out
 
 
-## And what only the games have (tests/shader_kinds.gd goes through them all): many copies in clay, words of one size however far.
-static func in_games() -> Array:
-	var words := Label3D.new(); words.text = "."; words.billboard = BaseMaterial3D.BILLBOARD_ENABLED; words.no_depth_test = true; words.fixed_size = true; words.pixel_size = 0.00001
-	return [[Clay.mat(), true], words]
+## And what is not there yet (tests/shader_kinds.gd goes through it all): the many copies in clay of the games, and words, over
+## somebody's head (smaller when far) and on a board (of one size however far).
+static func to_come() -> Array:
+	var out: Array = [[Clay.mat(), true]]
+	for same in [false, true]:
+		var words := Label3D.new(); words.text = "."; words.billboard = BaseMaterial3D.BILLBOARD_ENABLED; words.no_depth_test = true; words.fixed_size = same; words.pixel_size = 0.00001; out.append(words)
+	return out
 
 
 func start(under: Node, more := []) -> void:

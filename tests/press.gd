@@ -147,7 +147,7 @@ func t_giẫm_rau_nhà_mình_thuê_thì_không_bị_la_là_rau_người_ta() -> 
 
 func t_bấm_giữa_lúc_nhảy_thì_chạm_đất_mới_ngồi_và_bấm_đi_thì_đứng_dậy_ở_chỗ_cũ() -> void:
 	await open(); var v = main.village_node; await stand(6.3, 28.4); v.hop(); await wait(0.2); await press("Ngồi nghỉ"); is_so(v.seated, "", "còn trên không mà đã ngồi"); await wait(1.2); is_so([v.seated, snappedf(v.seat_y, 0.01)], ["bed", 0.54], "ngồi trên chõng")
-	for at in [Vector2(6.3, 28.4), Vector2(37.6, -9.0)]:
+	for at in [Vector2(6.3, 28.4), Vector2(37.8, -9.0)]:
 		if at.x > 30.0: await stand(at.x, at.y); await wait(0.3); await press("Ngồi thuyền"); await wait(1.0); is_so(v.seated, "boat", "ngồi thuyền")
 		var from: Vector3 = v._left; Input.action_press("ui_down"); await wait(0.05); Input.action_release("ui_down"); await wait(0.6); is_so([v.seated, v.walk.me.swim, Vector2(v.pos.x - from.x, v.pos.z - from.z).length() < 0.6], ["", false, true], "đứng dậy ở chỗ cũ")
 

@@ -25,7 +25,7 @@ func in_games(village: Dictionary) -> int:
 	await process_frame; main.village_screen.enter(); for i in 5: await process_frame
 	for l in main.village_node.find_children("*", "Label3D", true, false): if not like(l) in words: missed += 1; printerr("FAIL: làng: chưa làm nóng chữ %s" % l.text); break # a villager's words come up only when you are near
 	for w in [["caro", "team"], ["o-an-quan", "classic"], ["co-ganh", "classic"], ["keo-co", "team"], ["nhay-day", "team"], ["nem-con", "team"]]:
-		main.pick.merge({"game": w[0], "style": w[1], "pk": "team" if w[1] == "team" else "solo", "teamSize": 2, "level": 1, "paper": false}, true); main.start(); for i in 5: await process_frame
+		main.pick.merge({"game": w[0], "style": w[1], "pk": "team" if w[1] == "team" else "solo", "teamSize": 2, "level": 1, "paper": false}, true); main.start(); for i in 12: await process_frame
 		var here := WarmUp.kinds(main.screen); for k in here: if not k in known: missed += 1; printerr("FAIL: %s: chưa làm nóng %s%s" % [w[0], "nhiều bản " if here[k][1] else "", here[k][0].shader.resource_path if here[k][0] is ShaderMaterial else k])
 		for l in main.screen.find_children("*", "Label3D", true, false): if not like(l) in words: missed += 1; printerr("FAIL: %s: chưa làm nóng chữ %s" % [w[0], l.text]); break
 	hold.free(); main.free(); return missed

@@ -34,8 +34,10 @@ static func font(weight := 700) -> FontVariation:
 	return _fonts[weight]
 
 
+static var _theme: Theme # one for every screen: making it again for each cost a weak machine part of the frame that opens a game
 static func theme() -> Theme:
-	var t := Theme.new()
+	if _theme: return _theme
+	var t := Theme.new(); _theme = t
 	t.default_font_size = 20
 	t.default_font = font(700)
 	t.set_stylebox("normal", "Button", _box(Color.WHITE))

@@ -19,6 +19,8 @@ async function village(level) {
     const on = (f, tris) => { const o = P[f]; P[f] = function (...a) { n.draws++; n.tris += tris(a); if (!window.__swallow) return o.apply(this, a); }; };
     on('drawElements', (a) => a[1] / 3); on('drawArrays', (a) => a[2] / 3); on('drawElementsInstanced', (a) => a[1] / 3 * a[4]); on('drawArraysInstanced', (a) => a[2] / 3 * a[3]);
     for (const f of ['clear', 'clearBufferfv']) { const o = P[f]; P[f] = function (...a) { if (!window.__swallow) return o.apply(this, a); }; }
+    window.__press = 0; const add = EventTarget.prototype.addEventListener; // the game does its work for a press at once, before the next frame: it is part of that frame's wait
+    EventTarget.prototype.addEventListener = function (type, f, ...o) { return add.call(this, type, /^(mouse|pointer|touch)/.test(type) && typeof f === 'function' ? function (e) { const t = __realNow(); try { return f.call(this, e); } finally { __press += __realNow() - t; } } : f, ...o); };
     P.linkProgram = function (...a) { n.shaders++; return link.apply(this, a); };
     const I = WebAssembly.instantiate, T = WebAssembly.instantiateStreaming, keep = (r) => { for (const v of Object.values((r.instance || r).exports)) if (v instanceof WebAssembly.Memory) window.__memory = v; return r; };
     WebAssembly.instantiate = (...a) => I(...a).then(keep); WebAssembly.instantiateStreaming = (...a) => T(...a).then(keep);
@@ -30,7 +32,7 @@ async function village(level) {
     AudioBufferSourceNode.prototype.start = function (...a) { heard.wait.push(__realNow() - asked + (this.context.baseLatency || 0) * 1000); return start.apply(this, a); };
     HTMLMediaElement.prototype.play = function () { heard.songs = [this]; return sing.call(this); };
     Object.defineProperty(window, 'langtaSound', { configurable: true, set: (f) => { say = f; }, get: () => (...a) => { asked = __realNow(); say(...a); heard.cost.push(__realNow() - asked); } });
-    window.__frames = (n) => { const o = []; for (let i = 0; i < n; i++) { __catchUp(); const b = { ...__n }, t = __realNow(); __step(1); o.push([__realNow() - t, __n.draws - b.draws, __n.tris - b.tris, __n.shaders - b.shaders]); } return o; };
+    window.__frames = (n) => { const o = []; for (let i = 0; i < n; i++) { __catchUp(); const b = { ...__n }, t = __realNow() - __press; __press = 0; __step(1); o.push([__realNow() - t, __n.draws - b.draws, __n.tris - b.tris, __n.shaders - b.shaders]); } return o; };
     window.__bench = () => { const t = __realNow(), a = new Float64Array(4096); let x = 1.1; for (let i = 0; i < 1.2e7; i++) { x = (x * 1.0000001 + a[i & 4095]) % 7; a[(i * 7) & 4095] = x; } return __realNow() - t; };
   }, { level, fault: process.env.FAULT });
   await page.goto(site.url); await page.waitForFunction(() => window.__step); await page.evaluate(() => { window.langtaGuard.hold = true; });

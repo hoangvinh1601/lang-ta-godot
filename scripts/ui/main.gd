@@ -70,8 +70,9 @@ func _close() -> void:
 
 ## Shows c in place of whatever is on.
 func _swap(c: Control) -> void:
+	if c is GameScreen and c.outdoors and village_screen.where == VillageScreen.AWAY: # the village comes back in one frame, the game stands in it the next: both at once stop the picture on a weak machine
+		screen.process_mode = PROCESS_MODE_DISABLED; village_screen.turn(VillageScreen.LENT); for i in 2: await get_tree().process_frame # the first comes still within the frame of the press
 	_close()
-	if c is GameScreen and c.outdoors and village_screen.where == VillageScreen.AWAY: village_screen.turn(VillageScreen.LENT)
 	_put_village_away.call_deferred(); screen = c; c.theme = Style.theme(); ui.add_child(c); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 

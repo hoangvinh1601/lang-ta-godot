@@ -88,15 +88,17 @@ func buttons() -> VBoxContainer:
 	return low
 
 
+## The yard and its people in one frame, the card in the next.
 func show_card() -> void:
-	_card = HowTo.card(hud, game, func(): started = true)
-	if low: low.visible = false; _card.tree_exited.connect(func(): low.visible = true)
+	low.visible = false
+	for i in 2: await get_tree().process_frame
+	_card = HowTo.card(hud, game, func(): started = true); _card.tree_exited.connect(func(): low.visible = true)
 
 
 ## The space bar on the how-to card; false once the game runs.
 func start_by_key() -> bool:
 	if started: return false
-	_card.queue_free(); started = true
+	if _card: _card.queue_free(); started = true
 	return true
 
 

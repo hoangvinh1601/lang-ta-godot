@@ -22,6 +22,7 @@ case ${1:-} in
     run "$G" --headless --path . -s tests/closing.gd
     run "$G" --headless --path . --fixed-fps 60 -s tests/press.gd # every button does what it says
     run "$G" --headless --path . --fixed-fps 60 -- --smoke
+    run "$G" --headless --path . -s tests/slow.gd
     "$G" --headless --path . --script tests/shader_kinds.gd -- --max=12 | tail -1
     run screen --resolution 640x360 --script tests/village_smoke.gd; screens ;;
   screens) import; screens ;;

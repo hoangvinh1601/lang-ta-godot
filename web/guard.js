@@ -1,6 +1,7 @@
 // How much to draw and how often, shared by both builds (lang-ta-godot carries a copy in its page head).
-// - Level 1 on a first visit, one up after 8 smooth seconds, one down when more than a tenth of the last two seconds' frames
-//   came late or there were clearly fewer than 60 a second. A level that failed is not tried again until tomorrow.
+// - Level 1 on a first visit, one up after 8 smooth seconds, one down after 4 slow ones: more than a tenth of the frames late, or
+//   the usual frame clearly longer than at 60 a second on a screen that can show 60. One hitch, however long, is not slowness.
+//   A level that was slow from the start is not tried again until tomorrow, one that ran well before not in this visit.
 // - Each level is on trial for its first ten seconds. A visit that ends in them without a goodbye (the machine froze, the
 //   browser died) failed at that level: the next one starts below it.
 // - Screens of 120 Hz and more get every second refresh (or third, or fourth).
@@ -15,16 +16,16 @@
   function put(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* no storage: this visit only */ } }
   try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* no storage, or a broken save */ }
   G.light = saved.light === true;
-  var bad = saved.day === today && real(saved.bad) && saved.bad > 0 ? saved.bad : TOP + 1, trial = null, tried = 0;
-  function top() { return G.light ? 0 : bad - 1; }
+  var bad = saved.day === today && real(saved.bad) && saved.bad > 0 ? saved.bad : TOP + 1, now = TOP + 1, trial = null, tried = 0; // the lowest level that failed: today, in this visit
+  function top() { return G.light ? 0 : Math.min(bad, now) - 1; }
   function keep() { put(KEY, JSON.stringify({ level: G.level, light: G.light, day: today, bad: bad > TOP ? undefined : bad, trial: trial === null ? undefined : trial })); }
-  function to(level) { G.level = trial = level; keep(); G.settle(2); }
-  function failed(level) { if (level > 0) { bad = Math.min(bad, level); if (G.level > top()) to(top()); } }
+  function to(level) { G.level = trial = level; proven = false; keep(); G.settle(2); }
+  function failed(level) { if (level > 0) { if (proven) now = level; else bad = Math.min(bad, level); if (G.level > top()) to(top()); } }
   function passed() { if (trial !== null) { trial = null; keep(); } }
-  G.reset = function () { G.light = false; bad = TOP + 1; to(G.level); };
+  G.reset = function () { G.light = false; bad = now = TOP + 1; to(G.level); };
 
   // one loop for everything that draws: whole refreshes only, so frames stay evenly spaced
-  var raf = W.requestAnimationFrame.bind(W), waiting = new Map(), ids = 0, seen = 0, drawn = 0, gaps = [], refresh = 1000 / 60, pace = refresh, every = 1, lost = false;
+  var raf = W.requestAnimationFrame.bind(W), waiting = new Map(), ids = 0, seen = 0, drawn = 0, gaps = [], refresh = 1000 / 60, pace = Infinity, every = 1, lost = false;
   W.requestAnimationFrame = function (f) { waiting.set(++ids, f); return ids; };
   W.cancelAnimationFrame = function (id) { waiting.delete(id); };
   function tick(t) {
@@ -34,21 +35,21 @@
     if (gaps.length > 60) { refresh = gaps.sort(function (a, b) { return a - b; })[5]; pace = Math.min(pace, refresh); every = Math.max(1, Math.floor(1000 / refresh / 60 + 0.1)); gaps = []; } // the screen's own pace: its shortest usual gap (pace: the shortest so far, however slow the game is now)
     if (!G.mine || t - drawn < (every - 0.8) * refresh) return;
     judge(t, t - drawn); drawn = t;
-    var now = Array.from(waiting.values()); waiting.clear();
-    now.forEach(function (f) { try { f(t); } catch (e) { setTimeout(function () { throw e; }); } }); // one that fails does not stop the others
+    var due = Array.from(waiting.values()); waiting.clear();
+    due.forEach(function (f) { try { f(t); } catch (e) { setTimeout(function () { throw e; }); } }); // one that fails does not stop the others
   }
 
-  var from = 0, frames = 0, late = 0, good = 0, stuck = 0;
-  G.settle = function (s) { from = performance.now() + s * 1000; frames = late = tried = 0; }; // opening something: do not judge the next s seconds
+  var from = 0, took = [], good = 0, slow = 0, stuck = 0, proven = false;
+  G.settle = function (s) { from = performance.now() + s * 1000; took = []; tried = 0; }; // opening something: do not judge the next s seconds
   function judge(t, gap) {
     if (W.langtaOpen && (tried += Math.min(gap, 1000)) > 1e4) passed();
     if (G.hold) return;
-    if (gap > 1000) { if (++stuck > 3) { stuck = 0; failed(G.level); } else { from = Math.max(from, t + 200); frames = late = 0; } return; } // back from sleep or another tab, unless it goes on like that
+    if (gap > 1000) { if (++stuck > 3) { stuck = 0; failed(G.level); } else { from = Math.max(from, t + 200); took = []; } return; } // back from sleep or another tab, unless it goes on like that
     if (t < from) return;
-    stuck = 0; frames++; if (gap > 24) late++;
-    var secs = (t - from) / 1000; if (secs < 2) return;
-    var share = late / frames, few = pace < 18 && frames / secs < 54; from = t; frames = late = 0; good = share > 0.02 || few ? 0 : good + 1;
-    if (share > 0.1 || few) failed(G.level); else if (good >= 4 && G.level < top()) { good = 0; to(G.level + 1); }
+    stuck = 0; took.push(gap); if (t - from < 2000) return;
+    var late = took.filter(function (g) { return g > 24; }).length / took.length, few = pace < 18 && took.sort(function (a, b) { return a - b; })[took.length >> 1] > 18.5;
+    from = t; took = []; slow = late > 0.1 || few ? slow + 1 : 0; good = late > 0.02 || slow ? 0 : good + 1; if (good > 4) proven = true;
+    if (slow > 1) { slow = 0; failed(G.level); } else if (good >= 4 && G.level < top()) { good = 0; to(G.level + 1); }
   }
 
   // Did the last visit die while a level was on trial? Not if its window is still there: every window holds a share of one lock.

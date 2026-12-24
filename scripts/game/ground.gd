@@ -55,7 +55,7 @@ func settle(P: Dictionary) -> void: _stands.append(P)
 static func trunk(tree: Dictionary, up: float) -> Vector2:
 	var L: Array = tree.lean; var i := 1
 	while i < L.size() - 1 and L[i][0] * tree.k < up: i += 1
-	var a: Array = L[i - 1]; var b: Array = L[i]; var f := clampf((up / tree.k - a[0]) / (b[0] - a[0]), 0.0, 1.0); var d := Vector2(lerpf(a[1], b[1], f), lerpf(a[2], b[2], f)) * tree.k
+	var a: Array = L[i - 1]; var b: Array = L[i]; var f := clampf((up / tree.k - a[0]) / (b[0] - a[0]), 0.0, 1.0); var d: Vector2 = Vector2(lerpf(a[1], b[1], f), lerpf(a[2], b[2], f)) * tree.k
 	return Vector2(tree.x + d.x * cos(tree.rot) + d.y * sin(tree.rot), tree.z - d.x * sin(tree.rot) + d.y * cos(tree.rot))
 
 

@@ -9,6 +9,7 @@ const TALL := 1.75 # a head
 const HALF := 0.7  # half a hat with its room
 const ROOM := {"d": 7.0, "tilt": 0.68}
 const Door := preload("res://scripts/village/door.gd")
+const Ground := preload("res://scripts/game/ground.gd")
 const BODY := [[1.75, 0.0], [0.95, 0.38], [0.95, -0.38], [0.2, 0.0]] # what must be seen of you: [height, to the side]
 
 class Solid:

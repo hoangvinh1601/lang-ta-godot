@@ -95,14 +95,14 @@ static func _go(a: Dictionary, x: float, z: float, most: float, dt: float) -> vo
 ## A duck keeps to its pond ({x, z, r}): it paddles about, and away from whoever comes close. True when it takes fright.
 func duck(a: Dictionary, pond: Dictionary, you: Vector2, t: float, dt: float) -> bool:
 	var D: Dictionary = T.ANIMALS.duck; var off := Vector2(a.x, a.z) - you; var d := maxf(off.length(), 1e-3); var was: bool = a.get("scared", false); a.scared = d < D.flee
-	var to := Vector2(sin(t * 0.11 + a.i * 2.1), cos(t * 0.13 + a.i * 2.1)) * pond.r * 0.55; var mid := Vector2(pond.x, pond.z)
+	var to: Vector2 = Vector2(sin(t * 0.11 + a.i * 2.1), cos(t * 0.13 + a.i * 2.1)) * pond.r * 0.55; var mid := Vector2(pond.x, pond.z)
 	if a.scared: to = Vector2(a.x, a.z) + off / d * 2.0 + Vector2(-off.y, off.x) / d * (a.i - 1) * 2.5 - mid
 	to = mid + to.limit_length(pond.r - 0.5); _go(a, to.x, to.y, D.speed if a.scared else D.idle, dt); return a.scared and not was
 
 
 ## The dog trots after its master; run past it and it runs along with you. True when it sets off after you.
 func dog(a: Dictionary, master: Vector2, you: Vector2, race: bool, wet: bool, t: float, dt: float) -> bool:
-	var D: Dictionary = T.ANIMALS.dog; var near := Vector2(a.x, a.z).distance_to(you); var start := race and near < D.follow and t > a.get("until", 0.0) + 12.0
+	var D: Dictionary = T.ANIMALS.dog; var near := Vector2(a.x, a.z).distance_to(you); var start: bool = race and near < D.follow and t > a.get("until", 0.0) + 12.0
 	if start: a.until = t + D.secs
 	var with_you: bool = t < a.get("until", 0.0) and not wet and near < 16.0; var to := you if with_you else master; var keep: float = D.keep if with_you else 0.2
 	var off := Vector2(a.x, a.z) - to; var d := maxf(off.length(), 1e-3); a.speed = minf(D.speed, (d - keep) * 3.0) if d > keep + 0.15 else 0.0

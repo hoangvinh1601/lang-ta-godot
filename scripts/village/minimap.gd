@@ -2,7 +2,7 @@ extends Control
 ## The map in the corner, drawn from the same data as the web build's minimap. Tap it for the big map.
 
 const COL := {"house": "#b5651d", "dinh": "#c0392b", "school": "#e0a030", "chua": "#d35400", "mieu": "#d35400",
-	"terrace": "#c9b800", "pond": "#3fb8e6", "stage": "#9b59b6", "kiln": "#8e5a3a"}
+	"terrace": "#c9b800", "stage": "#9b59b6", "kiln": "#8e5a3a"}
 const LABELS := [["Đình làng", 0, -33], ["Làng Ta", 0, 30], ["Chùa Một Cột", 22, -47], ["Ruộng bậc thang", -78, 4]]
 
 var view: Node3D # the village view: data, pos, face, npc bodies
@@ -50,8 +50,10 @@ func _land() -> void:
 	var X := func(v: float) -> float: return n / 2 + v * k
 	land.draw_circle(Vector2(n / 2, n / 2), n / 2, Color("#2fa8dc"))
 	land.draw_circle(Vector2(n / 2, n / 2), R * k, Color("#86d86a"))
-	var rv: Dictionary = d.RIVER
-	land.draw_rect(Rect2(X.call(rv.x0), X.call(-R), (rv.x1 - rv.x0) * k, R * 2 * k), Color("#3fb8e6"))
+	for p in d.PATCHES: # all the water you can fall into
+		if not d.SOIL[p.kind].get("water", false): continue
+		if p.has("r"): land.draw_circle(Vector2(X.call(p.x), X.call(p.z)), maxf(2, p.r * k), Color("#3fb8e6"))
+		else: var from: float = maxf(-R, p.z - p.hd); land.draw_rect(Rect2(X.call(p.x - p.hw), X.call(from), maxf(1.5, p.hw * 2 * k), (minf(R, p.z + p.hd) - from) * k), Color("#3fb8e6"))
 	for r in d.ROADS:
 		land.draw_line(Vector2(X.call(r[0]), X.call(r[1])), Vector2(X.call(r[2]), X.call(r[3])), Color("#e8c98e"), maxf(2, r[4] * k))
 	for p in d.PROPS:

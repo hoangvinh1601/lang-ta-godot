@@ -2,7 +2,6 @@ shader_type spatial;
 // The village's one surface in the browser build: painted clay, one soft sun, the sky's light, a light rim on the edges.
 // It does its own light, the same sums as the web build, so a weak graphics card has little to do: the shadows of things
 // that stand still come from a picture drawn once every few steps (scripts/village/shade.gd), not again every frame.
-// COLOR.a: how far the wind moves it.
 render_mode unshaded, fog_disabled;
 #include "res://assets/shaders/clay.gdshaderinc"
 uniform float rim = 1.0;
@@ -16,8 +15,8 @@ varying vec3 facing;
 varying vec3 q; // where it lies in the shade picture, and how far from the sun
 
 void vertex() {
-	if (!alive) VERTEX = moved(VERTEX, COLOR.a, TIME);
 	paint = pow(tint.a > 0.0 ? tint.rgb : COLOR.rgb, vec3(2.2));
+	if (!alive) { vec4 w = trodden(moved(VERTEX, COLOR.a, TIME), COLOR.a, (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, TIME); VERTEX = w.xyz; paint *= w.w; }
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	facing = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	vec4 p = vec4(world + normalize(facing) * 0.05, 1.0); q = vec3(dot(shade_x, p), dot(shade_y, p), dot(shade_z, p));

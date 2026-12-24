@@ -258,7 +258,7 @@ func _process(dt: float) -> void:
 
 ## A finished game counts for today's goals, and a win pays 5 xu, as on the web build.
 func _reward(won: bool) -> void:
-	prefs.sfx("coin" if won else "drop", 0.6)
+	prefs.sfx("coin" if won else "drop", 0.6); village_screen.hud.played = "won" if won else "lost"
 	var D: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Life.DATA)); var l := Life.load_life(D); Life.match_done(D, l, won); Life.save(l)
 
 

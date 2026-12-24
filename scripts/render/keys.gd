@@ -2,7 +2,7 @@ extends RefCounted
 ## The names of keys in the words on the screen, as "Xô (F)": there for whoever plays with a keyboard, gone at the first
 ## touch and back at the next key. Words that stay on the screen are given with tell(); words made anew each frame go through words().
 
-const NAMED := " *\\((E|F|Shift|phím cách)\\)"
+const NAMED := " *\\((E|F|Shift|phím cách|Enter|W A S D)\\)"
 static var shown := not (["mobile", "web_android", "web_ios"].any(OS.has_feature))
 static var _named := RegEx.create_from_string(NAMED)
 

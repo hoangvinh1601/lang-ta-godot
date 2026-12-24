@@ -99,7 +99,7 @@ func _say(t: String, c: Color) -> void:
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
-	if not e is InputEventKey or e.echo: return
+	if not e is InputEventKey or e.echo or on_foot(e): return
 	if e.physical_keycode == KEY_SPACE and e.pressed:
 		if start_by_key(): pass
 		elif panel.visible: panel.key_tap()
@@ -144,11 +144,10 @@ func _process(dt: float) -> void:
 	# people: leaning back harder as the rope tightens; digging in crouches, a slip sits you down
 	var side := {1: 0, 2: 0}; var hands := {}
 	for p in g.players:
-		var k: int = side[p.team]; side[p.team] += 1; var dir := -1.0 if p.team == 1 else 1.0; var c := person(p); anim(c, "holding-both")
+		var k: int = side[p.team]; side[p.team] += 1; var dir := -1.0 if p.team == 1 else 1.0; var c := person(p)
 		var lean := 0.12 + ten * 0.4 + (0.25 if p.brace else 0.0) + (SLIP if p.slip > 0 else 0.0)
-		c.position = Vector3(s.rope + dir * (1.7 + k * 1.25), -0.25 if p.slip > 0 else (-0.08 if p.brace else 0.0), 0.0)
-		c.rotation = Vector3(-lean, -PI / 2 * dir, 0) # face the other team, lean away from it
-		if k == 0: hands[p.team] = c.position.x - dir * 0.35
+		put(c, Vector3(s.rope + dir * (1.7 + k * 1.25), -0.25 if p.slip > 0 else (-0.08 if p.brace else 0.0), 0.0), -PI / 2 * dir, "holding-both", lean) # face the other team, lean away from it
+		if k == 0: hands[p.team] = s.rope + dir * 1.35
 	# the rope: tight between the two front pullers, sagging when nobody heaves
 	var a: float = hands.get(1, s.rope - 1.4); var b: float = hands.get(2, s.rope + 1.4)
 	var sag := lerpf(0.45, 0.04, ten); var pts := []
@@ -162,7 +161,7 @@ func _process(dt: float) -> void:
 		n.transform = Transform3D(Basis(Quaternion(Vector3.UP, (p1 - p0).normalized())) * Basis.from_scale(Vector3(1, p0.distance_to(p1), 1)), (p0 + p1) / 2.0)
 	var mid: float = s.rope; var mv := clampf((mid - a) / maxf(0.01, b - a), 0.0, 1.0)
 	ribbon.position = Vector3(mid, 0.76 - sag * 4.0 * mv * (1.0 - mv) - 0.25, 0)
-	aim(Vector3(0, 4.2, 10.5), Vector3(0, 1, 0)); _shake = maxf(0.0, _shake - dt); cam.h_offset += randf_range(-0.04, 0.04) * _shake * 4.0
+	aim(Vector3(0, 4.2, 10.5), Vector3(0, 1, 0)); _shake = maxf(0.0, _shake - dt); if not about: cam.h_offset += randf_range(-0.04, 0.04) * _shake * 4.0
 	_pop_t -= dt; pop.modulate.a = clampf(_pop_t / 0.3, 0.0, 1.0)
 	var hold := Tug.paused(g)
 	pull_btn.disabled = hold or me.slip > 0; brace_btn.disabled = hold

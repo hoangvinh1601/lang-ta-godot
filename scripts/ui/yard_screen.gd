@@ -19,7 +19,7 @@ func before() -> void: yard.players()
 
 
 func _ready() -> void:
-	open_hud(); add_child(yard); move_child(yard, 0)
+	open_hud(); add_child(yard); move_child(yard, 0); walk_about(yard, false); yard.strolling.connect(func(): hint.text = tip(HowTo.HINT[yard.game]))
 	yard.done.connect(func(): over(yard.g.winner, yard.g.winner == 1, _players()))
 
 

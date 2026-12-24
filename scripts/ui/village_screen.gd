@@ -46,7 +46,7 @@ func _ready() -> void:
 	for b in _side: _bar.add_child(b)
 	var under := HBoxContainer.new(); under.mouse_filter = Control.MOUSE_FILTER_IGNORE; top.add_child(under)
 	var lines := VBoxContainer.new(); lines.mouse_filter = Control.MOUSE_FILTER_IGNORE; lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL; under.add_child(lines)
-	hud.next.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; lines.add_child(hud.next); _keys = Style.chip("Đi: WASD hoặc phím mũi tên. Xoay: kéo chuột. Đổi góc nhìn: phím V", 17); _keys.add_to_group("only keys"); _keys.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; lines.add_child(_keys)
+	hud.next.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; lines.add_child(hud.next); _keys = Style.chip("Đi: WASD hoặc phím mũi tên. Chạy: Shift. Nhảy: phím cách. Xoay: kéo chuột. Góc nhìn: V", 17); _keys.add_to_group("only keys"); _keys.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; lines.add_child(_keys)
 	_map.view = view; under.add_child(_map)
 	hud.name = "hud"; _map.name = "minimap"; view.on_window = [_map, _bar, hud.next, _keys, hud.buttons, stick]
 	Style.pin(stick, self, Control.PRESET_BOTTOM_LEFT, 24); add_child(hud)

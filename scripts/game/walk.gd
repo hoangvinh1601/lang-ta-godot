@@ -2,20 +2,22 @@ extends RefCounted
 ## Walking in the village: walls, trees, people, the river, the island's edge and the jump rope. The same rules as the web
 ## build's src/game/village.js (walk, stepPlayer, npcPos, activity); tests/walk_cases.json holds both to the same steps.
 
-const SPEED := 4.2 # a chibi's jog: the run clip at 2.1x keeps the feet planted (tests/_stride.gd)
-const SPRINT := 5.8 # Shift
+const Ground := preload("res://scripts/game/ground.gd")
 const HAT := 1.0 # nón lá brim: keep it clear of trunks and walls
 const BODY := 0.7 # radius of a person
 const ROPE := 2.6 # radius of the turning rope around the jumper
 const SQUARE := 6.0
 
 var data: Dictionary
-var me := {} # x, z, vx, vz (pace, eased), kx, kz (knocked back), sprint, ride, swim, wade
+var earth: Ground
+## x, z, vx, vz (pace, eased), kx, kz (knocked back), sprint, ride; hop: jump now; air: how high your feet are off the ground, or null,
+## and up how fast they rise; on: the ground under you (a SOIL) or "", swim and wade say it of water; hit: what you walked into, {npc} or a solid thing, or {}
+var me := {}
 var _squares := {} # the solid things you could touch from each 6 m square: a step tries a few dozen, not all 1,400
 
 
-func _init(village: Dictionary) -> void:
-	data = village; put(data.SPAWN.x, data.SPAWN.z)
+func _init(village: Dictionary, ground: Ground = null) -> void:
+	data = village; earth = ground if ground else Ground.new(village); put(data.SPAWN.x, data.SPAWN.z)
 	for c in data.COLLIDERS: _mind(c)
 
 
@@ -47,7 +49,7 @@ func furnish(i: int, list: Array) -> void:
 
 
 func put(x: float, z: float) -> void:
-	me = {"x": x, "z": z, "vx": 0.0, "vz": 0.0, "kx": 0.0, "kz": 0.0, "sprint": false, "ride": me.get("ride", false), "swim": false, "wade": false}
+	me = {"x": x, "z": z, "vx": 0.0, "vz": 0.0, "kx": 0.0, "kz": 0.0, "sprint": false, "ride": me.get("ride", false), "hop": false, "air": null, "up": 0.0, "on": "", "swim": false, "wade": false, "hit": {}}
 
 
 func solids_near(x: float, z: float) -> Array:
@@ -57,12 +59,13 @@ func solids_near(x: float, z: float) -> Array:
 ## One frame of walking towards (mx, mz), however long the frame took: the pace eases in and out, and a slow frame is walked
 ## in short steps, so a slow machine covers the same ground and never skips through a wall. Returns the villager whose rope hit you, or "".
 func walk(mx: float, mz: float, dt: float, t: float) -> String:
-	var n := maxi(1, ceili(dt / 0.05 - 1e-9)); var h := dt / n; var hit := ""
+	var n := maxi(1, ceili(dt / 0.05 - 1e-9)); var h := dt / n; var hit := ""; var into := {}
 	var k := 1.0 - exp(-h * (14.0 if Vector2(mx, mz).length() > 0.05 else 18.0)) # quick to start, quicker to stop
 	for i in n:
 		me.vx += (mx - me.vx) * k; me.vz += (mz - me.vz) * k
 		var r := _step(h, t); if hit == "": hit = r
-	return hit
+		if into.is_empty(): into = me.hit
+	me.hit = into; return hit
 
 
 func velocity() -> Vector3: # metres a second
@@ -70,26 +73,30 @@ func velocity() -> Vector3: # metres a second
 
 
 func _top() -> float:
-	return (SPRINT if me.sprint else SPEED) * (0.55 if me.swim or me.wade else (1.5 if me.ride else 1.0)) # swimming and wading are slow, the buffalo is quick
+	return (data.SPRINT if me.sprint else data.SPEED) * (float(data.SOIL[me.on].get("pace", 1.0)) if me.on != "" else 1.0) * (1.5 if me.ride else 1.0) # slow in water and among crops, quick on the buffalo
 
 
 func _step(dt: float, t: float) -> String:
-	var from := Vector2(me.x, me.z); var v := Vector2(me.vx, me.vz).limit_length(1.0) * _top(); var hit := ""
+	var from := Vector2(me.x, me.z); var v := Vector2(me.vx, me.vz).limit_length(1.0); var going := v.length() > 0.3; v *= _top(); var hit := ""; me.hit = {}
+	if me.hop and me.air == null and not me.swim and not me.ride: me.air = maxf(0.0, earth.y(me.x, me.z)); me.up = data.JUMP.up * (0.75 if me.wade else 1.0)
+	me.hop = false
 	me.x += (v.x + me.kx) * dt; me.z += (v.y + me.kz) * dt
 	me.kx *= maxf(0.0, 1.0 - dt * 5.0); me.kz *= maxf(0.0, 1.0 - dt * 5.0)
 	_keep_ashore()
-	for c in solids_near(me.x, me.z): _push_out(c.x, c.z, c.r + (data.WALL_GAP if c.get("thin") else HAT)) # walls only push the body, so doors stay open
+	for c in solids_near(me.x, me.z):
+		if _push_out(c.x, c.z, c.r + (data.WALL_GAP if c.get("thin") else HAT)) and going: me.hit = c # walls only push the body, so doors stay open
 	for n in data.NPCS:
 		var s := npc_pos(n, t); var d := Vector2(me.x, me.z) - s
 		if n.get("jump") and activity(n, t).busy and d.length() < ROPE:
 			_push_out(s.x, s.y, ROPE); d = d.normalized() * 9.0; me.kx = d.x; me.kz = d.y; hit = n.id
-		else: _push_out(s.x, s.y, BODY * 2.0)
-	# river: walk over the bridge, or swim across anywhere else (a buffalo will not go in)
-	var rv: Dictionary = data.RIVER
-	me.swim = me.x > rv.x0 and me.x < rv.x1 and absf(me.z) > rv.bridge
-	me.wade = in_water(me.x, me.z)
-	if me.swim and me.ride: me.x = from.x; me.z = from.y; me.swim = false
+		elif _push_out(s.x, s.y, BODY * 2.0) and going: me.hit = {"npc": n.id}
 	_keep_ashore()
+	if me.air != null:
+		me.up -= data.JUMP.fall * dt; me.air += me.up * dt
+		if me.up < 0.0 and me.air <= maxf(0.0, earth.y(me.x, me.z)): me.air = null; me.up = 0.0
+	var on: String = earth.soil(me.x, me.z).get("kind", "") if me.air == null else ""
+	if on == "deep" and me.ride: me.x = from.x; me.z = from.y; on = me.on # a buffalo will not go into the river
+	me.on = on; me.swim = on == "deep"; me.wade = on == "shallow"
 	return hit
 
 
@@ -97,17 +104,11 @@ func _keep_ashore() -> void:
 	var p := Vector2(me.x, me.z).limit_length(data.RADIUS); me.x = p.x; me.z = p.y
 
 
-func _push_out(x: float, z: float, gap: float) -> void:
+func _push_out(x: float, z: float, gap: float) -> bool:
 	var d := Vector2(me.x - x, me.z - z); var l := d.length()
-	if l >= gap: return
+	if l >= gap: return false
 	d = d * (gap / l) if l > 1e-6 else Vector2(gap, 0)
-	me.x = x + d.x; me.z = z + d.y
-
-
-func in_water(x: float, z: float) -> bool: # the pond
-	for p in data.PROPS:
-		if p.has("water") and Vector2(x - p.x, z - p.z).length() < p.water - 0.6: return true
-	return false
+	me.x = x + d.x; me.z = z + d.y; return true
 
 
 # --- villagers: where they are and whether they are busy at time t --------------------------------------------

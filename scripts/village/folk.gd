@@ -20,29 +20,22 @@ func _init(village: World, doors: Door, d: Dictionary, paint: ShaderMaterial) ->
 
 
 ## now: the village's clock; out: you are outdoors, so the villagers are there to be seen.
-func tick(now: float, dt: float, pos: Vector3, reach: float, out: bool) -> void:
+## away: who has left their place, to cheer at a game.
+func tick(now: float, dt: float, pos: Vector3, reach: float, out: bool, away := []) -> void:
 	t = now
 	for e in npcs:
 		if not out: break # in a room the village is not there
 		var q := Walk.npc_at(e.n, t); var act := activity(e.n); var walking := Walk.moving(e.n, t); var to_you := Vector2(pos.x - q.x, pos.z - q.y)
 		e.body.position = Vector3(q.x, door.ground(q.x, q.y), q.y)
-		e.body.rotation.y = atan2(to_you.x, to_you.y) if not walking and not act.busy and to_you.length() < 6.0 else q.z # at rest, they turn to you
-		e.body.visible = to_you.length() < reach # the map is large
-		if e.has("dog"): e.dog.visible = e.body.visible
-		if not e.body.visible: continue
-		e.extras.tick(t, act.busy)
-		if e.has("dog"): # runs a step behind and to the side of Tũn, galloping while he runs
-			var dp: Vector3 = e.body.position + e.body.basis * Vector3(-1.2, 0, -1.2)
-			var dd: Vector3 = dp - e.dog.position
-			if dd.length() > 0.01: e.dog.rotation.y = lerp_angle(e.dog.rotation.y, atan2(dd.x, dd.z), minf(1.0, dt * 8))
-			e.dog.position = Vector3(dp.x, door.ground(dp.x, dp.z), dp.z)
-			var dw := "Gallop" if walking else "Idle"
-			if e.dog_ap.current_animation != dw: e.dog_ap.play(dw, 0.25)
+		var does: Dictionary = _doing.get(e.n.id, {}); if does and (t >= does.until or walking and (e.n.get("buffalo") or e.n.get("bicycle"))): does = {}
+		e.body.rotation.y = atan2(to_you.x, to_you.y) if does or not walking and not act.busy and to_you.length() < 6.0 else q.z # at rest, they turn to you
+		e.body.visible = to_you.length() < reach and not e.n.id in away # the map is large
+		if not e.body.visible: e.tag_on = false; continue
+		e.extras.tick(t, act.busy and not does) # what is in the hands is put down meanwhile
+		var aside := sin((t - does.from) / 0.8 * PI) * 0.45 if does.get("act") == "dodge" else 0.0; var man: Node3D = e.body.get_child(0); man.position.x = aside * 0.5; man.position.z = -aside # away from you
 		if e.ap:
-			var want := _npc_move(e.n, walking, act.busy)
-			if e.ap.current_animation != want and e.ap.has_animation(want): e.ap.play(want, 0.25)
-			var sp := float(e.n.move.get("speed", 1.0))
-			e.ap.speed_scale = clampf(sp / {"run": RUN_CLIP_SPEED, "walk": 0.5, "carry": 0.56}[want], 0.7, 3.0) if walking and want in ["run", "walk", "carry"] else 1.0
+			var want: String = _npc_move(e.n, walking, act.busy) if does.is_empty() else "jump" if does.act == "dodge" else does.act; var sp := float(e.n.move.get("speed", 1.0))
+			Look.play(e.ap, want, 0.25, clampf(sp / {"run": RUN_CLIP_SPEED, "walk": 0.5, "carry": 0.56}[want], 0.7, 3.0) if walking and want in ["run", "walk", "carry"] else 1.0)
 		if e.n.get("activity") is Dictionary: # a small tag: busy for how long, or free to talk
 			if not e.has("tag"): e.tag = _label(e.body, 2.35, 44, 330) # no wider than the air around a person
 			var far := to_you.length() > 16
@@ -50,10 +43,15 @@ func tick(now: float, dt: float, pos: Vector3, reach: float, out: bool) -> void:
 			e.tag_on = tags and out and not far and not (bub and bub.visible)
 			var tag_text: String = ("Đang %s · %ds" % [e.n.activity.name, ceili(act.left)]) if act.busy else "%s rảnh" % e.n.name
 			if e.tag_on and e.tag.text != tag_text: e.tag.text = tag_text # a new text rebuilds the label: only when it changes
-	for who in [me] + npcs.map(func(x): return x.body):
+	for who in _speakers():
 		if who.has_meta("bubble"):
 			var b: Label3D = who.get_meta("bubble")
 			if b.visible and t > float(b.get_meta("until", 0.0)): b.visible = false
+
+
+# --- what somebody does for a moment because of you (moments.gd): a move of the body, or a step out of your way ---
+var _doing := {}
+func gesture(id: String, act: String, secs := 2.0) -> void: _doing[id] = {"act": act, "from": t, "until": t + (0.8 if act == "dodge" else secs)}
 
 
 ## Where these villagers are, by their ids.
@@ -81,20 +79,13 @@ func _villagers() -> void:
 		var e := {"n": n, "body": body, "ap": Look.player_of(body), "extras": Extras.new(n, body, world, _paint)}
 		if e.ap:
 			e.ap.play("idle" if n.move.type == "still" else "walk"); e.ap.seek(randf() * 1.0, true)
-		if n.get("dogChase", false): # Tũn's dog: Quaternius Shiba Inu (CC0) with real walk, gallop and idle cycles
-			var d: Node3D = load("res://assets/models/animals/cho.glb").instantiate()
-			d.scale = Vector3.ONE * 0.25; add_child(d) # the model is about 4 m nose to tail
-			e.dog = d; e.dog_ap = d.find_children("*", "AnimationPlayer", true, false)[0]
-			for a in ["Gallop", "Idle", "Walk"]: e.dog_ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
-			for mi: MeshInstance3D in d.find_children("*", "MeshInstance3D", true, false):
-				for k in mi.mesh.get_surface_count(): mi.set_surface_override_material(k, Extras._hide(_paint, "#" + (mi.mesh.surface_get_material(k) as BaseMaterial3D).albedo_color.to_html(false)))
 		npcs.append(e)
 
 
 func activity(n: Dictionary) -> Dictionary: return Walk.activity(n, t)
 
 
-func _label(parent: Node3D, y: float, size := 46, width := 520) -> Label3D:
+static func _label(parent: Node3D, y: float, size := 46, width := 520) -> Label3D:
 	var l := Label3D.new(); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true
 	l.font = preload("res://scripts/render/style.gd").font(800); l.font_size = size; l.outline_size = 14; l.modulate = Color("#3b2412"); l.outline_modulate = Color("#fff8e1")
 	l.width = width; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.position.y = y; l.pixel_size = 0.0055
@@ -110,32 +101,45 @@ func fit_words(cam: Camera3D, window: Vector2, covered: Array) -> void:
 		if not e.has("tag"): continue
 		var r := _on_screen(cam, window, e.tag); e.tag.visible = e.tag_on and r.has_area() and Rect2(Vector2.ZERO, window).encloses(r) and not taken.any(func(c): return c.intersects(r))
 		if e.tag.visible: taken.append(r.grow(20))
-	for who in [me] + npcs.map(func(x): return x.body):
+	for who in _speakers():
 		if not who.has_meta("bubble") or not who.get_meta("bubble").visible: continue
-		var b: Label3D = who.get_meta("bubble"); var r := _on_screen(cam, window, b); if not r.has_area(): continue
-		var x := r.position.x - b.offset.x * b.pixel_size * r.size.x / b.get_aabb().size.x; var to := clampf(x, 8.0, maxf(8.0, window.x - r.size.x - 8.0))
-		var push := (to - x) * b.get_aabb().size.x / r.size.x / b.pixel_size
-		if absf(push - b.offset.x) > 6.0 or (push == 0.0 and b.offset.x != 0.0): b.offset.x = push # moving it rebuilds the words: only when it matters
+		slide(cam, window, who.get_meta("bubble"))
+
+
+## What somebody says is moved back into the window, from its sides.
+static func slide(cam: Camera3D, window: Vector2, b: Label3D) -> void:
+	var r := _on_screen(cam, window, b); if not r.has_area(): return
+	var x := r.position.x - b.offset.x * b.pixel_size * r.size.x / b.get_aabb().size.x; var to := clampf(x, 8.0, maxf(8.0, window.x - r.size.x - 8.0))
+	var push := (to - x) * b.get_aabb().size.x / r.size.x / b.pixel_size
+	if absf(push - b.offset.x) > 6.0 or (push == 0.0 and b.offset.x != 0.0): b.offset.x = push # moving it rebuilds the words: only when it matters
 
 
 ## Where a line of words is in the window; empty when it is behind you.
-func _on_screen(cam: Camera3D, window: Vector2, l: Label3D) -> Rect2:
+static func _on_screen(cam: Camera3D, window: Vector2, l: Label3D) -> Rect2:
 	var at := l.global_position; if cam.is_position_behind(at): return Rect2()
 	var a := l.get_aabb(); var k := window.y / (2.0 * tan(deg_to_rad(cam.fov) / 2) * maxf(0.1, -cam.to_local(at).z)); var p := cam.unproject_position(at)
 	return Rect2(p.x + a.position.x * k, p.y - a.end.y * k, a.size.x * k, a.size.y * k)
 
 
+func _speakers() -> Array: return [me] + npcs.map(func(x): return x.body) + _voices.values()
+
+
 ## Show a line over a villager (by id) or over the player ("me") for some seconds.
 func say(id: String, text: String, secs := 4.0) -> void:
-	var who: Node3D = me if id == "me" else null
-	for e in npcs:
-		if e.n.id == id: who = e.body
-	if who == null:
-		return
-	if not who.has_meta("bubble"):
-		who.set_meta("bubble", _label(who, 2.75))
-	var b: Label3D = who.get_meta("bubble"); b.text = text; b.visible = true
-	b.set_meta("until", t + secs)
+	if id == "me": _speak(me, text, secs, 2.75)
+	for e in npcs: if e.n.id == id: _speak(e.body, text, secs, 2.75)
+
+
+## Words of somebody you do not see (indoors, an animal, the loudspeaker), at a place. key: whose; it has one line at a time.
+var _voices := {}
+func voice(key: String, at: Vector3, text: String, secs: float) -> void:
+	if not _voices.has(key): _voices[key] = Node3D.new(); add_child(_voices[key])
+	_voices[key].position = at; _speak(_voices[key], text, secs, 0.0)
+
+
+func _speak(who: Node3D, text: String, secs: float, y: float) -> void:
+	if not who.has_meta("bubble"): who.set_meta("bubble", _label(who, y))
+	var b: Label3D = who.get_meta("bubble"); b.text = text; b.visible = true; b.set_meta("until", t + secs)
 
 
 ## What each villager's body does (same as the web build's npcMove): walk, carry a pole, fish, kneel at the wheel, chat…

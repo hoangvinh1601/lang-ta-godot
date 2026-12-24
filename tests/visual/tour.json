@@ -24,5 +24,9 @@
  {"id": "ben-cau", "name": "Câu cá ở bến sông", "x": 36.4, "z": 24, "yaw": 60, "do": 1.5},
  {"id": "cay-ruong", "name": "Cày ruộng", "x": -35.2, "z": 8.2, "yaw": 230, "do": 3},
  {"id": "cay-lua", "name": "Cấy lúa", "x": -47.4, "z": 14.6, "yaw": 300, "do": 5},
- {"id": "nha-minh", "name": "Nhà của mình, đã đặt đồ", "x": -10.4, "z": 22.3, "yaw": 270}
+ {"id": "nha-minh", "name": "Nhà của mình, đã đặt đồ", "x": -10.4, "z": 22.3, "yaw": 270},
+ {"id": "muong-ruong", "name": "Lội mương cạnh ruộng", "x": -56.8, "z": 2, "yaw": 60, "seen": 0.4},
+ {"id": "boi-song", "name": "Bơi giữa sông", "x": 41, "z": 24, "yaw": 65, "seen": 0.2},
+ {"id": "luong-rau", "name": "Đứng trên luống rau", "x": -13.6, "z": -3.6, "yaw": 20},
+ {"id": "leo-dua", "name": "Leo cây dừa", "x": 46, "z": 17.4, "yaw": 180, "do": 5}
 ]

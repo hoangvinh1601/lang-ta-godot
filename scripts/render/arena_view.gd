@@ -5,6 +5,8 @@ extends Node3D
 const MARGIN := preload("res://scripts/game/arena_state.gd").MARGIN
 const Clay := preload("res://scripts/render/clay.gd")
 const Look := preload("res://scripts/village/people_look.gd")
+const Crowd := preload("res://scripts/render/crowd.gd")
+const Playground := preload("res://scripts/game/playground.gd")
 const TEAM := {1: Color("#2f80ed"), 2: Color("#eb4b3d")}
 
 var yaw := PI
@@ -17,11 +19,12 @@ var _people := {}
 var _cursor: MeshInstance3D
 var _cam: Camera3D
 var _t := 0.0
+var _crowd: Crowd; var _saw := {}; var _village: Node3D
 
 
 ## village: whose models stand round the board
 func build(board_size: int, village: Node3D) -> void:
-	n = board_size
+	n = board_size; _village = village; _crowd = Crowd.new(village, village.data.PLAYGROUND.FANS.caro, Playground.round_field(village.data, n), Vector2.ONE * n / 2.0); add_child(_crowd)
 	Clay.light(self, null)
 	_cam = Camera3D.new()
 	_cam.fov = 55
@@ -34,7 +37,7 @@ func build(board_size: int, village: Node3D) -> void:
 
 
 func draw(s: Dictionary, me: String, dt: float) -> void:
-	_t += dt
+	_t += dt; _crowd.tick(dt, [3, 5, 7, 9][_village._level()], _cam); for e in Playground.watch(_saw, s): _crowd.cheer(e[0], e[1])
 	for i in n * n:
 		var t := int(s.board[i])
 		if t == 0 or _pieces.has(i):

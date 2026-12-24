@@ -11,12 +11,16 @@ var parts: Array = []
 var holders: Array = []     # the two children who turn the rope
 var buffalo: Node3D
 var line: MeshInstance3D
+var steam: Array[MeshInstance3D] = []
 
 
 func _init(npc: Dictionary, on: Node3D, world: World, paint: Material) -> void:
 	n = npc; body = on
 	for p in world.head.things.get(n.id, []):
 		var o := world.piece(int(p.m)); o.position = Vector3(p.at[0], p.at[1], p.at[2]); o.rotation = Vector3(p.rot[0], p.rot[1], p.rot[2]); o.scale = Vector3(p.k[0], p.k[1], p.k[2]); body.add_child(o); parts.append(o)
+	if n.get("cooking"):
+		var ball := SphereMesh.new(); ball.radius = 0.17; ball.height = 0.34; ball.radial_segments = 10; ball.rings = 6
+		for k in 3: var o := MeshInstance3D.new(); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; o.mesh = ball; o.material_override = m; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; body.add_child(o); steam.append(o)
 	if n.get("jump"):
 		for x: float in [-1.7, 1.7]:
 			var h := Look.person({"outfit": "ba-lo", "shirt": 0x2f80ed if x < 0 else 0xffb02e, "hat": "none"}, 2.55, paint); h.position.x = x; h.rotation.y = PI / 2 if x < 0 else -PI / 2; body.add_child(h); holders.append(h)
@@ -85,7 +89,9 @@ func tick(t: float, busy: bool) -> void:
 	elif n.get("paper"): man.position.y = 0.25; parts[0].position.y = 1.15 if busy else 0.7; parts[0].rotation.x = 0.0 if busy else -1.2
 	elif n.get("cooking"):
 		parts[1].visible = busy; parts[1].scale.y = 1.0 + sin(t * 15.0) * 0.2
-		for k in 3: var u := fmod(t * 0.6 + k / 3.0, 1.0); parts[2 + k].visible = busy; parts[2 + k].position.y = 1.1 + u * 1.6; parts[2 + k].scale = Vector3.ONE * (0.6 + u)
+		for k in 3: # thin steam, wider and fainter as it rises
+			var u := fmod(t * 0.45 + k / 3.0, 1.0); var p := steam[k]; p.visible = busy; p.position = Vector3(sin(u * 5.0 + k) * 0.1, 0.98 + u * 1.5, 1.3); p.scale = Vector3.ONE * (0.45 + u * 1.3)
+			p.material_override.albedo_color = Color(1, 1, 1, 0.42 * minf(1.0, u * 6.0) * (1.0 - u))
 	elif n.get("kite"):
 		var at := Vector3(3 + sin(t * 0.7) * 0.8, 10 + sin(t * 1.3) * 0.6, 4); parts[0].position = at; parts[0].rotation.z = sin(t * 1.1) * 0.3
 		var im: ImmediateMesh = line.mesh; im.clear_surfaces(); im.surface_begin(Mesh.PRIMITIVE_LINES); im.surface_add_vertex(Vector3(0.45, 1.1, 0.2)); im.surface_add_vertex(at); im.surface_end()

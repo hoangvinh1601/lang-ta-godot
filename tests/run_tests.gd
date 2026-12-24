@@ -36,6 +36,7 @@ func _init() -> void:
 		"test_camera_same_as_web", "test_camera_keeps_player_in_view", "test_every_look_finds_its_pieces", "test_every_square_is_drawn_once",
 		"test_page_carries_its_scripts", "test_walking_is_the_same_as_on_the_web", "test_wipe_leaves_no_name_behind", "test_credits_name_what_must_be_named",
 		"test_acts_same_as_web", "test_own_house_has_a_door", "test_furniture_stands_in_the_way",
+		"test_the_village_answers", "test_what_you_do_becomes_a_word", "test_animals_move_by_themselves", "test_people_round_a_game", "test_about_the_yard",
 	]:
 		_count += 1; seed(1) # each test draws the same lots every time, whatever ran before it
 		call(t)
@@ -577,9 +578,9 @@ func test_page_carries_its_scripts() -> void:
 func test_walking_is_the_same_as_on_the_web() -> void:
 	var Walk := load("res://scripts/game/walk.gd"); var w = Walk.new(JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/village.json")))
 	for c in JSON.parse_string(FileAccess.get_file_as_string("res://tests/walk_cases.json")):
-		w.put(c.x, c.z); w.me.sprint = c.sprint; w.me.ride = c.ride; var hits := 0
+		w.put(c.x, c.z); w.me.sprint = c.sprint; w.me.ride = c.ride; w.me.hop = c.hop; var hits := 0
 		for i in int(c.frames): if w.walk(c.mx, c.mz, c.dt, c.t + i * c.dt) != "": hits += 1
-		check(Vector2(w.me.x - c.end.x, w.me.z - c.end.z).length() < 0.05 and w.me.swim == c.end.swim and w.me.wade == c.end.wade and hits == int(c.end.hit), "%s: ends at %.2f, %.2f, the web at %.2f, %.2f" % [c.name, w.me.x, w.me.z, c.end.x, c.end.z])
+		check(Vector2(w.me.x - c.end.x, w.me.z - c.end.z).length() < 0.05 and w.me.swim == c.end.swim and w.me.wade == c.end.wade and w.me.on == str(c.end.on if c.end.on else "") and absf((w.me.air if w.me.air != null else 0.0) - (c.end.air if c.end.air else 0.0)) < 0.02 and hits == int(c.end.hit), "%s: ends at %.2f, %.2f, the web at %.2f, %.2f" % [c.name, w.me.x, w.me.z, c.end.x, c.end.z])
 
 
 ## "Xoá dữ liệu trên máy này" has to take the character too: it holds the name the player typed.
@@ -611,8 +612,8 @@ func test_arena_field_is_on_land() -> void:
 
 func test_acts_same_as_web() -> void: # the numbers: pose() of the web build's src/game/acts.js
 	var D := _data(); var Acts := load("res://scripts/game/acts.gd")
-	for e in [["plough", 2.0, -38.6, 8.6, -1.571, 0.0], ["plough", 5.5, -42.015, 9.603, -0.337, 0.0], ["transplant", 4.0, -45.84, 15.0, -1.571, 0.0], ["fish", 1.0, 37.5, 24.0, 1.571, 0.0], ["climb", 0.55, 0.703, 1.456, 0.5, 0.65]]:
-		var at: Dictionary = {"x": 1.0, "z": 2.0, "rot": 0.5} if e[0] == "climb" else D.SPOTS.filter(func(p): return p.kind == e[0])[0]
+	for e in [["plough", 2.0, -38.6, 8.6, -1.571, 0.0], ["plough", 5.5, -42.015, 9.603, -0.337, 0.0], ["transplant", 4.0, -45.84, 15.0, -1.571, 0.0], ["fish", 1.0, 37.5, 24.0, 1.571, 0.0], ["climb", 1.0, 27.9785, 74.6992, 0.5, 1.5], ["climb", 9.0, 27.7479, 74.5225, 0.5, 3.7653]]:
+		var at: Dictionary = {"tree": D.TREES[11], "rot": 0.5} if e[0] == "climb" else D.SPOTS.filter(func(p): return p.kind == e[0])[0]
 		var q: Dictionary = Acts.pose(D.ACTS[e[0]], at, e[1])
 		check(Vector4(q.x, q.z, q.face, q.up).distance_to(Vector4(e[2], e[3], e[4], e[5])) < 0.002, "%s at %s: %s" % [e[0], e[1], q])
 
@@ -638,3 +639,90 @@ func test_furniture_stands_in_the_way() -> void:
 		return most
 	check(deep.call() > -1.1, "through the altar"); walk.furnish(i, []); check(deep.call() < -1.4, "an empty room has something in the way")
 	walk.furnish(i, [{"item": "ban-tho", "x": 1.4, "z": -1.65, "turn": 0.0}]); check(deep.call() > -1.0, "through your own altar")
+
+
+## One voice at a time, nobody repeats himself at once, and a bed far from everybody is minded from indoors.
+func test_the_village_answers() -> void:
+	var D := _data(); var React := load("res://scripts/game/react.gd"); var Walk := load("res://scripts/game/walk.gd"); var R = React.new(D); R.rand = func() -> float: return 0.0
+	var lem: Dictionary = D.NPCS.filter(func(n): return n.id == "ti-lem")[0]; var p: Vector2 = Walk.npc_pos(lem, 0.0); var a: Array = R.answer("bump", p.x, p.y, 0.0, -1, "ti-lem")
+	check(a.size() == 1 and a[0].id == "ti-lem" and a[0].say != "", "Tí Lém says nothing when bumped into: %s" % [a]); check(R.answer("bump", p.x, p.y, 1.0, -1, "ti-lem").is_empty(), "and says it again at once"); check(R.answer("bump", p.x, p.y, 6.0, -1, "ti-lem")[0].say != "", "and never again")
+	var crowd: Array = R.answer("won", 8.0, 0.0, 20.0); check(crowd.size() > 2 and crowd.filter(func(c): return c.say != "").size() == 1, "many cheer, one speaks: %s" % [crowd])
+	for on in ["near", "climb", "swim"]: for c in R.answer(on, p.x, p.y, 20.5): check(c.say == "", "two speak at once")
+	for b in D.PATCHES:
+		if b.kind != "bed" or b.get("of", -1) < 0 or D.NPCS.any(func(n): return Walk.npc_pos(n, 100.0).distance_to(Vector2(b.x, b.z)) <= 15.0): continue
+		var fresh = React.new(D); var h: Array = fresh.answer("bed", b.x, b.z, 100.0, int(b.of)); check(h.size() == 1 and h[0].get("house") == int(b.of) and h[0].say != "", "nobody calls from indoors: %s" % [h]); break
+	for r in D.REACT.ANSWERS: check(r.act == "dodge" or Look.player_of(_somebody()).has_animation(r.act), "no such move: %s" % r.act)
+	var Prefs := load("res://scripts/ui/prefs.gd")
+	for t in [D.REACT.THINGS, D.REACT.USES, D.REACT.ANIMALS]: for k in t: if t[k].has("sound"): check(Prefs.SFX.has(t[k].sound), "no such sound: %s" % t[k].sound)
+	for k in Prefs.SFX: for f in Prefs.SFX[k]: check(FileAccess.file_exists("res://assets/audio/sfx/" + f), "no such file: %s" % f)
+
+
+var _body: Node3D
+func _somebody() -> Node3D:
+	if _body == null: _body = Look.person({}); root.add_child(_body)
+	return _body
+
+
+func _go(w, R, got: Array, mx: float, mz: float, n: int, fps: float) -> void:
+	for i in n:
+		w.walk(mx, mz, 1.0 / fps, 0.0)
+		for e in R.happened(w.me, w.earth, 0.0): if e[0] != "near": got.append(e[0])
+
+
+func test_what_you_do_becomes_a_word() -> void:
+	var D := _data(); var React := load("res://scripts/game/react.gd"); var w = load("res://scripts/game/walk.gd").new(D); var R = React.new(D); var got := []; var rv: Dictionary = D.RIVER
+	w.put(rv.x0 - 2.0, 20.0); _go(w, R, got, 1.0, 0.0, 45, 30.0); _go(w, R, got, -1.0, 0.0, 45, 30.0); check(got == ["swim", "ashore"], "into the river and out: %s" % [got])
+	var bed: Dictionary = D.PATCHES.filter(func(p): return p.kind == "bed")[0]; R = React.new(D); got.clear(); w.put(bed.x, bed.z - 3.0); _go(w, R, got, 0.0, 1.0, 120, 60.0); check(got.filter(func(e): return e in ["bed", "plot"]).size() == 1, "over a bed: %s" % [got])
+	for i in 60: R.tread({"x": bed.x + i, "z": bed.z, "on": "bed"}, 0.1, i * 0.1)
+	var P: Dictionary = D.REACT.PRINT; check(R.trod.size() == int(P.most) and R.flatness(R.trod.size() - 1, 7.0) == 1.0 and R.flatness(R.trod.size() - 1, 5.9 + P.stay) < 0.01, "footprints lie flat and rise again"); R.tread({"x": 0.0, "z": 0.0, "on": ""}, 0.0, 200.0); check(R.trod.is_empty(), "footprints for ever")
+	for p in D.PATCHES: # nobody walks on water
+		if not D.SOIL[p.kind].get("water", false): continue
+		for i in 60:
+			var a := i * 2.4; var k := sqrt(i / 60.0) * 0.95; var at := Vector2(p.x, p.z) + (Vector2(cos(a), sin(a)) * p.r * k if p.has("r") else Vector2((fmod(i * 0.618, 1.0) * 1.9 - 0.95) * p.hw, (k * 2.0 - 0.95) * p.hd)); if at.length() > D.RADIUS - 1.0: continue
+			w.put(at.x, at.y); w.walk(0.0, 0.0, 0.001, 0.0); check(w.me.swim or w.me.wade or w.earth.y(w.me.x, w.me.z) > 0.1 or Vector2(w.me.x, w.me.z).distance_to(at) > 0.01, "you stand on the water at %s" % at)
+
+
+func test_animals_move_by_themselves() -> void:
+	var D := _data(); var R = load("res://scripts/game/react.gd").new(D); var pond: Dictionary = R.pond(); check(not pond.is_empty(), "no pond for the ducks"); if pond.is_empty(): return
+	var a := {"i": 1, "x": pond.x + 1.0, "z": float(pond.z), "face": 0.0}; var you := Vector2(a.x + 1.0, a.z); var frights := 0; var out := false
+	for i in 300:
+		if R.duck(a, pond, you, i / 60.0, 1 / 60.0): frights += 1
+		out = out or Vector2(a.x - pond.x, a.z - pond.z).length() > pond.r
+	check(frights >= 1 and not out and Vector2(a.x, a.z).distance_to(you) > 2.0, "the duck: %d frights, %s" % [frights, a])
+	var dog := {"x": 0.0, "z": 0.0, "face": 0.0}; var home := Vector2(1, 0); check(R.dog(dog, home, Vector2(2, 0), true, false, 20.0, 1 / 60.0), "the dog does not mind you running")
+	for i in 240: R.dog(dog, home, Vector2(2 + i * 0.05, 0), true, false, 20.0 + i / 60.0, 1 / 60.0)
+	check(Vector2(dog.x - 14.0, dog.z).length() < 3.5, "it stays behind: %s" % dog)
+	for i in 1200: R.dog(dog, home, Vector2(14, 0), false, false, 30.0 + i / 60.0, 1 / 60.0)
+	check(Vector2(dog.x - 1.0, dog.z).length() < 0.6, "it never goes home: %s" % dog)
+
+
+## In every game they see it begin and end and something in between.
+func test_people_round_a_game() -> void:
+	var D := _data(); var Playground := load("res://scripts/game/playground.gd"); var Turn := load("res://scripts/game/turn_game.gd"); var known: Array = D.PLAYGROUND.CHEERS.map(func(r): return r.on)
+	for game in ["keo-co", "nem-con", "nhay-day", "o-an-quan", "co-ganh", "caro"]:
+		var got := {}
+		for turn in 5:
+			seed(turn + 1); var w := {}; var g: Dictionary; var s; var config := Modes.make_config({"game": game, "style": "classic", "pk": "solo", "teamSize": 2, "level": 1})
+			if game == "caro": s = LocalSession.new(config, "An", turn + 1)
+			else: g = Turn.create(config, []) if game in ["o-an-quan", "co-ganh"] else Action.create(game, 2, 1)
+			for p in (s.g.match.players if s else g.players): p.bot = true
+			for i in 6000:
+				if s: s.update(0.1); g = s.state()
+				elif g.has("config"): Turn.step(g, 0.1)
+				else: Action.step(g, 0.05)
+				for e in Playground.watch(w, g): got[e[0]] = true; check(e[0] in known and e[1] in [0, 1, 2], "%s: %s" % [game, e])
+				if g.over: break
+		check(got.has("start") and (got.has("won") or got.has("draw")) and got.size() > 2, "%s: they saw %s" % [game, got.keys()])
+	var toss := Action.create("nem-con", 1, 1); check(not Playground.at_large(toss, "me"), "you walk off with the ball in your hand"); toss.s.turn = 1; check(Playground.at_large(toss, "me"), "you may not go while another throws")
+	check(not Playground.at_large(Action.create("keo-co", 1, 1), "me"), "you let go of the rope")
+
+
+func test_about_the_yard() -> void:
+	var D := _data(); var Playground := load("res://scripts/game/playground.gd"); var w = load("res://scripts/game/walk.gd").new(D); var Y: Dictionary = D.PLAYGROUND
+	for game in D.GREEN: for k in 8:
+		var g := Vector2(D.GREEN[game][0], D.GREEN[game][1]); var s = Y.START.get(game); var at := g + (Vector2(s[0], s[1]) if s else Vector2(0, 3)); w.put(at.x, at.y); var bad := ""
+		for i in 200:
+			var a := k * 0.8 + i * 0.01; Playground.roam(w, sin(a), cos(a), 1 / 30.0, 1.0, game); var p := Vector2(w.me.x, w.me.z) - g
+			if p.length() > Y.REACH + 0.01: bad = "too far off"
+			for c in Y.STANDS[game].seats: if p.distance_to(Vector2(c[0], c[1])) < 0.5: bad = "through somebody"
+		check(bad == "", "%s: %s" % [game, bad])

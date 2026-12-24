@@ -10,6 +10,13 @@ func _init() -> void:
 	size = custom_minimum_size
 
 
+## Which way you want to go: your thumb, or the keys (y down).
+func way() -> Vector2:
+	if visible and value.length() > 0.1: return value
+	var k := func(a: Key, b: Key) -> float: return 1.0 if Input.is_physical_key_pressed(a) or Input.is_physical_key_pressed(b) else 0.0
+	return Vector2(k.call(KEY_D, KEY_RIGHT) - k.call(KEY_A, KEY_LEFT), k.call(KEY_S, KEY_DOWN) - k.call(KEY_W, KEY_UP)).limit_length(1.0)
+
+
 ## No finger on it any more (the screen it was on has gone).
 func let_go() -> void: _finger = -1; _move_to(size / 2)
 

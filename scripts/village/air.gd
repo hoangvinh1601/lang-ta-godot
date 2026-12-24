@@ -17,13 +17,12 @@ func _ready() -> void:
 	if _full: get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 
 
-## Moving water: the river, the canal of the rice field, the two ponds; and the sea round the island.
+## Moving water, wherever the ground is water (PATCHES: the river, the canal, the ponds); and the sea round the island.
 func _waters() -> void:
-	var R: float = data.LAND; var rv: Dictionary = data.RIVER
-	_water(Vector2(rv.x1 - rv.x0, R * 2.1), Vector3((rv.x0 + rv.x1) / 2, 0.05, 0), Vector2(0, 0.3))
-	for p in data.PROPS:
-		if p.kind == "field": _water(Vector2(1.8, p.d + 2), Vector3(p.x - p.w / 2 - 1.8, 0.05, p.z), Vector2(0, 0.25))
-		elif p.kind in ["pond", "chua"]: _water(Vector2.ONE * (11.0 if p.kind == "pond" else 9.2), Vector3(p.x, 0.06, p.z), Vector2.ZERO, true)
+	for p in data.PATCHES:
+		if not data.SOIL[p.kind].get("water", false): continue
+		if p.has("r"): _water(Vector2.ONE * p.r * 2.0, Vector3(p.x, 0.06, p.z), Vector2.ZERO, true)
+		else: _water(Vector2(p.hw, p.hd) * 2.0, Vector3(p.x, 0.05, p.z), Vector2(0, 0.3 if p.kind == "deep" else 0.25))
 	var sea := PlaneMesh.new(); sea.size = Vector2(600, 600); var s := world.group([[world.shape(sea, "#2fa8dc"), Transform3D(Basis(), Vector3(0, -0.7, 0))]]); s.material_override = world.land; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(s)
 
 

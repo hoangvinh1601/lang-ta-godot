@@ -5,6 +5,9 @@ extends Control
 const Style := preload("res://scripts/render/style.gd")
 const Fit := preload("res://scripts/ui/fit.gd")
 const Modes := preload("res://scripts/core/modes.gd")
+const Keys := preload("res://scripts/render/keys.gd")
+const Joystick := preload("res://scripts/ui/joystick.gd")
+const HowTo := preload("res://scripts/ui/howto.gd")
 const LOOK := 1.4 # seconds to see how it ended before the result comes up
 
 signal left ## back to the village
@@ -37,6 +40,28 @@ func open_hud() -> void:
 	Style.pin(head, self, Control.PRESET_TOP_WIDE); resized.connect(_fit); top.resized.connect(_fit); _fit()
 
 
+## Your walk about the yard (yard.gd): the stick, the way back to your place, and at a board, where a stick would lie on it, a button to get up.
+var _yard: Node3D; var _back: Button; var _up: Button; var _stick: Control; var _jump: Button
+func walk_about(yard: Node3D, sits: bool) -> void:
+	_yard = yard; _stick = Joystick.new(); Style.pin(_stick, self, Control.PRESET_BOTTOM_LEFT, 24); yard.stick = _stick
+	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); row.mouse_filter = Control.MOUSE_FILTER_IGNORE; Style.pin(row, self, Control.PRESET_BOTTOM_RIGHT, 20)
+	_jump = Style.button("Nhảy", func(): pass); _jump.button_down.connect(func(): yard.jump()); _back = Style.button("Ngồi vào bàn" if sits else "Về chỗ", yard.home, true); for b in [_jump, _back]: b.custom_minimum_size = Vector2(96, 64); row.add_child(b)
+	if sits: _up = Style.button("Dạo quanh sân", func(): yard.up = true); top.add_child(_up)
+	var show := func() -> void:
+		_stick.visible = (yard.about or yard.loose and not sits) and not (_result and size.y > size.x) # the result lies there
+		for b in [_back, _jump]: b.visible = yard.about and not _result
+		if sits: _up.visible = yard.loose and not yard.about
+		if yard.low and yard.started: yard.low.visible = not yard.about and not _result
+		if not _stick.visible: _stick.let_go()
+	yard.strolling.connect(show); show.call()
+
+
+## What to do, in one line: walking about it is another one.
+func tip(usual: String) -> String:
+	if _yard == null or not _yard.loose: return usual
+	return Keys.words(HowTo.ABOUT.on if _yard.about else HowTo.ABOUT.off if _up == null else usual if usual != "" else HowTo.ABOUT.seat)
+
+
 func _fit() -> void:
 	var room := size.x - 24
 	for c in head.get_children(): if c != top: room -= c.get_combined_minimum_size().x + 4
@@ -63,6 +88,7 @@ func over(winner: int, won: bool, players: Array, unit := "điểm") -> void:
 	if can_repeat(): row.add_child(Style.button("Chơi lại", again.emit, true))
 	row.add_child(Style.button("Về làng", left.emit))
 	Style.pin(_result, self, Control.PRESET_CENTER_RIGHT if size.x > size.y else Control.PRESET_CENTER_BOTTOM); _result.resized.connect(_fit); ended(); _fit()
+	if _yard: _yard.strolling.emit()
 
 
 func can_repeat() -> bool: return true ## not in an online room

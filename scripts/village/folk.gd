@@ -110,7 +110,7 @@ func fit_words(cam: Camera3D, window: Vector2, covered: Array) -> void:
 		if e.tag.visible: taken.append(r.grow(20))
 	for who in _speakers():
 		if not who.has_meta("bubble") or not who.get_meta("bubble").visible: continue
-		if who.get_meta("call", null) != null: who.position = cam.project_position(Vector2(0.0 if cam.to_local(who.get_meta("call")).x < 0.0 else window.x, window.y * 0.33), 8.0)
+		if who.has_meta("call"): who.position = cam.project_position(Vector2(0.0 if cam.to_local(who.get_meta("call")).x < 0.0 else window.x, window.y * 0.33), 8.0)
 		slide(cam, window, who.get_meta("bubble"), covered)
 
 

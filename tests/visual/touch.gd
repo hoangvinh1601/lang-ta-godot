@@ -101,6 +101,7 @@ func snap(name: String) -> void: await process_frame; await process_frame; root.
 func p_trodden() -> void: # as you see it yourself, with who calls out
 	if not mine(): return
 	for kind in ["bed", "rice"]:
+		v.moments.react._cool.clear() # an earlier picture may have trodden here just before
 		var q: Dictionary = v.data.PATCHES.filter(func(p): return p.kind == kind)[0]; await stand(q.x, q.z - (2.6 if kind == "bed" else 0.0), 0.0); Input.action_press("ui_up"); await run(28 if kind == "bed" else 16); Input.action_release("ui_up"); await run(15); await snap("giam-" + kind); await run(30); await snap("giam-%s-sau-1-giay" % kind)
 
 

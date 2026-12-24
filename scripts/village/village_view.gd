@@ -110,7 +110,7 @@ func lend(on: bool) -> void:
 ## Each frame from the game, whose middle is at `at`.
 func around(at: Vector3, dt: float) -> void:
 	t += dt; air.tick(dt, at + Vector3(0, 0, -10)); # the butterflies stay off it
-	places.tick(t); folk.tick(t, dt, at, _reach(), true); folk.fit_words(cam, get_viewport().get_visible_rect().size, [])
+	places.tick(t, at); folk.tick(t, dt, at, _reach(), true); folk.fit_words(cam, get_viewport().get_visible_rect().size, [])
 	_surround(at, at)
 
 
@@ -280,7 +280,7 @@ func _process(raw_dt: float) -> void:
 	mark.basis = Basis(Quaternion(Vector3.UP, Vector3(-lie.x, 1, -lie.z).normalized().rotated(Vector3.UP, -player.rotation.y)))
 	_use_things(dt)
 	air.tick(dt, pos)
-	places.tick(t)
+	places.tick(t, pos)
 	if _buffalo: Extras.walk(_buffalo, moving)
 	if anim:
 		var want := "sit" if riding else (action_anim if action_anim != "" else ("run" if moving else "idle"))

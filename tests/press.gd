@@ -63,7 +63,7 @@ func t_người_mới_thấy_dấu_ở_nơi_được_chỉ_và_đi_thẳng_là_g
 	is_so(gems.call(), [[float(lem.move.x), float(lem.move.z), 2.8]], "dấu trên đầu Tí Lém")
 	Input.action_press("ui_up"); var met := false
 	for i in 80: if not met: await wait(0.25); met = has("với Tí Lém")
-	Input.action_release("ui_up"); is_so(met, true, "đi thẳng thì có nút chơi với Tí Lém")
+	Input.action_release("ui_up"); is_so([met, gems.call()], [true, []], "đi thẳng thì có nút chơi với Tí Lém, tới nơi thì dấu thôi che")
 	var at := func(id: String) -> Array: var p: Dictionary = v.data.SPOTS.filter(func(q): return q.id == id)[0]; return [[p.x, p.z, 3.4]]
 	hud().life.played = 1; hud().life.xu = 5; await wait(1.2); is_so(gems.call(), [], "kiếm xu: nơi nào cũng được"); hud().life.xu = 20; await wait(1.2); is_so(gems.call(), at.call("rent"), "thuê nhà")
 	hud().life.home = {"kind": "rent", "at": 0.0, "decor": {"giua": "ban-ghe"}}; hud().life.daily = {"day": Time.get_date_string_from_system(), "kinds": ["fish", "talk", "gift"], "n": {}}; await wait(1.2); is_so(gems.call(), at.call("fish-river"), "việc hôm nay")

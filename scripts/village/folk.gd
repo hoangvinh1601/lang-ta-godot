@@ -88,7 +88,7 @@ func _villagers() -> void:
 func activity(n: Dictionary) -> Dictionary: return Walk.activity(n, t)
 
 
-static func _label(parent: Node3D, y: float, size := 46, width := 520) -> Label3D:
+static func _label(parent: Node3D, y: float, size: int, width: float) -> Label3D:
 	var l := Label3D.new(); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true
 	l.font = preload("res://scripts/render/style.gd").font(800); l.font_size = size; l.outline_size = 14; l.modulate = Color("#3b2412"); l.outline_modulate = Color("#fff8e1")
 	l.width = width; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.position.y = y; l.pixel_size = 0.0055

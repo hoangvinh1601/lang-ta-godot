@@ -141,6 +141,14 @@ func t_không_đi_xuyên_chõng_và_xích_đu() -> void:
 		for i in 14: await wait(0.1); near = minf(near, absf((v.pos.x - q.x) * sin(r) + (v.pos.z - q.z) * cos(r)) if Vector2(v.pos.x - q.x, v.pos.z - q.z).length() < 1.2 else 9.0)
 		Input.action_release("ui_up"); is_so(near > 0.8, true, "%s: tới gần nhất %.2f m" % [q.kind, near])
 
+func t_đồ_để_dưới_đất_đứng_yên_khi_chủ_quay_lại_nhìn() -> void: # the pot stays on its stones, the bicycle on its wheels
+	await open(); var v = main.village_node
+	for id in ["ba-ba", "be-sen"]:
+		var e: Dictionary = v.folk.npcs.filter(func(q): return q.n.id == id)[0]; var p: Vector3 = e.body.position; var was = null
+		for a in [0.5, 3.6]: # from one side, then from the other
+			await stand(p.x + sin(a) * 3.0, p.z + cos(a) * 3.0); v.folk.gesture(id, "greet", 2.0); await wait(0.4); var at: Vector3 = e.extras.parts[0].global_position; if was != null: is_so(Vector2(at.x - was.x, at.z - was.z).length() < 0.05, true, "%s: đồ dời từ %s tới %s" % [id, was, at])
+			was = at; is_so(absf(wrapf(e.body.rotation.y + e.body.get_child(0).rotation.y - atan2(v.pos.x - p.x, v.pos.z - p.z), -PI, PI)) < 0.2, true, "%s: chưa quay lại nhìn" % id); await wait(2.0)
+
 func t_hát_đối_trả_lời_một_lần() -> void:
 	await open(); var quiz := {"first": "a", "options": ["đúng", "sai", "sai nữa"], "answer": 0}
 	hud().quiz(quiz, "Hát đối", "{first}"); for i in 3: await press("đúng")

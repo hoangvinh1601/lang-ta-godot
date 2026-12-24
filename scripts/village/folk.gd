@@ -28,13 +28,15 @@ func tick(now: float, dt: float, pos: Vector3, reach: float, out: bool, away := 
 		var q := Walk.npc_at(e.n, t); var act := activity(e.n); var walking := Walk.moving(e.n, t); var to_you := Vector2(pos.x - q.x, pos.z - q.y)
 		e.body.position = Vector3(q.x, door.ground(q.x, q.y), q.y)
 		var does: Dictionary = _doing.get(e.n.id, {}); if does and (t >= does.until or walking and (e.n.get("buffalo") or e.n.get("bicycle"))): does = {}
-		e.body.rotation.y = atan2(to_you.x, to_you.y) if does or not walking and not act.busy and to_you.length() < 6.0 else q.z # at rest, they turn to you
+		var turn := atan2(to_you.x, to_you.y) - q.z if does or not walking and not act.busy and to_you.length() < 6.0 else 0.0 # at rest, they turn to you
+		var whole: bool = e.n.get("paper", false) or e.n.get("fishing", false); e.body.rotation.y = q.z + (turn if whole else 0.0) # what they hold goes with them; what stands by them (a pot on its stones, a bicycle, the baskets) stays
 		e.body.visible = to_you.length() < reach and not e.n.id in away # the map is large
 		if not e.body.visible: e.tag_on = false; continue
 		e.extras.tick(t, act.busy and not does) # what is in the hands is put down meanwhile
-		var aside := sin((t - does.from) / 0.8 * PI) * 0.45 if does.get("act") == "dodge" else 0.0; var man: Node3D = e.body.get_child(0); man.position.x = aside * 0.5; man.position.z = -aside # away from you
+		var aside := sin((t - does.from) / 0.8 * PI) * 0.45 if does.get("act") == "dodge" and not e.n.get("paper", false) else 0.0; var man: Node3D = e.body.get_child(0); man.rotation.y = 0.0 if whole else turn
+		var sn := sin(man.rotation.y); var cs := cos(man.rotation.y); man.position.x = aside * (0.5 * cs - sn); man.position.z = -aside * (0.5 * sn + cs) # away from you
 		if e.ap:
-			var want: String = _npc_move(e.n, walking, act.busy) if does.is_empty() else "jump" if does.act == "dodge" else does.act; var sp := float(e.n.move.get("speed", 1.0))
+			var want: String = _npc_move(e.n, walking, act.busy) if does.is_empty() or e.n.get("paper", false) else "jump" if does.act == "dodge" else does.act; var sp := float(e.n.move.get("speed", 1.0))
 			Look.play(e.ap, want, 0.25, clampf(sp / {"run": RUN_CLIP_SPEED, "walk": 0.5, "carry": 0.56}[want], 0.7, 3.0) if walking and want in ["run", "walk", "carry"] else 1.0)
 		if e.n.get("activity") is Dictionary: # a small tag: busy for how long, or free to talk
 			if not e.has("tag"): e.tag = _label(e.body, 2.35, 44, 330) # no wider than the air around a person
@@ -150,7 +152,7 @@ func _speak(who: Node3D, text: String, secs: float, y: float) -> void:
 
 ## What each villager's body does (same as the web build's npcMove): walk, carry a pole, fish, kneel at the wheel, chat…
 func _npc_move(n: Dictionary, walking: bool, busy: bool) -> String:
-	if n.get("bicycle"): return "sit"
+	if n.get("bicycle"): return "sit" if busy else "idle"
 	if walking: return "carry" if n.get("carryPole") else ("push" if n.get("buffalo") else ("run" if float(n.move.get("speed", 1.0)) > 2.0 else "walk"))
 	if n.get("paper"): return "sit"
 	if n.get("fishing") or n.get("kite"): return "fish"

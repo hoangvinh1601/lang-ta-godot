@@ -56,8 +56,8 @@ func p_seats() -> void:
 func p_bumps() -> void:
 	for kind in ["chong", "bench", "swing", "bell", "well", "stove", "haystack", "pots", "caro-table", "oaq-board", "stall", "sign", "loa", "flag", "hat-rack", "painting-stall", "calligraphy", "code-stall", "banyan", "fruit-tree"]:
 		if not mine(): continue
-		var q: Dictionary = of_kind(kind)[0]; var d: float = maxf(1.0, q.r) + 3.0; var a := PI / 2 if kind in ["stove", "loa"] else 0.0
-		await stand(q.x + sin(a) * d, q.z + cos(a) * d, a + PI); Input.action_press("ui_up"); await run(48); await you("dung-" + kind, a + PI / 2, 6.0, 2.6); Input.action_release("ui_up")
+		var q: Dictionary = of_kind(kind)[0]; var d: float = maxf(1.0, q.r) + 3.0; var a := PI / 2 if kind in ["stove", "loa"] else PI if kind == "flag" else 0.0
+		await stand(q.x + sin(a) * d, q.z + cos(a) * d, a + PI); Input.action_press("ui_up"); await run(48); await you("dung-" + kind, a + (PI / 2 if kind != "chong" else -PI / 2) + (PI if kind in ["loa", "stove"] else 0.0), 6.0, 2.6); Input.action_release("ui_up")
 
 
 func p_trees() -> void:
@@ -98,5 +98,5 @@ func p_animals() -> void:
 func p_games() -> void: # the people round each yard, and you on a walk about it
 	for game in ["keo-co", "nem-con", "nhay-day", "o-an-quan", "co-ganh", "caro"]:
 		if not mine(): continue
-		main.pick.merge({"game": game, "style": "attack" if game == "caro" else "classic", "paper": false, "level": 1}, true); main.start(); await run(90)
+		main.pick.merge({"game": game, "style": "attack" if game == "caro" else "classic", "paper": false, "level": 1}, true); main.start(); await run(150 if game != "caro" else 400)
 		root.get_texture().get_image(); await process_frame; await process_frame; root.get_texture().get_image().save_png("%s/tro-%s.png" % [out, game]); main.village(); await run(10)

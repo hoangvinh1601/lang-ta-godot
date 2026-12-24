@@ -54,6 +54,7 @@ func walk_about(yard: Node3D, sits: bool) -> void:
 		if yard.low and yard.started: yard.low.visible = not yard.about and not _result
 		if not _stick.visible: _stick.let_go()
 	yard.strolling.connect(show); show.call()
+	_fit() # the button in the corner takes its room
 
 
 ## What to do, in one line: walking about it is another one.

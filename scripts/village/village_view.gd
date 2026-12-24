@@ -116,7 +116,7 @@ func lend(on: bool) -> void:
 ## Each frame from the game, whose middle is at `at`. eye: its camera; away: the villagers who have come over to cheer.
 func around(at: Vector3, dt: float, eye: Camera3D, away: Array) -> void:
 	t += dt; air.tick(dt, at + Vector3(0, 0, -10)); # the butterflies stay off it
-	places.tick(t, at); folk.tick(t, dt, at, _reach(), true, away); beasts.tick(t, dt, at, false, true); folk.fit_words(cam, get_viewport().get_visible_rect().size, [])
+	places.tick(t, at); folk.tick(t, dt, at, _reach(), true, away); beasts.tick(t, dt, at, _reach(), false, true); folk.fit_words(cam, get_viewport().get_visible_rect().size, [])
 	var free := eye.global_position.distance_to(at) - 1.0; for e in folk.npcs: if e.body.position.distance_to(eye.global_position) < free: e.body.visible = false # nobody between you and the game
 	_surround(at, at)
 
@@ -289,7 +289,7 @@ func _process(raw_dt: float) -> void:
 	air.tick(dt, pos)
 	places.tick(t, pos)
 	if _room == null:
-		for e in beasts.tick(t, dt, pos, me.sprint and moving, swimming or seat_y > 0.0): moments.heard(e[0], e[1])
+		for e in beasts.tick(t, dt, pos, _reach(), me.sprint and moving, swimming or seat_y > 0.0): moments.heard(e[0], e[1])
 		moments.show_you(me, face, t, dt, moving, seated == "" and seat_y == 0.0)
 		if awake: moments.chatter(me, t)
 	if _buffalo: Extras.walk(_buffalo, moving)

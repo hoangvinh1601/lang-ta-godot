@@ -43,6 +43,16 @@ func answer(on: String, x: float, z: float, t: float, of := -1, only := "") -> A
 	return out
 
 
+## What somebody says of their own accord: their own lines only when they have time for you, small talk of their kind any time;
+## no line twice in a while, whoever says it. "" when everything has been said lately.
+var _said := {}; var _spoke := {}
+func chat(n: Dictionary, t: float) -> String:
+	if t < _spoke.get(n.id, 0.0): return ""
+	var C: Dictionary = T.TALK; var fresh: Array = ([] if Walk.activity(n, t).busy else n.get("lines", [])) + C[T.KIND_OF[n.id]]; fresh = fresh.filter(func(l): return t >= _said.get(l, 0.0))
+	if fresh.is_empty(): return ""
+	var line: String = fresh[mini(int(rand.call() * fresh.size()), fresh.size() - 1)]; _said[line] = t + C.again; _spoke[n.id] = t + C.rest; return line
+
+
 func _speak(row: Dictionary, t: float) -> String:
 	if t < quiet and row.act != "scold": return "" # who scolds you does not wait
 	quiet = t + 2.8; return row.say[mini(int(rand.call() * row.say.size()), row.say.size() - 1)]

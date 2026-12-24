@@ -578,7 +578,7 @@ func test_page_carries_its_scripts() -> void:
 func test_walking_is_the_same_as_on_the_web() -> void:
 	var Walk := load("res://scripts/game/walk.gd"); var w = Walk.new(JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/village.json")))
 	for c in JSON.parse_string(FileAccess.get_file_as_string("res://tests/walk_cases.json")):
-		w.put(c.x, c.z); w.me.sprint = c.sprint; w.me.ride = c.ride; w.me.hop = c.hop; var hits := 0
+		w.put(c.x, c.z); w.me.sprint = c.sprint; w.me.ride = c.ride; w.me.hop = c.hop; w.me.swim = c.swim; var hits := 0
 		for i in int(c.frames): if w.walk(c.mx, c.mz, c.dt, c.t + i * c.dt) != "": hits += 1
 		check(Vector2(w.me.x - c.end.x, w.me.z - c.end.z).length() < 0.05 and w.me.swim == c.end.swim and w.me.wade == c.end.wade and w.me.on == str(c.end.on if c.end.on else "") and absf((w.me.air if w.me.air != null else 0.0) - (c.end.air if c.end.air else 0.0)) < 0.02 and hits == int(c.end.hit), "%s: ends at %.2f, %.2f, the web at %.2f, %.2f" % [c.name, w.me.x, w.me.z, c.end.x, c.end.z])
 
@@ -726,3 +726,24 @@ func test_about_the_yard() -> void:
 			if p.length() > Y.REACH + 0.01: bad = "too far off"
 			for c in Y.STANDS[game].seats: if p.distance_to(Vector2(c[0], c[1])) < 0.5: bad = "through somebody"
 		check(bad == "", "%s: %s" % [game, bad])
+
+
+## Round 3: whoever is on their way waits for you, a villager never repeats a line at once, a long dress stays on in the water.
+func test_round_three() -> void:
+	var D := _data(); var Walk := load("res://scripts/game/walk.gd"); var w = Walk.new(D); var L := load("res://scripts/village/people_look.gd")
+	for n in D.NPCS:
+		if n.move.type == "still": continue
+		var a: Vector2 = Walk.npc_pos(n, 3.0); var b: Vector2 = Walk.npc_pos(n, 3.0 + 3.0 / float(n.move.get("speed", 1.0))); var t := 3.0; if a.distance_to(b) < 1.0 or w.earth.y(b.x, b.y) < 0.0: continue
+		w.put(b.x, b.y)
+		for i in 3: w.walk(0.0, 0.0, 1 / 30.0, t)
+		var from := Vector2(w.me.x, w.me.z)
+		for i in 600: t += 1 / 30.0; Walk.make_way(D, Vector2(w.me.x, w.me.z), t, 1 / 30.0); w.walk(0.0, 0.0, 1 / 30.0, t)
+		check(Vector2(w.me.x, w.me.z).distance_to(from) < 0.8, "%s pushed you %.1f m" % [n.id, Vector2(w.me.x, w.me.z).distance_to(from)])
+	Walk._late.clear(); Walk._waits.clear()
+	for n in D.NPCS:
+		var R = load("res://scripts/game/react.gd").new(D); var said := []
+		for i in 30: var l: String = R.chat(n, i * 6.0); if l != "": check(not l in said, "%s says it again: %s" % [n.id, l]); said.append(l)
+		check(said.size() >= 5, "%s has little to say: %d" % [n.id, said.size()])
+	for o in ["ao-dai", "tu-than"]: check(not "than" in L.pieces({"body": "nam", "outfit": o, "swim": true}), "a long dress comes off in the water")
+	check("than" in L.pieces({"body": "nam", "outfit": "ba-ba", "swim": true}), "a man swims in his shirt")
+	for r in D.PLAYGROUND.CHEERS: if r.on == "won": for l: String in r.say: check("{đội}" in l, "they do not say which side won: %s" % l)

@@ -43,7 +43,7 @@ func open_hud() -> void:
 ## Your walk about the yard (yard.gd): the stick, the way back to your place, and at a board, where a stick would lie on it, a button to get up.
 var _walks: Node3D; var _back: Button; var _up: Button; var _stick: Control; var _jump: Button
 func walk_about(yard: Node3D, sits: bool) -> void:
-	_walks = yard; _stick = Joystick.new(); Style.pin(_stick, self, Control.PRESET_BOTTOM_LEFT, 24); yard.stick = _stick
+	_walks = yard; _stick = Joystick.new(); Style.pin(_stick, self, Control.PRESET_BOTTOM_LEFT, 24); yard.stick = _stick; _stick.pivot_offset = Vector2(0, _stick.size.y); _stick.scale = Vector2.ONE * 0.75
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); row.mouse_filter = Control.MOUSE_FILTER_IGNORE; Style.pin(row, self, Control.PRESET_BOTTOM_RIGHT, 20)
 	_jump = Style.button("Nhảy", func(): pass); _jump.button_down.connect(func(): yard.jump()); _back = Style.button("Ngồi vào bàn" if sits else "Về chỗ", yard.home, true); for b in [_jump, _back]: b.custom_minimum_size = Vector2(96, 64); row.add_child(b)
 	if sits: _up = Style.button("Dạo quanh sân", func(): yard.up = true); _up.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; head.add_child(_up)
@@ -52,6 +52,7 @@ func walk_about(yard: Node3D, sits: bool) -> void:
 		for b in [_back, _jump]: b.visible = yard.about and not _result
 		if sits: _up.visible = yard.loose and not yard.about
 		if yard.low and yard.started: yard.low.visible = not yard.about and not _result
+		_stick.modulate.a = 1.0 if yard.about else 0.55 # somebody may stand behind it until you set off
 		if not _stick.visible: _stick.let_go()
 	yard.strolling.connect(show); show.call()
 	_fit() # the button in the corner takes its room

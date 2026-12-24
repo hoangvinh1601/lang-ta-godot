@@ -68,6 +68,7 @@ var _pressed := Vector2.ZERO
 
 
 func _ready() -> void:
+	Walk._late.clear(); Walk._waits.clear() # a new day
 	data = JSON.parse_string(FileAccess.get_file_as_string(DATA))
 	follow = Follow.new(data); door = Door.new(data); walk = Walk.new(data, door.earth); var react := React.new(data)
 	# full = the PC build on Forward+ (Vulkan/D3D12): the browser build runs the light OpenGL renderer instead, where the
@@ -77,7 +78,7 @@ func _ready() -> void:
 	_paint = world.clay.duplicate(); _paint.set_shader_parameter("alive", true)
 	if not full: shade = Shade.new(world); add_child(shade); world.others.append(_paint); _paint.set_shader_parameter("shade", shade.get_texture())
 	air = Air.new(world, data, prefs); places = Places.new(world, door, data, _paint); folk = Folk.new(world, door, data, _paint)
-	beasts = Beasts.new(world, door, data, react, _paint); moments = Moments.new(world, door, data, react, folk, _paint, prefs)
+	beasts = Beasts.new(world, door, data, react, _paint); moments = Moments.new(world, door, data, react, folk, _paint, prefs); moments.home = func() -> Dictionary: return home
 	for o in [air, places, folk, beasts, moments]: add_child(o)
 	player = folk.me; add_child(player); anim = Folk.Look.player_of(player)
 	cam = Camera3D.new(); cam.fov = 50; cam.near = 0.15; cam.far = 260; add_child(cam)
@@ -255,12 +256,15 @@ func _process(raw_dt: float) -> void:
 	# move relative to the camera
 	var fwd := Vector2(sin(way), cos(way)); var to := fwd * -input.y + Vector2(-fwd.y, fwd.x) * input.x
 	if going and not act.is_empty(): let_go() # walking off leaves it undone
-	var me := walk.me; var still := seated != "" or not act.is_empty(); if still: to = Vector2.ZERO; me.vx = 0.0; me.vz = 0.0 # sitting (E gets up) or at something: the place has your body, you do not walk
+	if going and seated != "": sit("") # to walk is to get up first
+	var me := walk.me; var still := seated != "" or not act.is_empty(); if still: to = Vector2.ZERO; me.vx = 0.0; me.vz = 0.0 # sitting or at something: the place has your body, you do not walk
 	me.x = pos.x; me.z = pos.z; me.ride = riding; me.sprint = race or Input.is_physical_key_pressed(KEY_SHIFT)
 	var roped := "" if still else walk.walk(to.x, to.y, dt, t)
 	if roped != "": folk.say(roped, "Ui da! Dây đang quay mà, đợi tụi em nghỉ đã!", 2.5); folk.say("me", "Bị dây quất văng ra!", 1.5)
 	var vel := walk.velocity(); var moving := vel.length() > 0.3; var wading: bool = me.wade; var swimming: bool = me.swim; var flying: bool = me.air != null
-	if not still and door.room < 0 and awake: moments.live(me, t)
+	if not still and door.room < 0 and awake:
+		moments.live(me, t)
+		for id in Walk.make_way(data, Vector2(me.x, me.z), t, dt): moments.happen("block", me, t, -1, id)
 	pos = door.hold(Vector3(me.x, pos.y, me.z)); var left := door.room
 	if open and door.step(pos, vel, dt): _go_through(left)
 	_blink.color.a = door.dark; _blink.visible = door.dark > 0.0
@@ -279,8 +283,9 @@ func _process(raw_dt: float) -> void:
 		_splash -= dt
 		if _splash <= 0.0: prefs.sfx("splash", 0.35); _splash = 0.5
 	_act(dt)
-	pos.y = me.air if flying else move_toward(pos.y, ground_y(pos.x, pos.z), dt * 3.0) # a step up, not a jump
+	pos.y = me.air if flying else move_toward(pos.y, door.earth.y(pos.x, pos.z, true) if swimming else ground_y(pos.x, pos.z), dt * 3.0) # a step up, not a jump
 	player.position = pos + Vector3(0, seat_y + (0.16 + sin(t * 3.0) * 0.05 if swimming else 0.0), 0)
+	_hop += dt / 0.4; var up := _hop < 1.0; if up: player.position = _from.lerp(player.position, _hop) + Vector3(0, sin(_hop * PI) * 0.5, 0)
 	player.rotation.y = lerp_angle(player.rotation.y, face, min(1.0, dt * 12))
 	var mark: Node3D = player.get_node("mark"); var lie := door.lie(pos.x, pos.z); mark.visible = not swimming and not wading and seated == "" and act.get("kind") != "climb"
 	mark.position.y = 0.0 if riding else lie.y - pos.y
@@ -294,7 +299,7 @@ func _process(raw_dt: float) -> void:
 		if awake: moments.chatter(me, t)
 	if _buffalo: Extras.walk(_buffalo, moving)
 	if anim:
-		var pace := vel.length(); var want := "sit" if riding else action_anim if action_anim != "" else "jump" if flying else "swim" if swimming else "idle" if not moving else "sprint" if pace > 5.0 else "run"
+		var pace := vel.length(); var want := "jump" if up else "sit" if riding else action_anim if action_anim != "" else "jump" if flying else "swim" if swimming else "idle" if not moving else "sprint" if pace > 5.0 else "run"
 		Folk.Look.play(anim, want, 0.15, clampf(pace / Folk.RUN_CLIP_SPEED, 0.8, 3.0) if want == "run" else clampf(pace / 2.5, 0.8, 3.0) if want == "sprint" else 0.5 + pace * 0.35 if want == "swim" else 1.0) # legs keep pace with the ground, strokes with the water
 	folk.tick(t, dt, pos, _reach(), _room == null)
 	if first: # eyes at head height, looking where you face; roofs stay on (you may be indoors)
@@ -342,14 +347,16 @@ func hop() -> void:
 
 
 # --- things to use: beds, the swing, the bell, the garden gate, the pond -------------------------------------
+var _hop := 1.0; var _from := Vector3.ZERO # up onto it and down from it is a hop, never a jerk: how far along, and from where
+var _left := Vector3.ZERO; var _swam := false # where you sat down from, and whether you were swimming there
 ## Sit down on a bamboo bed, in a boat or on the swing (the village UI calls this on E), or get up again.
 ## P: what you sit on; U: its row in the table of things to use, which says where on it and how high.
 func sit(kind: String, P := {}, U := {}) -> void:
 	if kind == "":
 		if seated == "swing": _seat.seat.rotation.x = 0.0
-		seated = ""; seat_y = 0.0; action_anim = ""; _seat = {}
-		return
-	seated = kind; action_anim = "sit"
+		seated = ""; seat_y = 0.0; action_anim = ""; _seat = {}; _hop = 0.0; _from = player.position
+		pos = _left; walk.stand_at(pos.x, pos.z, _swam); return # back where you sat down from
+	seated = kind; action_anim = "sit"; _left = pos; _swam = walk.me.swim; if kind != "swing": _hop = 0.0; _from = player.position
 	var r: float = P.get("rot", 0.0); var along: float = U.get("at", 0.0); var side: float = U.get("side", 0.0); pos = Vector3(P.x + sin(r) * along + cos(r) * side, ground_y(P.x, P.z), P.z + cos(r) * along - sin(r) * side); face = r + (0.0 if kind == "boat" else PI); walk.me.swim = false; walk.me.wade = false; walk.me.on = ""
 	if kind == "swing": _seat = places.swings.filter(func(w): return w.p == P)[0]; _seat.v = 1.4; pos.y = 0.0 # a push to start
 	else: seat_y = U.get("top", 0.0)
@@ -384,7 +391,9 @@ var act := {} # {kind, at, t, seconds, done}
 var _tools: Array = []; var _team: Node3D; var _tufts: Array = []
 func start_act(kind: String, at: Dictionary, done := Callable(), seconds := -1.0) -> void:
 	stop_act(); for o in _tufts: o.queue_free()
-	_tufts = []; var A: Dictionary = data.ACTS[kind]; act = {"kind": kind, "at": at, "t": 0.0, "seconds": A.get("seconds", INF) if seconds < 0 else seconds, "done": done}; action_anim = A.clip
+	_tufts = []; var A: Dictionary = data.ACTS[kind]
+	if walk.me.swim: var q := Acts.pose(A, at, 0.0); pos.x = q.x; pos.z = q.z; walk.stand_at(q.x, q.z); _hop = 0.0; _from = player.position # out of the water first
+	act = {"kind": kind, "at": at, "t": 0.0, "seconds": A.get("seconds", INF) if seconds < 0 else seconds, "done": done}; action_anim = A.clip
 	if at.has("tree"): moments.happen("climb", walk.me, t) # up there you stay until you let go; done is called at the top
 	if A.has("hold"): _tools = Extras.hold(A.hold, player, world)
 	if kind == "plough": _team = Extras.make_buffalo(_paint); add_child(_team); Extras.walk(_team, true)

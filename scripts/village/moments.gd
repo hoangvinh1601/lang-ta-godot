@@ -11,6 +11,7 @@ var data: Dictionary; var react: React; var folk: Folk; var door: Door; var worl
 var _pile := MeshInstance3D.new(); var _bank := Vector3.ZERO; var _wet := false # your clothes, and the last dry place you stood
 var _rings: Array[MeshInstance3D] = []; var _ages: Array = []; var _next := 0.0; var _k := 0
 var _knock := Vector3.ZERO; var _far := 0.0; var _at := -9.0
+var home := func() -> Dictionary: return {} # your house: {P}
 var _fell := false; var _chat := 3.0; var _loa := 8.0
 
 
@@ -80,7 +81,7 @@ func live(me: Dictionary, t: float) -> void:
 			"thing":
 				var T = data.REACT.THINGS.get(e[1].get("kind", "")); if T: _sfx(T.sound, 0.45); _knock = Vector3(e[1].x, e[1].z, e[1].get("r", 1.0) + 1.6); _far = T.shake; _at = t
 			"near", "bump": happen(e[0], me, t, -1, e[1])
-			_: happen(e[0], me, t, int(e[1]))
+			_: happen("plot" if e[0] == "bed" and e[1] >= 0 and home.call().get("P") == data.PROPS[e[1]] else e[0], me, t, int(e[1])) # the bed of the house you live in is your own
 	if react.tread(me, door.earth.y(me.x, me.z), t): _sfx("rustle", 0.35)
 
 
@@ -95,7 +96,7 @@ func show_you(me: Dictionary, face: float, t: float, dt: float, going: bool, dow
 	if me.swim != _wet:
 		_wet = me.swim; var l := folk.look.duplicate(); if _wet: l.swim = true
 		Look.wear(folk.me, l); _pile.visible = _wet and _pile.mesh != null; if _wet: _pile.position = Vector3(_bank.x, door.ground(_bank.x, _bank.z), _bank.z)
-	if not me.swim and not me.wade and me.air == null: _bank = Vector3(me.x - sin(face) * 0.5, 0, me.z - cos(face) * 0.5)
+	if not me.swim and not me.wade and me.air == null and down: _bank = Vector3(me.x - sin(face) * 0.5, 0, me.z - cos(face) * 0.5)
 	if (me.swim or me.wade) and down and t > _next: _next = t + (0.32 if going else 1.1); _from(me.x, me.z, 0.8 if going else 1.1)
 	for i in 5:
 		if not _rings[i].visible: continue
@@ -110,6 +111,6 @@ func show_you(me: Dictionary, face: float, t: float, dt: float, going: bool, dow
 func chatter(me: Dictionary, t: float) -> void:
 	var you := Vector2(me.x, me.z)
 	if t > _chat:
-		var near: Array = data.NPCS.filter(func(n): return Walk.npc_pos(n, t).distance_to(you) < 30.0); _chat = t + 3.0 + randf() * 2.0
-		if not near.is_empty(): var n: Dictionary = near.pick_random(); folk.say(n.id, "Đang %s…" % n.activity.name if Walk.activity(n, t).busy else n.get("lines", ["Chào cháu!"]).pick_random(), 3.5)
+		var near: Array = data.NPCS.filter(func(n): return Walk.npc_pos(n, t).distance_to(you) < 30.0); _chat = t + data.REACT.TALK.pause[0] + randf() * data.REACT.TALK.pause[1]
+		if not near.is_empty(): var n: Dictionary = near.pick_random(); var line := react.chat(n, t); if line != "": folk.say(n.id, line, 3.5)
 	if t > _loa and Vector2(data.LOA.x, data.LOA.z).distance_to(you) < 45.0: folk.voice("loa", Vector3(data.LOA.x, 6.6, data.LOA.z), data.ANNOUNCEMENTS.pick_random(), 6.0); _loa = t + 22.0

@@ -52,6 +52,16 @@ func put(x: float, z: float) -> void:
 	me = {"x": x, "z": z, "vx": 0.0, "vz": 0.0, "kx": 0.0, "kz": 0.0, "sprint": false, "ride": me.get("ride", false), "hop": false, "air": null, "up": 0.0, "on": "", "swim": false, "wade": false, "hit": {}}
 
 
+## Standing (or in the water) at another place, and nothing else.
+func stand_at(x: float, z: float, swim := false) -> void: put(x, z); me.on = earth.soil(x, z, swim).get("kind", ""); me.swim = me.on == "deep"; me.wade = me.on == "shallow"
+
+
+## Where you cannot go for what you do: the buffalo not into the river nor under a roof, a swimmer not into the bank a bridge stands on.
+func _shut(x: float, z: float) -> bool:
+	if me.ride: var f := earth.floor_of(x, z); return earth.soil(x, z).get("kind") == "deep" or not f.is_empty() and (data.WALLED.has(f[0]) or f[0] == "stage")
+	return me.swim and earth.floor_of(x, z).slice(0, 1) == ["bridge"] and earth.soil(x, z, true).get("kind") != "deep"
+
+
 func solids_near(x: float, z: float) -> Array:
 	return _squares.get(Vector2i(floori(x / SQUARE), floori(z / SQUARE)), [])
 
@@ -84,6 +94,7 @@ func _step(dt: float, t: float) -> String:
 	me.kx *= maxf(0.0, 1.0 - dt * 5.0); me.kz *= maxf(0.0, 1.0 - dt * 5.0)
 	_keep_ashore()
 	for c in solids_near(me.x, me.z):
+		if me.swim and c.get("kind") == "rail": continue # it is over your head
 		if _push_out(c.x, c.z, c.r + (data.WALL_GAP if c.get("thin") else HAT)) and going: me.hit = c # walls only push the body, so doors stay open
 	for n in data.NPCS:
 		var s := npc_pos(n, t); var d := Vector2(me.x, me.z) - s
@@ -91,11 +102,14 @@ func _step(dt: float, t: float) -> String:
 			_push_out(s.x, s.y, ROPE); d = d.normalized() * 9.0; me.kx = d.x; me.kz = d.y; hit = n.id
 		elif _push_out(s.x, s.y, BODY * 2.0) and going: me.hit = {"npc": n.id}
 	_keep_ashore()
+	if _shut(me.x, me.z): # along it, where that is free
+		if not _shut(me.x, from.y): me.z = from.y
+		elif not _shut(from.x, me.z): me.x = from.x
+		else: me.x = from.x; me.z = from.y
 	if me.air != null:
 		me.up -= data.JUMP.fall * dt; me.air += me.up * dt
 		if me.up < 0.0 and me.air <= maxf(0.0, earth.y(me.x, me.z)): me.air = null; me.up = 0.0
-	var on: String = earth.soil(me.x, me.z).get("kind", "") if me.air == null else ""
-	if on == "deep" and me.ride: me.x = from.x; me.z = from.y; on = me.on # a buffalo will not go into the river
+	var on: String = "" if me.air != null else "deep" if me.swim and earth.soil(me.x, me.z, true).get("kind") == "deep" else earth.soil(me.x, me.z).get("kind", "")
 	me.on = on; me.swim = on == "deep"; me.wade = on == "shallow"
 	return hit
 
@@ -112,10 +126,31 @@ func _push_out(x: float, z: float, gap: float) -> bool:
 
 
 # --- villagers: where they are and whether they are busy at time t --------------------------------------------
+## Whoever is on their way stops for you when you stand in front of them, and goes on when the way is free: their day stands
+## still meanwhile. _late: by how many seconds, _waits: who waits just now.
+static var _late := {}; static var _waits := {}
+
+
+static func _day(n: Dictionary, t: float) -> float: return maxf(0.0, t - _late.get(n.id, 0.0)) if _late.has(n.id) else t
+
+
+## p: where you are; returns the ids of who has just stopped.
+static func make_way(village: Dictionary, p: Vector2, t: float, dt: float) -> Array:
+	var out := []
+	for n in village.NPCS:
+		if n.move.type == "still": continue
+		var q := npc_at(n, t); var d := p - Vector2(q.x, q.y); var ahead := d.dot(Vector2(sin(q.z), cos(q.z))); var aside := absf(d.dot(Vector2(cos(q.z), -sin(q.z))))
+		var far := BODY * 2.0 + 0.5 + (3.9 if n.get("buffalo") else 0.9 if n.get("bicycle") else 0.0) # the buffalo and the front wheel go before them
+		if n.get("activity") is Dictionary and not activity(n, t).busy or ahead <= 0.0 or ahead >= far or aside >= BODY * 2.0: _waits.erase(n.id); continue
+		if not _waits.has(n.id): out.append(n.id)
+		_waits[n.id] = true; _late[n.id] = _late.get(n.id, 0.0) + dt
+	return out
+
+
 static func activity(n: Dictionary, t: float) -> Dictionary:
 	var a = n.get("activity")
 	if not a is Dictionary: return {"busy": false, "left": 0.0}
-	var c := fmod(t + float(a.get("offset", 0)), float(a.busy + a.free))
+	var c := fmod(_day(n, t) + float(a.get("offset", 0)), float(a.busy + a.free))
 	return {"busy": true, "left": a.busy - c} if c < a.busy else {"busy": false, "left": 0.0}
 
 
@@ -123,12 +158,12 @@ static func activity(n: Dictionary, t: float) -> Dictionary:
 static func npc_pos(n: Dictionary, t: float) -> Vector2: var p := npc_at(n, t); return Vector2(p.x, p.y)
 
 
-static func moving(n: Dictionary, t: float) -> bool: return n.move.type != "still" and (not n.get("activity") is Dictionary or activity(n, t).busy)
+static func moving(n: Dictionary, t: float) -> bool: return not _waits.has(n.id) and n.move.type != "still" and (not n.get("activity") is Dictionary or activity(n, t).busy)
 
 
 ## Where, and which way they face there (z): the way they go, or the way they sit when nobody is near.
 static func npc_at(n: Dictionary, t: float) -> Vector3:
-	var m: Dictionary = n.move; var a = n.get("activity"); var w := t
+	var m: Dictionary = n.move; var a = n.get("activity"); t = _day(n, t); var w := t
 	if m.type == "still": return Vector3(m.x, m.z, m.get("face", 0.0))
 	if a is Dictionary:
 		var cycle: float = a.busy + a.free; var k := t + float(a.get("offset", 0)); var c := floorf(k / cycle)

@@ -92,6 +92,7 @@ func _villagers() -> void:
 func activity(n: Dictionary) -> Dictionary: return Walk.activity(n, t)
 
 
+const SPOKEN := 26 # the light edge round what is said: wide enough to be a patch behind the words
 static func _label(parent: Node3D, y: float, size := 46, width := 520) -> Label3D:
 	var l := Label3D.new(); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true
 	l.font = preload("res://scripts/render/style.gd").font(800); l.font_size = size; l.outline_size = 14; l.modulate = Color("#3b2412"); l.outline_modulate = Color("#fff8e1")
@@ -104,22 +105,22 @@ static func _label(parent: Node3D, y: float, size := 46, width := 520) -> Label3
 ## map) and of the names already there; what somebody says slides back into the window instead.
 func fit_words(cam: Camera3D, window: Vector2, covered: Array) -> void:
 	var taken := covered.duplicate()
+	for who in _speakers():
+		if not who.has_meta("bubble") or not who.get_meta("bubble").visible: continue
+		if who.has_meta("call"): who.position = cam.project_position(Vector2(0.0 if cam.to_local(who.get_meta("call")).x < 0.0 else window.x, window.y * 0.33), 8.0)
+		slide(cam, window, who.get_meta("bubble"), covered); taken.append(_on_screen(cam, window, who.get_meta("bubble"))) # words before names
 	for e in npcs:
 		if not e.has("tag"): continue
 		var r := _on_screen(cam, window, e.tag); e.tag.visible = e.tag_on and r.has_area() and Rect2(Vector2.ZERO, window).encloses(r) and not taken.any(func(c): return c.intersects(r))
 		if e.tag.visible: taken.append(r.grow(20))
-	for who in _speakers():
-		if not who.has_meta("bubble") or not who.get_meta("bubble").visible: continue
-		if who.has_meta("call"): who.position = cam.project_position(Vector2(0.0 if cam.to_local(who.get_meta("call")).x < 0.0 else window.x, window.y * 0.33), 8.0)
-		slide(cam, window, who.get_meta("bubble"), covered)
 
 
-## What somebody says keeps the size of reading however near the camera is, and slides back into the window from its sides
+## What somebody says keeps the size of reading however near or far the camera is, and slides back into the window from its sides
 ## and from under what lies on it at the top (covered).
 static func slide(cam: Camera3D, window: Vector2, b: Label3D, covered := []) -> void:
 	var r := _on_screen(cam, window, b); if not r.has_area(): return
 	var k := r.size.x / b.get_aabb().size.x # window pixels to a metre there
-	var fit := 0.0055 * minf(1.0, window.y * 0.04 / (b.font_size * 0.0055 * k))
+	var least := maxf(15.0, minf(window.y, window.x * 1.2) * 0.028); var fit := clampf(b.font_size * 0.0055 * k, least, maxf(least, window.y * 0.04)) / (b.font_size * k)
 	if absf(fit / b.pixel_size - 1.0) > 0.08: b.pixel_size = fit; return # in place on the next frame, with its new size
 	k *= b.pixel_size; var at := r.position - Vector2(b.offset.x, -b.offset.y) * k; var to := Vector2(clampf(at.x, 8.0, maxf(8.0, window.x - r.size.x - 8.0)), maxf(at.y, 8.0))
 	for c: Rect2 in covered: if c.position.y < window.y * 0.3 and to.x + r.size.x > c.position.x and to.x < c.end.x: to.y = maxf(to.y, c.end.y + 6.0)
@@ -152,7 +153,7 @@ func voice(key: String, at: Vector3, text: String, secs: float, call := false) -
 
 
 func _speak(who: Node3D, text: String, secs: float, y: float) -> void:
-	if not who.has_meta("bubble"): who.set_meta("bubble", _label(who, y))
+	if not who.has_meta("bubble"): who.set_meta("bubble", _label(who, y)); who.get_meta("bubble").outline_size = SPOKEN
 	var b: Label3D = who.get_meta("bubble"); b.text = text; b.visible = true; b.set_meta("until", t + secs)
 
 

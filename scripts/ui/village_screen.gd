@@ -52,6 +52,7 @@ func _ready() -> void:
 	Style.pin(stick, self, Control.PRESET_BOTTOM_LEFT, 24); add_child(hud)
 	_more = Popup_.new(260); _more.visible = false; add_child(_more); _more.foot.add_child(Style.button("Đóng", func(): _more.visible = false, true))
 	view.first_steps.connect(func(): _keys.create_tween().tween_property(_keys, "modulate:a", 0.0, 0.6)) # you can walk: out of the way
+	for b: BaseButton in _bar.find_children("*", "BaseButton", true, false) + hud.buttons.find_children("*", "BaseButton", true, false): b.focus_mode = Control.FOCUS_NONE # out here the keys walk and jump: a button once clicked must not answer to them
 	_title(); resized.connect(_fit); music.minimum_size_changed.connect(_fit); hud.xu.minimum_size_changed.connect(_fit); _fit()
 
 

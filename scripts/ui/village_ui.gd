@@ -25,11 +25,13 @@ var list: VBoxContainer
 var _npc := {}
 var _target := {}
 var _tick := 0.0
+var _due := false # pressed in the middle of a jump: it is done when you have landed
 var _doing := "" # what the button says while your body is at it (village_view.gd start_act)
 var _soon := {}  # what was begun and has yet to happen, by the village's own time: name -> [seconds left, what]; one thing under each name
 var _needle: Control # catching fish by hand: swings while that panel is open
 var _things: Array # what you can use wherever it stands: the bell, the swing, beds, boats, wells (REACT.USES)
 var _race: Button
+var _told := {} # how often you have talked with them
 var played := "" # how a game you come back from ended: "won" or "lost"
 
 
@@ -125,6 +127,7 @@ func _process(dt: float) -> void:
 	act.visible = not _target.is_empty()
 	if act.visible:
 		act.text = Keys.words(_label(_target))
+	if _due and view.walk.me.air == null: _due = false; do_act()
 	_tick -= dt
 	if _tick <= 0.0: # the garden and pebble piles change with the clock
 		_tick = 1.0; _send()
@@ -196,6 +199,7 @@ func do_act() -> void:
 		if view.act.at.has("tree"): view.let_go()
 		return
 	if _target.is_empty(): return
+	if view.walk.me.air != null: _due = true; return
 	var D: Dictionary = view.data
 	if _target.has("stand"):
 		view.sit(""); return
@@ -297,7 +301,7 @@ func talk(n: Dictionary) -> void:
 	if n.id == "ong-do":
 		quiz(Jobs.poem_quiz(view.data), "Làm thơ với Ông Đồ", "Ông Đồ đọc câu đầu, bạn điền chữ còn thiếu ở câu sau:"); return
 	var lines: Array = n.get("lines", ["Chào cháu!"])
-	view.folk.say(n.id, lines[randi() % lines.size()], 5)
+	_told[n.id] = _told.get(n.id, -1) + 1; view.folk.say(n.id, lines[_told[n.id] % lines.size()], 5) # one after the other
 	if n.get("game"):
 		after("talk", 1.2, func(): play_game.emit(n.game))
 	if n.get("shop"):

@@ -14,14 +14,18 @@ static func own(P: Dictionary, x: float, z: float) -> Vector2:
 
 
 ## Height of the floor there: houses, steps, the bridge, the stage, the piers; NAN when you stand on the ground itself.
-func floor_at(x: float, z: float) -> float:
+func floor_at(x: float, z: float) -> float: var f := floor_of(x, z); return NAN if f.is_empty() else f[1]
+
+
+## The same with what it belongs to: [kind, height], or [].
+func floor_of(x: float, z: float) -> Array:
 	for P in _stands:
 		if absf(x - P.x) > 9.0 or absf(z - P.z) > 9.0: continue
 		var q := own(P, x, z)
 		for f in data.FLOORS[P.kind]:
 			if q.x < f[0] or q.x > f[1] or q.y < f[2] or q.y > f[3]: continue
-			return f[4] if f.size() < 6 else lerpf(f[4], f[5], (q.x - f[0]) / (f[1] - f[0]) if f[6] == "x" else (q.y - f[2]) / (f[3] - f[2]))
-	return NAN
+			return [P.kind, f[4] if f.size() < 6 else lerpf(f[4], f[5], (q.x - f[0]) / (f[1] - f[0]) if f[6] == "x" else (q.y - f[2]) / (f[3] - f[2]))]
+	return []
 
 
 func _patch(x: float, z: float) -> Dictionary:
@@ -36,15 +40,16 @@ func _patch(x: float, z: float) -> Dictionary:
 	return {}
 
 
-## The patch your feet are on, or {}: not when a floor carries you over it.
-func soil(x: float, z: float) -> Dictionary: return _patch(x, z) if is_nan(floor_at(x, z)) else {}
+## The patch your feet are on, or {}: not when a floor carries you over it. swim: you are in the water already, so what stands
+## over it does not carry you: you go under the bridge, not up on it.
+func soil(x: float, z: float, swim := false) -> Dictionary: return _patch(x, z) if swim or floor_of(x, z).is_empty() else {}
 
 
-## How high your feet are, everywhere.
-func y(x: float, z: float) -> float:
+## How high your feet are, everywhere; lower down when you dive under a floor.
+func y(x: float, z: float, swim := false) -> float:
 	var f := floor_at(x, z)
-	if not is_nan(f): return f
-	var p := _patch(x, z); return 0.0 if p.is_empty() else float(p.get("y", data.SOIL[p.kind].y))
+	if not is_nan(f) and not swim: return f
+	var p := _patch(x, z); return (0.0 if p.is_empty() else float(p.get("y", data.SOIL[p.kind].y))) - (0.0 if is_nan(f) else 0.4)
 
 
 ## Your own house stands: from now on it has a floor like the others.

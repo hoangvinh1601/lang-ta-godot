@@ -4,6 +4,7 @@ const Clay := preload("res://scripts/render/clay.gd")
 const Look := preload("res://scripts/village/people_look.gd")
 const Extras := preload("res://scripts/village/extras.gd")
 const Folk := preload("res://scripts/village/folk.gd")
+const Modes := preload("res://scripts/core/modes.gd")
 var ids: Array # who they are, the last one at the drum
 var _village: Node3D; var _rows: Array; var _seats: Array; var _drum: Array; var _to: Vector2; var _fans: Array = []
 var _t := 0.0; var _strokes := 0; var _next := -1.0; var _rest: Dictionary
@@ -13,7 +14,7 @@ var _words: Label3D; var _until := 0.0; var _quiet := 0.0 # one of them shouts a
 ## village: village_view.gd; stands: {seats, drum} in metres from where this node is; to: the point they watch.
 func _init(village: Node3D, who: Array, stands: Dictionary, to := Vector2.ZERO) -> void:
 	name = "crowd"; _village = village; ids = who; _seats = stands.seats; _drum = stands.drum; _to = to; _rows = village.data.PLAYGROUND.CHEERS; _rest = _row("rest")
-	_words = Folk._label(self, 2.6); _words.visible = false
+	_words = Folk._label(self, 2.6); _words.visible = false; _words.outline_size = Folk.SPOKEN
 
 
 func _row(what: String) -> Dictionary:
@@ -40,7 +41,7 @@ func cheer(what: String, team: int) -> void:
 	_strokes = maxi(_strokes, int(row.get("drum", 0))); if row.has("sound"): _sfx(row.sound, 0.5)
 	var them := _fans.filter(func(f): return not f.beats and (row.side == "all" or team == 0 or f.team == team))
 	for f in them: f.act = row.act; f.from = _t + f.i % 4 * 0.09; f.until = _t + row.secs + f.i % 3 * 0.2
-	if not them.is_empty() and row.has("say"): _shout(them.pick_random().c, row.say.pick_random(), what == "won")
+	if not them.is_empty() and row.has("say"): _shout(them.pick_random().c, row.say.pick_random().replace("{đội}", Modes.TEAM_NAMES[team]), what == "won")
 
 
 ## You come by: who stands there has a word for you. at: where you are, in this node's own metres.
@@ -55,8 +56,8 @@ func _shout(who: Node3D, text: String, loud: bool) -> void:
 	_quiet = _t + 3.2; _until = _t + 2.4; _words.text = text; _words.position = who.position + Vector3(0, 2.6, 0)
 
 
-## most: how many the machine can show; cam: the camera, so that their words stay inside the window, below its lines at the top.
-func tick(dt: float, most: int, cam: Camera3D, top := 0.0) -> void:
+## most: how many the machine can show; cam: the camera, so that their words stay inside the window, below its lines at the top and beside the result at the right (top, right: what they take).
+func tick(dt: float, most: int, cam: Camera3D, top := 0.0, right := 0.0) -> void:
 	var stands := _t > 0.0; _t += dt; if stands and _fans.size() < mini(most, _seats.size() + 1): _come()
 	if _strokes > 0 and _t >= _next: _sfx("drum", 0.4); _strokes -= 1; _next = _t + 0.32
 	for k in _fans.size():
@@ -64,4 +65,4 @@ func tick(dt: float, most: int, cam: Camera3D, top := 0.0) -> void:
 		if f.beats: Look.play(f.ap, "drum" if _strokes > 0 or _t < _next else "idle"); continue
 		if _t > f.until and _t > f.idle: f.act = _rest.act; f.from = _t; f.until = _t + _rest.secs; f.idle = _t + _rest.every + fmod(f.i * 1.3, 4.0)
 		Look.play(f.ap, f.act if _t >= f.from and _t < f.until else "idle")
-	_words.visible = _t < _until; if _words.visible: var w := get_viewport().get_visible_rect().size; Folk.slide(cam, w, _words, [Rect2(0, 0, w.x, top)])
+	_words.visible = _t < _until; if _words.visible: var w := get_viewport().get_visible_rect().size; Folk.slide(cam, w - Vector2(right, 0), _words, [Rect2(0, 0, w.x, top)])

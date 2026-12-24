@@ -28,10 +28,14 @@ static func is_female(look: Dictionary) -> bool:
 	return look.get("body") == "nu" if look.has("body") else (str(look.get("outfit", "")) in ["ao-dai", "tu-than"] or str(look.get("hairStyle", "")) in ["bim", "dai", "bui"])
 
 
+## The shirt, before a swim: never one of the women's long ones, whoever wears it.
+static func takes_off(look: Dictionary) -> bool: return not is_female(look) and not look.get("outfit") in ["ao-dai", "tu-than"]
+
+
 ## swim: in the river hat and sandals stay on the bank; men leave the shirt there too and swim in shorts, women swim dressed.
 static func pieces(look: Dictionary) -> Array:
 	var nu := is_female(look); var wet: bool = look.get("swim", false); var wears: Array = OUTFIT.get(look.get("outfit", "ba-ba"), OUTFIT["ba-ba"])
-	var out := ["dau"] + (["than", "quan-dui"] if wet and not nu else wears.slice(3) + [wears[0], wears[2] if nu else wears[1]]) + ([] if wet else ["dep"]) + ["toc-" + str(look.get("hairStyle", "bui" if nu else "ngan")),
+	var out := ["dau"] + (["than", "quan-dui"] if wet and takes_off(look) else wears.slice(3) + [wears[0], wears[2] if nu else wears[1]]) + ([] if wet else ["dep"]) + ["toc-" + str(look.get("hairStyle", "bui" if nu else "ngan")),
 		"mat-" + str(look.get("eyes", "cuoi" if look.get("old") else "mi" if nu else "tron")), "may-" + str(look.get("brows", "cong")), "mieng-" + str(look.get("mouth", "cuoi"))]
 	if look.get("blush", true): out.append("ma-hong")
 	if look.get("beard"): out.append("rau")
@@ -133,7 +137,7 @@ static func clothes(look: Dictionary) -> ArrayMesh:
 	var add := func(pv: PackedVector3Array, pn: PackedVector3Array, tint: Color, pi: PackedInt32Array) -> void:
 		var from := v.size(); v.append_array(pv); n.append_array(pn); for i in pv.size(): c.append(Color(tint, 0.0))
 		for i in pi: ix.append(i + from)
-	if not is_female(look):
+	if takes_off(look):
 		top = 0.16
 		for q in [[Vector3(0.46, 0.09, 0.36), Vector3(0, 0.045, 0)], [Vector3(0.4, 0.07, 0.3), Vector3(0.02, 0.125, 0)]]:
 			var b := BoxMesh.new(); b.size = q[0]; var a := b.get_mesh_arrays(); add.call(Transform3D(Basis(), q[1]) * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array), a[Mesh.ARRAY_NORMAL], col.shirt, a[Mesh.ARRAY_INDEX])

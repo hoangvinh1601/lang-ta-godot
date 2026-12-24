@@ -50,7 +50,7 @@ func scene() -> void:
 
 ## The village behind it all, the people round it and you among them, each frame.
 func round_it(dt: float) -> void:
-	_dt = dt; _stroll(dt); village.around(position, dt, cam, crowd.ids); crowd.tick(dt, [4, 6, 9, 9][village._level()], cam, hud.stage.position.y)
+	_dt = dt; _stroll(dt); village.around(position, dt, cam, crowd.ids); crowd.tick(dt, [4, 6, 9, 9][village._level()], cam, hud.stage.position.y, -hud.stage.offset_right)
 	if (started or not low) and not busy(): for e in Playground.watch(_saw, g): crowd.cheer(e[0], e[1])
 
 

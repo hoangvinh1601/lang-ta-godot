@@ -47,7 +47,7 @@ static func at_large(g: Dictionary, me: String) -> bool:
 static func roam(w: Walk, mx: float, mz: float, dt: float, t: float, game: String) -> void:
 	w.walk(mx, mz, dt, t); var Y: Dictionary = w.data.PLAYGROUND; var g := Vector2(w.data.GREEN[game][0], w.data.GREEN[game][1]); var p := Vector2(w.me.x, w.me.z) - g
 	for c in Y.INWAY[game]: p = _off(p, Vector2(c[0], c[1]), c[2] + 0.3)
-	for c in Y.STANDS[game].seats + [Y.STANDS[game].drum]: p = _off(p, Vector2(c[0], c[1]), 0.8)
+	for c in Y.STANDS[game].seats + [Y.STANDS[game].drum]: p = _off(p, Vector2(c[0], c[1]), Walk.BODY * 2.0) # as clear of each other as in the village
 	p = p.limit_length(Y.REACH) + g; w.me.x = p.x; w.me.z = p.y
 
 

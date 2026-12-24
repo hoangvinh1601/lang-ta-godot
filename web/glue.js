@@ -34,7 +34,7 @@ function langtaQuiet() { return document.hidden || !!window.langtaGuard && langt
 // Sound is the page's work, as in the web build: Godot 4.3 keeps every short sound it has ever played in the browser, 20 KB a
 // footstep, and turns a whole song into 40 MB before its first note. Browsers allow sound only after a first tap (for a finger, once it lifts) or key.
 (function () {
-  var a = new Audio(), on = false, ctx, kept = {}; a.loop = true;
+  var a = new Audio(), on = false, song = '', touched = false, ctx, kept = {}; a.loop = true; // a song is not fetched before it may sound: the first visit has enough to load
   window.langtaSounds = function (files) { // read with the game, so that each is there the moment it is wanted
     ctx = new AudioContext();
     files.forEach(function (f) { fetch(f).then(function (r) { return r.arrayBuffer(); }).then(function (b) { return ctx.decodeAudioData(b); }).then(function (b) { kept[f] = b; }, function () {}); });
@@ -43,11 +43,10 @@ function langtaQuiet() { return document.hidden || !!window.langtaGuard && langt
     if (!kept[file] || ctx.state !== 'running') return;
     var s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = kept[file]; g.gain.value = volume; s.connect(g).connect(ctx.destination); s.start();
   };
-  function play() { if (ctx && ctx.state === 'suspended' && !langtaQuiet()) ctx.resume(); if (on && a.paused && !langtaQuiet()) a.play().catch(function () {}); }
+  function play(e) { if (e) touched = true; if (!touched || langtaQuiet()) return; if (ctx && ctx.state === 'suspended') ctx.resume(); if (!on) return; if (a.src !== song) a.src = song; if (a.paused) a.play().catch(function () {}); }
   window.langtaMusic = function (file, volume) {
     a.volume = volume; on = !!file; if (!on) return a.pause();
-    var src = new URL(file, document.baseURI).href; if (a.src !== src) a.src = src;
-    play();
+    song = new URL(file, document.baseURI).href; play();
   };
   ['pointerdown', 'pointerup', 'keydown'].forEach(function (e) { addEventListener(e, play, true); });
   ['visibilitychange', 'langta-luot'].forEach(function (e) { addEventListener(e, function () { if (langtaQuiet()) a.pause(); else play(); }); });

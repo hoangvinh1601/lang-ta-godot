@@ -78,7 +78,7 @@ func t_leo_cây_thì_ôm_thân_cây_tới_khi_thả_tay() -> void:
 		is_so([v.act.is_empty(), v.seat_y, v.walk.me.air], [true, 0.0, null], "%s: đã xuống" % kind)
 
 func keys(code: Key, down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = code; e.pressed = down; Input.parse_input_event(e); await wait(0.05)
-func said() -> Array: return (main.village_node.folk._speakers()).filter(func(w): return w.has_meta("bubble") and w.get_meta("bubble").visible).map(func(w): return w.get_meta("bubble").text)
+func said() -> Array: return main.village_node.folk.spoken()
 
 func t_ra_sông_thì_bơi_áo_nón_để_lại_trên_bờ() -> void:
 	await open(); var v = main.village_node; v.moments._chat = INF; await stand(35.5, 22.0); v.yaw = PI / 2; var pile: MeshInstance3D = v.moments._pile; Input.action_press("ui_up"); var wet := false
@@ -91,8 +91,8 @@ func t_giẫm_luống_rau_thì_rau_rạp_và_có_người_la() -> void:
 	var heard := false; for i in 15: heard = heard or said().any(func(s): return "rau" in s.to_lower()); await wait(0.2)
 	is_so(heard, true, "ai la")
 	await wait(8.0); await stand(-6.1, 40.2); v.yaw = 0.0; await wait(0.3); Input.action_press("ui_up"); await wait(0.9); Input.action_release("ui_up"); is_so(v.walk.me.on, "bed", "luống sau lưng chủ"); heard = false # the owner may stand behind you
-	var all := v.get_viewport().get_visible_rect() as Rect2; var cam: Camera3D = v.get_viewport().get_camera_3d()
-	for i in 15: heard = heard or v.folk._speakers().any(func(w): return w.has_meta("bubble") and w.get_meta("bubble").visible and "rau" in w.get_meta("bubble").text.to_lower() and all.encloses(v.folk._on_screen(cam, all.size, w.get_meta("bubble")))); await wait(0.2)
+	var all := v.get_viewport().get_visible_rect() as Rect2
+	for i in 15: heard = heard or v.folk._said.values().any(func(w): return w.b.visible and "rau" in w.b.text.to_lower() and all.encloses(w.b.get_rect())); await wait(0.2)
 	is_so(heard, true, "ai la từ sau lưng, chữ nằm trong hình")
 
 func t_chạy_nhảy_bằng_phím_và_nút() -> void:
@@ -125,7 +125,7 @@ func t_dân_làng_rảnh_quay_lại_nhìn_mình() -> void:
 
 func t_lời_nói_tự_tắt_cả_khi_vào_nhà() -> void:
 	await open({"home": {"kind": "rent", "at": 0.0, "decor": {}}}); await wait(1.2); await spot("fish-river"); await press("Câu cá"); await wait(0.2)
-	var v = main.village_node; var said := func() -> bool: return v.player.has_meta("bubble") and v.player.get_meta("bubble").visible
+	var v = main.village_node; var said := func() -> bool: return not v.folk.spoken("me").is_empty()
 	is_so(said.call(), true, "đang nói"); v.stop_act(); await stand(v.home.P.x, v.home.P.z); await wait(1.0); is_so(v.door.room >= 0, true, "đã vào nhà"); await wait(2.0); is_so(said.call(), false, "vẫn nói")
 	is_so([v.places._rent.free.visible, v.places._rent.yours.visible], [false, true], "biển trước nhà đã thuê")
 

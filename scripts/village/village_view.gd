@@ -117,7 +117,7 @@ func lend(on: bool) -> void:
 ## Each frame from the game, whose middle is at `at`. eye: its camera; away: the villagers who have come over to cheer.
 func around(at: Vector3, dt: float, eye: Camera3D, away: Array) -> void:
 	t += dt; air.tick(dt, at + Vector3(0, 0, -10)); # the butterflies stay off it
-	places.tick(t, at); folk.tick(t, dt, at, _reach(), true, away); beasts.tick(t, dt, at, _reach(), false, true); folk.fit_words(cam, get_viewport().get_visible_rect().size, [])
+	places.tick(t, at); folk.tick(t, dt, at, _reach(), true, away); beasts.tick(t, dt, at, _reach(), false, true); folk.fit_words(eye, get_viewport().get_visible_rect().size, [])
 	var free := eye.global_position.distance_to(at) - 1.0; for e in folk.npcs: if e.body.position.distance_to(eye.global_position) < free: e.body.visible = false # nobody between you and the game
 	_surround(at, at)
 
@@ -315,11 +315,11 @@ func _process(raw_dt: float) -> void:
 
 ## What is drawn, for the place you are at, and its shadows a little ahead of you: where you look, not behind the camera.
 func _show_world() -> void:
+	folk.fit_words(cam, get_viewport().get_visible_rect().size, on_window.map(func(c: Control): return c.get_global_rect()))
 	if _room:
 		var gone: Array = [false, false, false, false] if first else follow.open_walls()
 		for i in 4: _room.get_child(i + 1).visible = not gone[i]
 		return
-	folk.fit_words(cam, get_viewport().get_visible_rect().size, on_window.map(func(c: Control): return c.get_global_rect()))
 	_surround(pos, pos + Vector3(sin(yaw), 0, cos(yaw)) * 8.0)
 var _shaded := -1.0
 

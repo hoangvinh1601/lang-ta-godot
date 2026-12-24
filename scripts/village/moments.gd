@@ -45,9 +45,22 @@ func happen(what: String, me: Dictionary, t: float, more := -1, only := "") -> v
 	for a in react.answer(what, me.x, me.z, t, more, only):
 		if a.has("id"):
 			folk.gesture(a.id, a.act)
-			if a.say != "": folk.say(a.id, a.say, 3.0)
-			continue
-		var P: Dictionary = data.PROPS[a.house]; var r: float = P.get("rot", 0.0); folk.voice("nha", Vector3(P.x + sin(r) * 2.5, 2.6, P.z + cos(r) * 2.5), a.say, 3.0)
+			if a.say == "": continue
+		var at: Vector3; var who := "Chủ nhà"
+		if a.has("id"): var n: Dictionary = data.NPCS.filter(func(q): return q.id == a.id)[0]; var q := Walk.npc_pos(n, t); at = Vector3(q.x, 2.9, q.y); who = n.name
+		else: var P: Dictionary = data.PROPS[a.house]; var r: float = P.get("rot", 0.0); at = Vector3(P.x + sin(r) * 2.5, 2.6, P.z + cos(r) * 2.5)
+		var edge = _edge(at)
+		if edge != null: folk.voice("goi", edge, "%s: %s" % [who, a.say], 3.0) # somebody behind you is heard all the same, and named
+		elif a.has("id"): folk.say(a.id, a.say, 3.0)
+		else: folk.voice("nha", at, a.say, 3.0)
+
+
+## Words for you from somebody out of the picture: a place at its edge, on their side. Null when they are in it.
+func _edge(at: Vector3) -> Variant:
+	var cam := get_viewport().get_camera_3d(); if cam == null or door.room >= 0: return null
+	var size := get_viewport().get_visible_rect().size
+	if not cam.is_position_behind(at) and absf(cam.unproject_position(at).x / size.x - 0.5) < 0.55: return null
+	return cam.project_position(Vector2(0.0 if cam.to_local(at).x < 0.0 else size.x, size.y * 0.32), 8.0)
 
 
 func heard(kind: String, at: Vector3) -> void:

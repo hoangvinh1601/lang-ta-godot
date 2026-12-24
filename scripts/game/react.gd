@@ -44,7 +44,7 @@ func answer(on: String, x: float, z: float, t: float, of := -1, only := "") -> A
 
 
 func _speak(row: Dictionary, t: float) -> String:
-	if t < quiet: return ""
+	if t < quiet and row.act != "scold": return "" # who scolds you does not wait
 	quiet = t + 2.8; return row.say[mini(int(rand.call() * row.say.size()), row.say.size() - 1)]
 
 

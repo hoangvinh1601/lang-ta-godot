@@ -69,7 +69,7 @@ func p_trees() -> void:
 func p_jobs() -> void:
 	for kind in ["fish", "plough", "transplant", "dance", "ride", "well", "bell"]:
 		if not mine(): continue
-		var q: Dictionary = of_kind(kind)[0] if kind in ["well", "bell"] else v.data.SPOTS.filter(func(s): return s.kind == kind)[0]; await stand(q.x + (2.2 if kind in ["well", "bell"] else 0.4), q.z); hud.do_act(); await run(50); await you("lam-" + kind, v.face + 2.2, 6.0, 2.6)
+		var q: Dictionary = of_kind(kind)[0] if kind in ["well", "bell"] else v.data.SPOTS.filter(func(s): return s.kind == kind)[0]; await stand(q.x + (2.2 if kind in ["well", "bell"] else 0.4), q.z); hud.do_act(); await run(50); await you("lam-" + kind, v.face + (0.5 if kind == "dance" else 2.2), 6.0, 2.6)
 
 
 func p_ground() -> void:
@@ -95,10 +95,36 @@ func p_animals() -> void:
 	if mine(): var b: Dictionary = v.data.SPOTS.filter(func(s): return s.kind == "ride")[0]; await stand(b.x + 3.4, b.z + 2.0); await near("trau", Vector3(b.x - 1.0, 0, b.z), 0.6, 6.0, 2.4)
 
 
-func p_games() -> void: # the people round each yard, and you on a walk about it
+func snap(name: String) -> void: await process_frame; await process_frame; root.get_texture().get_image().save_png("%s/%s.png" % [out, name])
+
+
+func p_trodden() -> void: # as you see it yourself, with who calls out
+	if not mine(): return
+	for kind in ["bed", "rice"]:
+		var q: Dictionary = v.data.PATCHES.filter(func(p): return p.kind == kind)[0]; await stand(q.x, q.z - (2.6 if kind == "bed" else 0.0), 0.0); Input.action_press("ui_up"); await run(28 if kind == "bed" else 16); Input.action_release("ui_up"); await run(15); await snap("giam-" + kind); await run(30); await snap("giam-%s-sau-1-giay" % kind)
+
+
+func p_bicycle() -> void: # every place on the way where he gets off, seen from the side of the machine
+	if not mine(): return
+	var e: Dictionary = v.folk.npcs.filter(func(q): return q.n.get("bicycle", false))[0]; var seen := 0
+	for i in 40:
+		await run(90); if e.extras.parts[0].position.x < 0.5: continue
+		var p: Vector3 = e.body.global_position; await stand(p.x + 5.0, p.z + 5.0); p = e.body.global_position; await near("xe-dap-%d" % seen, p, e.body.rotation.y + 1.2, 4.0, 1.8); await near("xe-dap-%d-truoc" % seen, p, e.body.rotation.y, 4.0, 1.8); seen += 1; if seen > 1: return
+		await run(900)
+
+
+func p_games() -> void: # the people round each yard, then you on a walk about it as soon as the game can do without you
 	for game in ["keo-co", "nem-con", "nhay-day", "o-an-quan", "co-ganh", "caro"]:
 		if not mine(): continue
 		if game == "caro": main.play(load("res://scripts/game/local_session.gd").new(main.Modes.make_config({"style": "team", "pk": "team", "teamSize": 2, "level": 1}), "Bạn", 1))
 		else: main.pick.merge({"game": game, "style": "classic", "paper": false, "level": 1}, true); main.start()
-		await run(150)
-		root.get_texture().get_image(); await process_frame; await process_frame; root.get_texture().get_image().save_png("%s/tro-%s.png" % [out, game]); main.village(); await run(10)
+		await run(60); await press("Bắt đầu"); await run(90); await snap("tro-" + game)
+		if game != "caro":
+			var yard = main.screen.yard if game in ["keo-co", "nem-con", "nhay-day"] else main.screen.board; await press("Dạo quanh sân")
+			for i in 80: if not yard.loose: await press("Ném!"); await run(30)
+			var e := InputEventKey.new(); e.physical_keycode = KEY_D; e.pressed = true; Input.parse_input_event(e); await run(40); await snap("dao-" + game); var off := InputEventKey.new(); off.physical_keycode = KEY_D; Input.parse_input_event(off)
+		main.village(); await run(10)
+
+
+func press(text: String) -> void:
+	for b in main.find_children("*", "Button", true, false): if b.is_visible_in_tree() and not b.disabled and b.text.contains(text): b.pressed.emit(); await run(2); return

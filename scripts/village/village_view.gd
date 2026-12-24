@@ -248,9 +248,9 @@ func _process(raw_dt: float) -> void:
 	# move relative to the camera
 	var fwd := Vector2(sin(way), cos(way)); var to := fwd * -input.y + Vector2(-fwd.y, fwd.x) * input.x
 	if going and not act.is_empty(): stop_act(); act_dropped.emit() # walking off leaves it undone
-	if seated != "" or not act.is_empty(): to = Vector2.ZERO; walk.me.vx = 0.0; walk.me.vz = 0.0 # sitting on a bed or a swing: E gets up
+	var still := seated != "" or not act.is_empty(); if still: to = Vector2.ZERO; walk.me.vx = 0.0; walk.me.vz = 0.0 # sitting (E gets up) or at something: the place has your body, you do not walk
 	walk.me.x = pos.x; walk.me.z = pos.z; walk.me.ride = riding; walk.me.sprint = Input.is_physical_key_pressed(KEY_SHIFT)
-	var roped := walk.walk(to.x, to.y, dt, t)
+	var roped := "" if still else walk.walk(to.x, to.y, dt, t)
 	if roped != "": folk.say(roped, "Ui da! Dây đang quay mà, đợi tụi em nghỉ đã!", 2.5); folk.say("me", "Bị dây quất văng ra!", 1.5)
 	var vel := walk.velocity(); var moving := vel.length() > 0.3; var wading: bool = walk.me.wade; var swimming: bool = walk.me.swim
 	pos = door.hold(Vector3(walk.me.x, pos.y, walk.me.z)); var left := door.room

@@ -20,6 +20,7 @@
  {"id": "tren-cau", "name": "Đứng trên cầu", "x": 41, "z": 0.6, "yaw": 90},
  {"id": "mua-quat", "name": "Múa quạt trên sân khấu", "x": 55, "z": 11.4, "yaw": 180, "do": 2.5},
  {"id": "leo-cay", "name": "Leo cây hái xoài", "x": 52, "z": 25, "yaw": 0, "do": 1.6},
+ {"id": "leo-cay-ngang", "name": "Leo cây nhìn ngang", "x": 52, "z": 25.4, "yaw": 65, "do": 1.6},
  {"id": "ben-cau", "name": "Câu cá ở bến sông", "x": 36.4, "z": 24, "yaw": 60, "do": 1.5},
  {"id": "cay-ruong", "name": "Cày ruộng", "x": -35.2, "z": 8.2, "yaw": 230, "do": 3},
  {"id": "cay-lua", "name": "Cấy lúa", "x": -47.4, "z": 14.6, "yaw": 300, "do": 5},

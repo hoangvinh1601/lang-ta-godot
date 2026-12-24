@@ -119,14 +119,21 @@ static func activity(n: Dictionary, t: float) -> Dictionary:
 
 
 ## Moving villagers only move while busy; on their break they stop where they are.
-static func npc_pos(n: Dictionary, t: float) -> Vector2:
+static func npc_pos(n: Dictionary, t: float) -> Vector2: var p := npc_at(n, t); return Vector2(p.x, p.y)
+
+
+static func moving(n: Dictionary, t: float) -> bool: return n.move.type != "still" and (not n.get("activity") is Dictionary or activity(n, t).busy)
+
+
+## Where, and which way they face there (z): the way they go, or the way they sit when nobody is near.
+static func npc_at(n: Dictionary, t: float) -> Vector3:
 	var m: Dictionary = n.move; var a = n.get("activity"); var w := t
-	if m.type == "still": return Vector2(m.x, m.z)
+	if m.type == "still": return Vector3(m.x, m.z, m.get("face", 0.0))
 	if a is Dictionary:
 		var cycle: float = a.busy + a.free; var k := t + float(a.get("offset", 0)); var c := floorf(k / cycle)
 		w = c * a.busy + minf(k - c * cycle, a.busy)
 	if m.type == "loop":
 		var r: float = w * m.speed / m.r
-		return Vector2(m.cx + cos(r) * m.r, m.cz + sin(r) * m.r)
+		return Vector3(m.cx + cos(r) * m.r, m.cz + sin(r) * m.r, atan2(-sin(r), cos(r)))
 	var len := Vector2(m.bx - m.ax, m.bz - m.az).length(); var d := fmod(w * m.speed, len * 2.0); var u := d / len if d < len else 2.0 - d / len
-	return Vector2(lerpf(m.ax, m.bx, u), lerpf(m.az, m.bz, u))
+	var way := 1.0 if d < len else -1.0; return Vector3(lerpf(m.ax, m.bx, u), lerpf(m.az, m.bz, u), atan2((m.bx - m.ax) * way, (m.bz - m.az) * way))

@@ -24,15 +24,10 @@ func tick(now: float, dt: float, pos: Vector3, reach: float, out: bool) -> void:
 	t = now
 	for e in npcs:
 		if not out: break # in a room the village is not there
-		var at := Walk.npc_pos(e.n, t); var q := Vector3(at.x, 0, at.y)
-		var dq: Vector3 = q - e.body.position
-		var walking := dq.length() > 0.001
-		if walking:
-			e.body.rotation.y = atan2(dq.x, dq.z)
-		elif e.n.move.type == "still" and e.n.move.has("face"):
-			e.body.rotation.y = e.n.move.face
-		e.body.position = Vector3(q.x, door.ground(q.x, q.z), q.z)
-		var act := activity(e.n); e.body.visible = Vector2(q.x - pos.x, q.z - pos.z).length() < reach # the map is large
+		var q := Walk.npc_at(e.n, t); var act := activity(e.n); var walking := Walk.moving(e.n, t); var to_you := Vector2(pos.x - q.x, pos.z - q.y)
+		e.body.position = Vector3(q.x, door.ground(q.x, q.y), q.y)
+		e.body.rotation.y = atan2(to_you.x, to_you.y) if not walking and not act.busy and to_you.length() < 6.0 else q.z # at rest, they turn to you
+		e.body.visible = to_you.length() < reach # the map is large
 		if e.has("dog"): e.dog.visible = e.body.visible
 		if not e.body.visible: continue
 		e.extras.tick(t, act.busy)
@@ -50,7 +45,7 @@ func tick(now: float, dt: float, pos: Vector3, reach: float, out: bool) -> void:
 			e.ap.speed_scale = clampf(sp / {"run": RUN_CLIP_SPEED, "walk": 0.5, "carry": 0.56}[want], 0.7, 3.0) if walking and want in ["run", "walk", "carry"] else 1.0
 		if e.n.get("activity") is Dictionary: # a small tag: busy for how long, or free to talk
 			if not e.has("tag"): e.tag = _label(e.body, 2.35, 44, 330) # no wider than the air around a person
-			var far: bool = Vector2(q.x - pos.x, q.z - pos.z).length() > 16
+			var far := to_you.length() > 16
 			var bub = e.body.get_meta("bubble") if e.body.has_meta("bubble") else null
 			e.tag_on = tags and out and not far and not (bub and bub.visible)
 			var tag_text: String = ("Đang %s · %ds" % [e.n.activity.name, ceili(act.left)]) if act.busy else "%s rảnh" % e.n.name
@@ -83,7 +78,7 @@ func _villagers() -> void:
 		var n: Dictionary = data.NPCS[i]
 		var body := Look.person(n.look, 3.0 * n.look.get("scale", 1.0), _paint)
 		add_child(body); Clay.blob(body)
-		var e := {"n": n, "body": body, "ap": Look.player_of(body), "last": Vector3.ZERO, "extras": Extras.new(n, body, world, _paint)}
+		var e := {"n": n, "body": body, "ap": Look.player_of(body), "extras": Extras.new(n, body, world, _paint)}
 		if e.ap:
 			e.ap.play("idle" if n.move.type == "still" else "walk"); e.ap.seek(randf() * 1.0, true)
 		if n.get("dogChase", false): # Tũn's dog: Quaternius Shiba Inu (CC0) with real walk, gallop and idle cycles

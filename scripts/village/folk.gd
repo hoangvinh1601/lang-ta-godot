@@ -103,15 +103,20 @@ func fit_words(cam: Camera3D, window: Vector2, covered: Array) -> void:
 		if e.tag.visible: taken.append(r.grow(20))
 	for who in _speakers():
 		if not who.has_meta("bubble") or not who.get_meta("bubble").visible: continue
-		slide(cam, window, who.get_meta("bubble"))
+		slide(cam, window, who.get_meta("bubble"), covered)
 
 
-## What somebody says is moved back into the window, from its sides.
-static func slide(cam: Camera3D, window: Vector2, b: Label3D) -> void:
+## What somebody says keeps the size of reading however near the camera is, and slides back into the window from its sides
+## and from under what lies on it at the top (covered).
+static func slide(cam: Camera3D, window: Vector2, b: Label3D, covered := []) -> void:
 	var r := _on_screen(cam, window, b); if not r.has_area(): return
-	var x := r.position.x - b.offset.x * b.pixel_size * r.size.x / b.get_aabb().size.x; var to := clampf(x, 8.0, maxf(8.0, window.x - r.size.x - 8.0))
-	var push := (to - x) * b.get_aabb().size.x / r.size.x / b.pixel_size
-	if absf(push - b.offset.x) > 6.0 or (push == 0.0 and b.offset.x != 0.0): b.offset.x = push # moving it rebuilds the words: only when it matters
+	var k := r.size.x / b.get_aabb().size.x # window pixels to a metre there
+	var fit := 0.0055 * minf(1.0, window.y * 0.04 / (b.font_size * 0.0055 * k))
+	if absf(fit / b.pixel_size - 1.0) > 0.08: b.pixel_size = fit; return # in place on the next frame, with its new size
+	k *= b.pixel_size; var at := r.position - Vector2(b.offset.x, -b.offset.y) * k; var to := Vector2(clampf(at.x, 8.0, maxf(8.0, window.x - r.size.x - 8.0)), maxf(at.y, 8.0))
+	for c: Rect2 in covered: if c.position.y < window.y * 0.3 and to.x + r.size.x > c.position.x and to.x < c.end.x: to.y = maxf(to.y, c.end.y + 6.0)
+	var push := Vector2(to.x - at.x, at.y - to.y) / k
+	if push.distance_to(b.offset) > 6.0 or (push == Vector2.ZERO and b.offset != Vector2.ZERO): b.offset = push # moving it rebuilds the words: only when it matters
 
 
 ## Where a line of words is in the window; empty when it is behind you.

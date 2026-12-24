@@ -55,8 +55,8 @@ func _shout(who: Node3D, text: String, loud: bool) -> void:
 	_quiet = _t + 3.2; _until = _t + 2.4; _words.text = text; _words.position = who.position + Vector3(0, 2.6, 0)
 
 
-## most: how many the machine can show; cam: the camera, so that their words stay inside the window, under what lies on it down to `top`.
-func tick(dt: float, most: int, cam: Camera3D) -> void:
+## most: how many the machine can show; cam: the camera, so that their words stay inside the window, below its lines at the top.
+func tick(dt: float, most: int, cam: Camera3D, top := 0.0) -> void:
 	_t += dt; if _fans.size() < mini(most, _seats.size() + 1): _come()
 	if _strokes > 0 and _t >= _next: _sfx("drum", 0.4); _strokes -= 1; _next = _t + 0.32
 	for k in _fans.size():
@@ -64,4 +64,4 @@ func tick(dt: float, most: int, cam: Camera3D) -> void:
 		if f.beats: Look.play(f.ap, "drum" if _strokes > 0 or _t < _next else "idle"); continue
 		if _t > f.until and _t > f.idle: f.act = _rest.act; f.from = _t; f.until = _t + _rest.secs; f.idle = _t + _rest.every + fmod(f.i * 1.3, 4.0)
 		Look.play(f.ap, f.act if _t >= f.from and _t < f.until else "idle")
-	_words.visible = _t < _until; if _words.visible: Folk.slide(cam, get_viewport().get_visible_rect().size, _words)
+	_words.visible = _t < _until; if _words.visible: var w := get_viewport().get_visible_rect().size; Folk.slide(cam, w, _words, [Rect2(0, 0, w.x, top)])

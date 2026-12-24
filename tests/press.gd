@@ -92,7 +92,7 @@ func t_giẫm_luống_rau_thì_rau_rạp_và_có_người_la() -> void:
 	is_so(heard, true, "ai la")
 	await wait(8.0); await stand(-6.1, 40.2); v.yaw = 0.0; await wait(0.3); Input.action_press("ui_up"); await wait(0.9); Input.action_release("ui_up"); is_so(v.walk.me.on, "bed", "luống sau lưng chủ"); heard = false # the owner may stand behind you
 	var all := v.get_viewport().get_visible_rect() as Rect2
-	for i in 15: heard = heard or v.folk._said.values().any(func(w): return w.b.visible and "rau" in w.b.text.to_lower() and all.encloses(w.b.get_rect())); await wait(0.2)
+	for i in 15: heard = heard or v.folk._said.values().any(func(w): return w.b.visible and "rau" in w.b.words.to_lower() and all.encloses(w.b.get_rect())); await wait(0.2)
 	is_so(heard, true, "ai la từ sau lưng, chữ nằm trong hình")
 
 func t_chạy_nhảy_bằng_phím_và_nút() -> void:

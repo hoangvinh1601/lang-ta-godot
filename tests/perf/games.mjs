@@ -1,7 +1,8 @@
 // Is it smooth INSIDE each game, and does opening one stop the picture? Opens every game of the package by clicking as a
 // player does, with the processor slowed to a weak laptop's speed (as tests/visual/smooth.mjs: draw commands are counted, not
 // carried out), then the sounds: a song that comes after the first, and what footsteps leave behind in memory.
-//   node tests/perf/games.mjs <package> <route.json from route.gd> <out dir>        exit 1 when over the limits; EVERY=1 prints every frame
+//   node tests/perf/games.mjs <package> <route.json from route.gd> <out dir>        exit 1 when over the limits; EVERY=1 prints every
+//   frame; FAULT=texImage2D makes every 20th such call take 150 ms: the check must turn red
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { serve, launch, open } from '../visual/browser.mjs';
 
@@ -12,7 +13,7 @@ const site = await serve(dir), browser = await launch(), rows = [], why = [], wr
 
 async function village(level) {
   const { page, errors, close } = await open(browser, 'about:blank', { width: 1280, height: 720 });
-  await page.addInitScript((level) => {
+  await page.addInitScript(({ level, fault }) => {
     localStorage['langta.guard'] = JSON.stringify({ day: new Date().toDateString(), level });
     const P = WebGL2RenderingContext.prototype, n = (window.__n = { draws: 0, tris: 0, shaders: 0 }), link = P.linkProgram;
     const on = (f, tris) => { const o = P[f]; P[f] = function (...a) { n.draws++; n.tris += tris(a); if (!window.__swallow) return o.apply(this, a); }; };
@@ -21,19 +22,17 @@ async function village(level) {
     P.linkProgram = function (...a) { n.shaders++; return link.apply(this, a); };
     const I = WebAssembly.instantiate, T = WebAssembly.instantiateStreaming, keep = (r) => { for (const v of Object.values((r.instance || r).exports)) if (v instanceof WebAssembly.Memory) window.__memory = v; return r; };
     WebAssembly.instantiate = (...a) => I(...a).then(keep); WebAssembly.instantiateStreaming = (...a) => T(...a).then(keep);
-    // What a frame costs the processor. Run one after the other, frames pile up in front of the (software) graphics, and any small call then waits
-    // for its turn: 17, 33, 50 ms at any speed of the processor. That waiting is left out; asking the graphics for something back is not.
-    n.waited = 0; for (const f of Object.getOwnPropertyNames(P)) {
-      const o = Object.getOwnPropertyDescriptor(P, f).value; if (typeof o !== 'function' || /^(constructor|get|is|read|finish|client)|Program|Shader/.test(f)) continue;
-      P[f] = function () { const t = __realNow(), r = o.apply(this, arguments), d = __realNow() - t; if (d > 2) n.waited += d; return r; };
-    }
+    // Everything a frame does is counted, what it hands to the graphics too. Run one after the other, frames would pile up in front of the
+    // (software) graphics and some small call would then wait for its turn; so between two frames, off the clock, the graphics catches up.
+    if (fault) { const o = P[fault]; let k = 0; P[fault] = function (...a) { if (window.__swallow && ++k % 20 === 0) for (const t = __realNow(); __realNow() - t < 150;); return o.apply(this, a); }; }
+    window.__catchUp = () => document.querySelector('canvas').getContext('webgl2').getError();
     const heard = (window.__heard = { wait: [], cost: [], songs: [] }), start = AudioBufferSourceNode.prototype.start, sing = HTMLMediaElement.prototype.play; let asked = 0, say; // from the game's word to the note, and what it costs the frame
     AudioBufferSourceNode.prototype.start = function (...a) { heard.wait.push(__realNow() - asked + (this.context.baseLatency || 0) * 1000); return start.apply(this, a); };
     HTMLMediaElement.prototype.play = function () { heard.songs = [this]; return sing.call(this); };
     Object.defineProperty(window, 'langtaSound', { configurable: true, set: (f) => { say = f; }, get: () => (...a) => { asked = __realNow(); say(...a); heard.cost.push(__realNow() - asked); } });
-    window.__frames = (n) => { const o = []; for (let i = 0; i < n; i++) { const b = { ...__n }, t = __realNow(); __step(1); o.push([__realNow() - t - (__n.waited - b.waited), __n.draws - b.draws, __n.tris - b.tris, __n.shaders - b.shaders]); } return o; };
+    window.__frames = (n) => { const o = []; for (let i = 0; i < n; i++) { __catchUp(); const b = { ...__n }, t = __realNow(); __step(1); o.push([__realNow() - t, __n.draws - b.draws, __n.tris - b.tris, __n.shaders - b.shaders]); } return o; };
     window.__bench = () => { const t = __realNow(), a = new Float64Array(4096); let x = 1.1; for (let i = 0; i < 1.2e7; i++) { x = (x * 1.0000001 + a[i & 4095]) % 7; a[(i * 7) & 4095] = x; } return __realNow() - t; };
-  }, level);
+  }, { level, fault: process.env.FAULT });
   await page.goto(site.url); await page.waitForFunction(() => window.__step); await page.evaluate(() => { window.langtaGuard.hold = true; });
   let ready = false; for (let i = 0; i < 900 && !ready; i++) { ready = await page.evaluate(() => { __step(2, 0); return !!window.langtaOpen; }); await page.waitForTimeout(50); }
   if (!ready) throw new Error('không mở được game');
@@ -49,7 +48,7 @@ console.log('mức | trò | mở lâu nhất ms | shader lúc mở | giữa | 95
 for (const level of [1, 3]) {
   const { page, errors, close } = await village(level), cdp = await page.context().newCDPSession(page), frames = (n) => page.evaluate((n) => __frames(n), n);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-  const bench = Math.min(...[await page.evaluate(() => __bench()), await page.evaluate(() => __bench()), await page.evaluate(() => __bench())]), scale = S.bench / bench;
+  const bench = Math.min(...[await page.evaluate(() => __bench()), await page.evaluate(() => __bench()), await page.evaluate(() => __bench())]), scale = S.bench / bench; console.log(`mức ${level}, hệ số máy ${scale.toFixed(2)}`);
   const row = (what, opening, play, back) => {
     const r = { level, what, opening: Math.round(at(opening, 0, 1) * scale), shadersOpening: opening.reduce((s, f) => s + f[3], 0), mid: +(at(play, 0, 0.5) * scale).toFixed(1), p95: +(at(play, 0, 0.95) * scale).toFixed(1), worst: Math.round(at(play, 0, 1) * scale), draws: at(play, 1, 1), tris: Math.round(at(play, 2, 0.85)), peak: Math.round(at(play, 2, 1)), shaders: play.reduce((s, f) => s + f[3], 0), back: Math.round(at(back, 0, 1) * scale) };
     r.frames = { opening: opening.map((f) => Math.round(f[0] * scale)), play: play.map((f) => Math.round(f[0] * scale)), back: back.map((f) => Math.round(f[0] * scale)) }; rows.push(r); say(r); if (process.env.EVERY) for (const [k, l] of Object.entries(r.frames)) console.log(`   ${k}: ${l.join(' ')}`); const over = (k, most) => { if (r[k] > most) why.push(`mức ${level}, ${what}: ${k} ${r[k]}, mức cho phép ${most}`); };

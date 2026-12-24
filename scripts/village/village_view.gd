@@ -27,6 +27,7 @@ var folk: Folk       # the villagers
 var open := false    # everything stands and is ready to play
 const WarmUp := preload("res://scripts/village/warm_up.gd")
 var _warm_up: WarmUp = null # draws one of every kind of surface while the village opens
+var yard: Mesh # what stands round the Caro yard, put together once while the village opens
 var player: Node3D
 var _paint: ShaderMaterial # clay for people and animals
 var anim: AnimationPlayer
@@ -316,7 +317,7 @@ func _open_up() -> void:
 	if world.build(pos.x, pos.z, 10.0): return
 	if _warm_up == null:
 		if shade: shade.fill(); shade.follow(pos.x, pos.z)
-		_warm_up = WarmUp.new(); _warm_up.position.z = -1.0; _warm_up.start(self, WarmUp.in_games()); cam.add_child(_warm_up); return
+		yard = world.by_name(data.YARD); _warm_up = WarmUp.new(); _warm_up.position.z = -1.0; _warm_up.start(self, WarmUp.in_games()); cam.add_child(_warm_up); return
 	if _warm_up.step(): return
 	_warm_up.queue_free(); _warm_up = null; open = true
 	if OS.has_feature("web"): JavaScriptBridge.eval("window.langtaOpen = true") # all in and warm: tests measure play from here

@@ -27,7 +27,7 @@ func build(board_size: int, village: Node3D) -> void:
 	_cam.fov = 55
 	add_child(_cam)
 	_world()
-	var round_it: MeshInstance3D = village.world.by_name(village.data.YARD); round_it.material_override = Clay.mat(); add_child(round_it) # its own clay: the village's shadows lie on the village
+	var round_it := MeshInstance3D.new(); round_it.mesh = village.yard; round_it.material_override = Clay.mat(); add_child(round_it) # its own clay: the village's shadows lie on the village
 	_cursor = _mesh(_box(Vector3(1, 0.06, 1)), Color.WHITE)
 	var glass := StandardMaterial3D.new(); glass.albedo_color = Color(1, 0.84, 0.29, 0.6); glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _cursor.material_override = glass
 	add_child(_cursor)

@@ -95,8 +95,8 @@ func group(list: Array) -> MeshInstance3D: return _mesh(list, clay, full, false)
 
 
 ## Models of the village standing somewhere else, by name: [[name, x, z, turn, size], …] as in village.json.
-func by_name(list: Array) -> MeshInstance3D:
-	return group(list.map(func(e): return [int(head.names[e[0]]), Transform3D(Basis(Vector3.UP, e[3]).scaled(Vector3.ONE * e[4]), Vector3(e[1], 0, e[2]))]))
+func by_name(list: Array) -> Mesh:
+	var o := group(list.map(func(e): return [int(head.names[e[0]]), Transform3D(Basis(Vector3.UP, e[3]).scaled(Vector3.ONE * e[4]), Vector3(e[1], 0, e[2]))])); var m := o.mesh; o.free(); return m
 
 
 ## A thing that moves by itself (a swing's seat, a gate): one model, its place given by m (12 numbers).

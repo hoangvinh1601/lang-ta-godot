@@ -1,0 +1,43 @@
+// Two tabs of the package, as a player opens them: work done in one is still there after going back to the other. And a save
+// from a version that kept it in Godot's own files is found.
+//   node tests/perf/tabs.mjs <package> <route.json from route.gd>        exit 1 when something is lost
+import { readFileSync } from 'node:fs';
+import { serve, launch, ownClock } from '../visual/browser.mjs';
+
+const [dir, route] = process.argv.slice(2), R = JSON.parse(readFileSync(route)), site = await serve(dir), browser = await launch(), wrong = [];
+const is = (got, want, what) => { const ok = JSON.stringify(got) === JSON.stringify(want); console.log(ok ? 'ok   ' : 'HỎNG ', what, JSON.stringify(got)); if (!ok) wrong.push(what); };
+// Nothing is drawn once the village is open: only the save is looked at. A player who has been here before stands in the village
+let tabs = 0;
+async function tab(ctx) {
+  const page = await ctx.newPage(); page.on('pageerror', (e) => wrong.push(e.message)); await page.addInitScript(ownClock); await page.addInitScript((n) => { while (n--) Math.random(); for (const f of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'clear', 'clearBufferfv']) { const P = WebGL2RenderingContext.prototype, o = P[f]; P[f] = function (...a) { if (!window.langtaOpen) return o.apply(this, a); }; } }, ++tabs); await page.goto(site.url); await into(page); return page;
+}
+async function into(page) {
+  for (let i = 0; !(await page.evaluate(() => { globalThis.__step?.(2, 0); return !!window.langtaOpen; }).catch(() => false)); i++) { if (i > 900) throw new Error('không mở được game'); await page.waitForTimeout(50); }
+  for (let i = 0; i < 2; i++) { await page.keyboard.press('Enter'); await run(page, 0.7); }
+}
+const run = (page, secs) => page.evaluate((n) => __step(n, 0), Math.round(secs * 60));
+const hold = async (page, key, secs) => { await page.keyboard.down(key); await run(page, secs); await page.keyboard.up(key); await run(page, 0.1); };
+const click = async (page, [x, y]) => { await page.mouse.move(x, y); await page.mouse.down(); await run(page, 0.05); await page.mouse.up(); await run(page, 0.5); };
+const life = (page) => page.evaluate(async () => {
+  const text = localStorage['langta-godot.life']; if (text) return JSON.parse(text);
+  const db = await new Promise((ok) => { const q = indexedDB.open('/userfs'); q.onsuccess = () => ok(q.result); }), all = db.transaction('FILE_DATA').objectStore('FILE_DATA'), ask = (q) => new Promise((ok) => { q.onsuccess = () => ok(q.result); });
+  const key = (await ask(all.getAllKeys())).find((k) => k.endsWith('/life.json')); return key ? JSON.parse(new TextDecoder().decode((await ask(all.get(key))).contents)) : null;
+});
+const paper = async (page) => { await hold(page, 's', 1.9); await hold(page, 'a', 0.8); for (let i = 0; i < 6 && !(await life(page))?.route; i++) { await page.keyboard.press('e'); await run(page, 0.3); await page.waitForTimeout(200); await hold(page, 'a', 0.12); } };
+const match = async (page) => { const way = R.games['Caro giấy']; for (const p of way.open) await click(page, p); await click(page, way.close); await page.waitForTimeout(400); await run(page, 0.5); await page.waitForTimeout(400); }; // in and out of a game: the village reads its save and writes it
+const fresh = async () => { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); return ctx; };
+const front = async (page) => { await page.waitForSelector('.guard'); await page.click('.guard button'); }; // the one that rests says so, and goes on at a press
+
+{ const ctx = await fresh(), a = await tab(ctx); await a.evaluate(() => { window.same = true; });
+  const b = await tab(ctx); await front(a); is(await a.evaluate(() => window.same === true), true, 'thẻ kia chưa chơi gì: thẻ này chạy tiếp, không mở lại');
+  await front(b); await paper(b); is((await life(b)).route?.left.length, 3, 'thẻ hai nhận 3 tờ báo'); await b.close(); // at once: nothing may still be on its way
+  await front(a); for (let i = 0; i < 60 && (await a.evaluate(() => window.same === true).catch(() => true)); i++) await a.waitForTimeout(100); await into(a); await match(a); // it opens again by itself, or (the fault) goes on as it was
+  is((await life(a)).route?.left.length, 3, 'về thẻ một, vào trò rồi ra: 3 tờ báo còn nguyên'); await ctx.close(); }
+{ const ctx = await fresh(), a = await tab(ctx); // as a version before 0.19 left it: files in Godot's own store, nothing on the page
+  await a.evaluate(async () => {
+    localStorage.clear(); const db = await new Promise((ok) => { const q = indexedDB.open('/userfs'); q.onsuccess = () => ok(q.result); }), t = db.transaction('FILE_DATA', 'readwrite'), all = t.objectStore('FILE_DATA'), at = '/userfs/godot/app_userdata/Làng Ta'.split('/');
+    for (let i = 3; i <= at.length; i++) all.put({ timestamp: new Date(), mode: 0o40777 }, at.slice(0, i).join('/'));
+    all.put({ timestamp: new Date(), mode: 0o100666, contents: new TextEncoder().encode('{"xu":77,"bag":{}}') }, `${at.join('/')}/life.json`); await new Promise((ok) => { t.oncomplete = ok; });
+  });
+  await a.close(); const b = await tab(ctx); is((await life(b)).xu, 77, 'bản lưu của phiên bản trước vẫn đọc được, xu'); await ctx.close(); }
+await browser.close(); site.close(); process.exit(wrong.length ? 1 : 0);

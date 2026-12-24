@@ -52,3 +52,15 @@ function langtaQuiet() { return document.hidden || !!window.langtaGuard && langt
   ['pointerdown', 'pointerup', 'keydown'].forEach(function (e) { addEventListener(e, play, true); });
   ['visibilitychange', 'langta-luot'].forEach(function (e) { addEventListener(e, function () { if (langtaQuiet()) a.pause(); else play(); }); });
 })();
+// What the game remembers is the page's work too: Godot 4.3 gives every tab a copy of the saved files of its own and puts it
+// back a moment later, over whatever another tab has saved since. Here it is written at once, and never over what this page
+// has not seen; guard.js opens the page again when its turn comes back (src/game/store.js in the web build does the same).
+(function () {
+  var NAME = 'langta-godot.', here = {}, seen = {}; // what this page wrote; what it last found or left on the device
+  function box(f) { try { return f(localStorage); } catch (e) { return null; } }
+  function old() { return !!box(function (s) { return Object.keys(seen).some(function (k) { return s.getItem(NAME + k) !== seen[k]; }); }); }
+  window.langtaGuard.old = old;
+  window.langtaRead = function (k) { return k in here ? here[k] : box(function (s) { return (seen[k] = s.getItem(NAME + k)); }); };
+  window.langtaWrite = function (k, text) { here[k] = text; if (!old()) box(function (s) { s.setItem(NAME + k, text); seen[k] = text; }); };
+  window.langtaWipe = function (k) { delete here[k]; delete seen[k]; box(function (s) { s.removeItem(NAME + k); }); };
+})();

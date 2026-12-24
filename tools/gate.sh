@@ -34,6 +34,6 @@ case ${1:-} in
     rm "$2/.gdignore"; test -s "$2/index.pck" ;;
   play) [ -d tests/visual/node_modules ] || npm --prefix tests/visual i --no-audit --no-fund -s; node tests/visual/smooth.mjs "$2" "$3" ;;
   heavy) for l in 1 3; do LEVEL=$l node tests/perf/play.mjs godot "$2" tests/visual; done ;; # what weak machines get, and the full look
-  games) import; r=$(mktemp); run "$G" --headless --path . -s tests/perf/route.gd -- "$r"; node tests/perf/games.mjs "$2" "$r" "$3" ;; # how smooth each game is, and its sounds
+  games) import; r=$(mktemp); run "$G" --headless --path . -s tests/perf/route.gd -- "$r"; node tests/perf/tabs.mjs "$2" "$r"; node tests/perf/games.mjs "$2" "$r" "$3" ;; # two tabs and their save; how smooth each game is, and its sounds
   *) sed -n 2,5p "$0"; exit 2 ;;
 esac

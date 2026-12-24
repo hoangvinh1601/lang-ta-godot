@@ -19,7 +19,7 @@ export async function serve(dir = ROOT) {
 
 export const launch = () => chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 
-function ownClock() {
+export function ownClock() {
   // As in a real browser a frame is told when it began, which can be before the moment something was started: the clock runs 20 ms ahead of it.
   let now = 0, seed = 7, id = 0; const queue = new Map(), start = Date.parse('2026-01-01T08:00:00Z');
   window.__realNow = performance.now.bind(performance); performance.now = () => now + 20; Date.now = () => start + now;
@@ -46,7 +46,7 @@ export async function open(browser, url, { clock = true, width = 1280, height = 
     r.fulfill({ contentType: 'text/javascript', body: body.replace(/this\.render=function\((\w+),(\w+)\)\{(?=if\(void 0!==\2&&!0!==\2\.isCamera)/, (all, s, c) => `${all}if(globalThis.__quiet)return;globalThis.__drawn={renderer:this,scene:${s},camera:${c}};`) });
   });
   if (clock) await page.addInitScript(ownClock);
-  await page.addInitScript((o) => { for (const k in o) localStorage.setItem(k, o[k]); }, saved);
+  await page.addInitScript((o) => { for (const k in o) if (localStorage.getItem(k) === null) localStorage.setItem(k, o[k]); }, saved);
   if (before) await page.addInitScript(before);
   await page.goto(url);
   return { page, errors, close: () => ctx.close() };

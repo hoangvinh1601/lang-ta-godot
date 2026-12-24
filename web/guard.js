@@ -5,6 +5,7 @@
 //   browser died) failed at that level: the next one starts below it.
 // - Screens of 120 Hz and more get every second refresh (or third, or fourth).
 // - One window draws at a time, whichever build is open in it: the one you came to last. Another in sight waits for a press.
+//   If the save has changed meanwhile (G.old, set by what keeps it), a window that gets its turn back opens the page again.
 // - If the browser takes the graphics away the game stops with a message and never reloads by itself; from then on it stays at
 //   the lightest level, also in later visits, until the player asks for full graphics in Cài đặt.
 (function () {
@@ -64,13 +65,13 @@
   }
 
   // Whose turn it is to draw: coming to a window takes it, and the others hear that through the storage they share.
-  var me = String(Math.random()), wait = null;
+  var me = String(Math.random()), wait = null, again = false;
   function turn(on) {
     if (on) put(TURN, me); if (on === G.mine) return;
     G.mine = on; if (wait) wait.remove(); wait = on || D.hidden || lost ? null : words('Bạn đang chơi Làng Ta ở cửa sổ khác, nên cửa sổ này nghỉ cho nhẹ máy.', 'Chơi tiếp ở đây', come, 'rgba(255,248,225,.82)');
     G.settle(1); W.dispatchEvent(new Event('langta-luot')); // the sound follows
   }
-  function come() { if (!D.hidden) turn(true); }
+  function come() { if (D.hidden || again) return; if (!lost && G.old && G.old()) { again = true; location.reload(); } else turn(true); }
   if (G.mine) put(TURN, me);
   addEventListener('storage', function (e) { if (e.key === TURN && e.newValue && e.newValue !== me) turn(false); });
   addEventListener('focus', come); addEventListener('click', come, true);

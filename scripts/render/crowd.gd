@@ -41,7 +41,7 @@ func cheer(what: String, team: int) -> void:
 	_strokes = maxi(_strokes, int(row.get("drum", 0))); if row.has("sound"): _sfx(row.sound, 0.5)
 	var them := _fans.filter(func(f): return not f.beats and (row.side == "all" or team == 0 or f.team == team))
 	for f in them: f.act = row.act; f.from = _t + f.i % 4 * 0.09; f.until = _t + row.secs + f.i % 3 * 0.2
-	if not them.is_empty() and row.has("say"): _shout(them.pick_random().c, row.say.pick_random().replace("{đội}", Modes.TEAM_NAMES[team]), what == "won")
+	if not them.is_empty() and row.has("say"): _shout(them.pick_random().c, row.say.pick_random().replace("{đội}", Modes.TEAM_NAMES.get(team, "")), what == "won")
 
 
 ## You come by: who stands there has a word for you. at: where you are, in this node's own metres.

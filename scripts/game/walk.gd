@@ -134,7 +134,7 @@ static var _late := {}; static var _waits := {}
 static func _day(n: Dictionary, t: float) -> float: return maxf(0.0, t - _late.get(n.id, 0.0)) if _late.has(n.id) else t
 
 
-## p: where you are; returns the ids of who has just stopped.
+## p: where you are; returns the ids of who is waiting.
 static func make_way(village: Dictionary, p: Vector2, t: float, dt: float) -> Array:
 	var out := []
 	for n in village.NPCS:
@@ -142,8 +142,7 @@ static func make_way(village: Dictionary, p: Vector2, t: float, dt: float) -> Ar
 		var q := npc_at(n, t); var d := p - Vector2(q.x, q.y); var ahead := d.dot(Vector2(sin(q.z), cos(q.z))); var aside := absf(d.dot(Vector2(cos(q.z), -sin(q.z))))
 		var far := BODY * 2.0 + 0.5 + (3.9 if n.get("buffalo") else 0.9 if n.get("bicycle") else 0.0) # the buffalo and the front wheel go before them
 		if n.get("activity") is Dictionary and not activity(n, t).busy or ahead <= 0.0 or ahead >= far or aside >= BODY * 2.0: _waits.erase(n.id); continue
-		if not _waits.has(n.id): out.append(n.id)
-		_waits[n.id] = true; _late[n.id] = _late.get(n.id, 0.0) + dt
+		out.append(n.id); _waits[n.id] = true; _late[n.id] = _late.get(n.id, 0.0) + dt
 	return out
 
 

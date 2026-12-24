@@ -49,7 +49,7 @@ func soil(x: float, z: float, swim := false) -> Dictionary: return _patch(x, z) 
 func y(x: float, z: float, swim := false) -> float:
 	var f := floor_at(x, z)
 	if not is_nan(f) and not swim: return f
-	var p := _patch(x, z); return (0.0 if p.is_empty() else float(p.get("y", data.SOIL[p.kind].y))) - (0.0 if is_nan(f) else 0.4)
+	var p := _patch(x, z); return (0.0 if p.is_empty() else float(p.get("y", data.SOIL[p.kind].y))) - (0.0 if is_nan(f) else 0.75)
 
 
 ## Your own house stands: from now on it has a floor like the others.

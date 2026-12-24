@@ -75,6 +75,10 @@ func _draw() -> void:
 			var at := Vector2(X.call(l[1]), X.call(l[2])); var w := f.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 			draw_rect(Rect2(at.x - w / 2 - 4, at.y - 12, w + 8, 16), Color(1, 1, 1, 0.85))
 			draw_string(f, Vector2(at.x - w / 2, at.y), l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#3b2412"))
+	for m in view.places.sent: # where you are sent: the same gem as over the place
+		var q: Vector2 = view.places.spot(m, view.t); var at := Vector2(X.call(q.x), X.call(q.y)); var r := 9.0 if big else 7.0
+		var gem := PackedVector2Array([at + Vector2(0, -r), at + Vector2(r * 0.75, 0), at + Vector2(0, r), at + Vector2(-r * 0.75, 0)])
+		draw_colored_polygon(gem, Color("#ffb300")); draw_polyline(gem + PackedVector2Array([gem[0]]), Color("#3b2412"), 1.5)
 	var a: float = view.face; var c := Vector2(X.call(view.pos.x), X.call(view.pos.z)); var s := 9.0 if big else 6.0
 	var tri := PackedVector2Array([c + Vector2(sin(a), cos(a)) * s, c + Vector2(sin(a + 2.5), cos(a + 2.5)) * s * 0.8, c + Vector2(sin(a - 2.5), cos(a - 2.5)) * s * 0.8])
 	draw_colored_polygon(tri, Color("#eb4b3d")); draw_polyline(tri + PackedVector2Array([tri[0]]), Color.WHITE, 2)

@@ -109,12 +109,15 @@ static func build_left(D: Dictionary, l: Dictionary, t: float) -> float:
 
 
 ## What to do next, for someone who does not know: a first match, a house, something in it, then today's goals.
-static func next_step(D: Dictionary, l: Dictionary, day := "") -> String:
-	if not l.played and not l.home: return "Đi tới Tí Lém ở sân đình để chơi Caro"
-	if not l.home: return "Kiếm %d xu để thuê nhà, còn thiếu %d xu" % [D.RENT, D.RENT - l.xu] if l.xu < D.RENT else "Đủ xu rồi, tới thuê nhà gần giữa làng"
-	if l.home.decor.is_empty(): return "Về nhà bày đồ mới mua" if l.bag.keys().any(func(k): return D.ITEMS[k].has("decor")) else "Ra chợ Cô Lan mua đồ về bày trong nhà"
-	for g in Life.goals(D, l, day): if g.have < g.need: return "Việc hôm nay: %s (%d/%d)" % [g.text.to_lower(), g.have, g.need]
-	return "Xong việc hôm nay rồi, mai có việc mới"
+## at: the villager or the place it sends you to, by id ("home": your own house), when it is one place.
+const GOAL_AT := {"game": "ti-lem", "fish": "fish-river", "harvest": "plot-1", "stones": "pile-0"}
+static func next_step(D: Dictionary, l: Dictionary, day := "") -> Dictionary:
+	var go := func(text: String, at = null) -> Dictionary: return {"text": text, "at": at}
+	if not l.played and not l.home: return go.call("Đi tới Tí Lém ở sân đình để chơi Caro", "ti-lem")
+	if not l.home: return go.call("Kiếm %d xu để thuê nhà, còn thiếu %d xu" % [D.RENT, D.RENT - l.xu]) if l.xu < D.RENT else go.call("Đủ xu rồi, tới thuê nhà gần giữa làng", "rent")
+	if l.home.decor.is_empty(): return go.call("Về nhà bày đồ mới mua", "home") if l.bag.keys().any(func(k): return D.ITEMS[k].has("decor")) else go.call("Ra chợ Cô Lan mua đồ về bày trong nhà", "co-lan")
+	for g in Life.goals(D, l, day): if g.have < g.need: return go.call("Việc hôm nay: %s (%d/%d)" % [g.text.to_lower(), g.have, g.need], GOAL_AT.get(g.kind))
+	return go.call("Xong việc hôm nay rồi, mai có việc mới")
 
 
 static func undecorate(l: Dictionary, slot: String) -> Dictionary:

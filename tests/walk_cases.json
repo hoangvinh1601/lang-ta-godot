@@ -4,7 +4,7 @@
 {"name":"up the road at 4 frames a second, running","x":0,"z":46,"sprint":true,"ride":false,"t":0,"mx":0,"mz":-1,"frames":12,"dt":0.25,"end":{"x":0,"z":28.89,"swim":false,"wade":false,"hit":0}},
 {"name":"into a house wall","x":-19,"z":38,"sprint":false,"ride":false,"t":0,"mx":1,"mz":0,"frames":240,"dt":0.016666666666666666,"end":{"x":-16.66,"z":37.94,"swim":false,"wade":false,"hit":0}},
 {"name":"into a house wall at 4 frames a second","x":-19,"z":38,"sprint":false,"ride":false,"t":0,"mx":1,"mz":0,"frames":16,"dt":0.25,"end":{"x":-16.66,"z":34.44,"swim":false,"wade":false,"hit":0}},
-{"name":"into a villager","x":-4,"z":-4.5,"sprint":false,"ride":false,"t":0,"mx":0,"mz":-1,"frames":60,"dt":0.03333333333333333,"end":{"x":-4,"z":-4.6,"swim":false,"wade":false,"hit":0}},
+{"name":"into a villager","x":-3,"z":-4.5,"sprint":false,"ride":false,"t":0,"mx":0,"mz":-1,"frames":60,"dt":0.03333333333333333,"end":{"x":-3,"z":-4.6,"swim":false,"wade":false,"hit":0}},
 {"name":"into the turning rope","x":7.6,"z":56,"sprint":false,"ride":false,"t":1,"mx":0,"mz":-1,"frames":45,"dt":0.03333333333333333,"end":{"x":7.6,"z":54.79,"swim":false,"wade":false,"hit":3}},
 {"name":"into the resting rope","x":7.6,"z":56,"sprint":false,"ride":false,"t":15,"mx":0,"mz":-1,"frames":45,"dt":0.03333333333333333,"end":{"x":7.6,"z":53.4,"swim":false,"wade":false,"hit":0}},
 {"name":"over the bridge","x":36,"z":0,"sprint":false,"ride":false,"t":0,"mx":1,"mz":0,"frames":90,"dt":0.03333333333333333,"end":{"x":48.36,"z":0,"swim":false,"wade":false,"hit":0}},

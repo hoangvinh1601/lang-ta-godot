@@ -53,7 +53,7 @@ func fill(bar: Container) -> void:
 ## What is saved on this device, read again: a game may have paid xu, or everything was wiped.
 func refresh() -> void:
 	life = Life.load_life(view.data); xu.text = "%d xu" % life.xu; panel.visible = false; _soon.clear(); _tick = 0.0
-	view.places.mark_houses(life.route.left if life.route else []); Life.save(life)
+	_send(); Life.save(life)
 
 
 func _save() -> void:
@@ -118,7 +118,7 @@ func _process(dt: float) -> void:
 		act.text = Keys.words(_label(_target))
 	_tick -= dt
 	if _tick <= 0.0: # the garden and pebble piles change with the clock
-		_tick = 1.0; next.text = Jobs.next_step(view.data, life)
+		_tick = 1.0; _send()
 		var now := Life.now()
 		view.places.set_home({"building": "building", "yours": "built"}.get(Jobs.house_at(view.data, life, "build", now), "none"))
 		_settle(now)
@@ -129,6 +129,16 @@ func _process(dt: float) -> void:
 				view.places.show_plot(sp.id, st.get("seed", ""), k)
 			elif sp.kind in ["pile", "big"] and view.places.pile_nodes.has(sp.id):
 				view.places.pile_nodes[sp.id].visible = Life.stone_wait(life, sp, now) == 0.0
+
+
+## The line that says what to do next, and a gem over every place you are sent to: there, and on your paper round.
+func _send() -> void:
+	var D: Dictionary = view.data; var step := Jobs.next_step(D, life); next.text = step.text; var out := []
+	if life.route: for h in D.HOUSES: if h.id in life.route.left: out.append({"x": h.x, "z": h.z, "y": 7.0})
+	for n in D.NPCS: if n.id == step.at: out.append({"who": n, "y": 3.1})
+	for s in D.SPOTS: if s.id == step.at: out.append({"x": s.x, "z": s.z, "y": 3.4})
+	if step.at == "home" and not view.home.is_empty(): out.append({"x": view.home.P.x, "z": view.home.P.z, "y": 7.0})
+	view.places.send(out)
 
 
 func _talk_label(n: Dictionary) -> String:
@@ -199,7 +209,7 @@ func do_act() -> void:
 		var r := Jobs.deliver(life, _target.house.id)
 		if r.ok:
 			view.folk.say("me", "Giao xong cả vòng! +5 xu" if r.finished else "Giao báo xong nhà này, +2 xu", 3); prefs.sfx("page", 0.5)
-		view.places.mark_houses(life.route.left if life.route else []); _save(); return
+		_send(); _save(); return
 	var sp: Dictionary = _target.spot; var now := Life.now(); var beside := {"x": view.pos.x, "z": view.pos.z, "rot": atan2(sp.x - view.pos.x, sp.z - view.pos.z)}
 	match sp.kind:
 		"plot":
@@ -235,7 +245,7 @@ func do_act() -> void:
 		"paper":
 			var r := Jobs.start_route(D, life)
 			view.folk.say("me", "Nhận 3 tờ báo, giao tới mấy nhà có biển nhé!" if r.ok else r.reason, 3)
-			if r.ok: view.places.mark_houses(life.route.left)
+			_send()
 			_save()
 		"catch":
 			catch_panel()

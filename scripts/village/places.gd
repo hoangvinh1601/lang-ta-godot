@@ -1,6 +1,7 @@
 extends Node3D
 ## Places with something to do and what moves there: the swing, the bell, the garden gate, garden plots, pebble piles, the
 ## marks over jobs, your building plot. What you do there is in village_ui.gd and jobs.gd.
+const Walk := preload("res://scripts/game/walk.gd")
 const World := preload("res://scripts/village/world.gd")
 const Extras := preload("res://scripts/village/extras.gd")
 const Door := preload("res://scripts/village/door.gd")
@@ -12,13 +13,17 @@ var gates: Array = []
 var plot_nodes := {} # garden plot id -> the plant growing on it
 var pile_nodes := {} # pebble pile id -> its pebbles, hidden while it grows back
 var tied: Node3D     # the buffalo by its signpost
-var _marks := {}     # house id -> a "giao báo" sign
+var sent := []       # where you are sent: [{"x", "z", "y"} or {"who": a villager, "y"}], y being how high the gem hangs
+var _gems: Array[Node3D] = []
 
 
 func _init(village: World, doors: Door, d: Dictionary, paint: ShaderMaterial) -> void: world = village; door = doors; data = d; _paint = paint; _things(); _spots()
 
 
 func tick(t: float) -> void:
+	for i in _gems.size():
+		_gems[i].visible = i < sent.size()
+		if i < sent.size(): var q := spot(sent[i], t); _gems[i].position = Vector3(q.x, sent[i].y, q.y)
 	for e in _marks_over: e[0].rotation.y = t * 2.0; e[0].position.y = e[1] + sin(t * 3.0) * 0.12
 
 
@@ -63,9 +68,9 @@ func set_rented(yours: bool) -> void:
 # --- places to do things: garden plots, fishing spots, pebble piles, jobs -------------------------
 const JOBS := ["plough", "transplant", "ride", "paper", "dance", "catch"]
 var _marks_over: Array = [] # small yellow diamonds that turn over a job or a pile
-func _mark(parent: Node3D, y: float, r: float) -> void:
+func _mark(parent: Node3D, y: float, r: float, c := "#ffd54a") -> void:
 	var m := SphereMesh.new(); m.radius = r; m.height = r * 2; m.radial_segments = 4; m.rings = 1
-	var o := world.group([[world.shape(m, "#ffd54a"), Transform3D.IDENTITY]]); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.position.y = y; parent.add_child(o); _marks_over.append([o, y])
+	var o := world.group([[world.shape(m, c), Transform3D.IDENTITY]]); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.position.y = y; parent.add_child(o); _marks_over.append([o, y])
 
 
 func _spots() -> void:
@@ -102,12 +107,14 @@ func _spots() -> void:
 			plot_nodes[sp.id] = grown
 
 
-## Yellow marks over the houses still waiting for a newspaper.
-func mark_houses(ids: Array) -> void:
-	for k in _marks: _marks_over = _marks_over.filter(func(e): return e[0] != _marks[k].get_child(0)); _marks[k].queue_free()
-	_marks.clear()
-	for h in data.HOUSES:
-		if h.id in ids: var n := Node3D.new(); n.position = Vector3(h.x, 0, h.z); add_child(n); _mark(n, 7.0, 0.6); _marks[h.id] = n
+
+## A gem over every place you are sent to; the map shows the same (minimap.gd).
+func send(list: Array) -> void:
+	sent = list
+	while _gems.size() < list.size(): var n := Node3D.new(); n.visible = false; add_child(n); _mark(n, 0.0, 0.6, "#ffb300"); _gems.append(n)
+
+
+static func spot(m: Dictionary, t: float) -> Vector2: return Walk.npc_pos(m.who, t) if m.has("who") else Vector2(m.x, m.z)
 
 
 ## Draw what grows on a plot: k from 0 (just planted) to 1 (ripe).

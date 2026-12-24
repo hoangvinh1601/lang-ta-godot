@@ -30,7 +30,7 @@ const PROPS = [
   { kind: 'gate', x: 0, z: 58, r: 0 },
   { kind: 'dinh', x: 0, z: -26, r: 6.5 },
   { kind: 'yard', x: 0, z: -10, r: 0, size: 11 },
-  { kind: 'caro-table', x: -4, z: -6.5, r: 0.9 },
+  { kind: 'caro-table', x: -3, z: -6.5, r: 0.9 }, // beside the road: who walks in from the gate meets the first game
   { kind: 'bench', x: 9, z: -6, r: 1.1, rot: -0.6 },
   { kind: 'banyan', x: 24, z: -14, r: 1.7 },
   { kind: 'banyan', x: -13.5, z: 59.5, r: 1.7 }, // cây đa đầu làng, beside the gate
@@ -173,7 +173,7 @@ function insideOf(x, z) {
 
 // Villagers. activity: busy seconds, free seconds; they only chat when free. game: opens that game's modes.
 const NPCS = [
-  { id: 'ti-lem', name: 'Tí Lém', look: { outfit: 'ba-lo', shirt: 0x3fae4f, hat: 'none', hairStyle: 'dinh', mouth: 'ha' }, move: { type: 'still', x: -4, z: -8.5 }, game: 'caro',
+  { id: 'ti-lem', name: 'Tí Lém', look: { outfit: 'ba-lo', shirt: 0x3fae4f, hat: 'none', hairStyle: 'dinh', mouth: 'ha' }, move: { type: 'still', x: -3, z: -8.5 }, game: 'caro',
     lines: ['Ê, làm ván caro không? Chơi bàn giấy hay ra sân đối kháng đều được!'] },
   { id: 'ba-nam', name: 'Bà Năm', look: { body: 'nu', outfit: 'ba-ba', shirt: 0x8e5aa8, hair: 0xdddddd, old: true, hairStyle: 'bui', hat: 'khan', scarf: 0x5b3a6e }, move: { type: 'still', x: 24, z: -9 }, game: 'o-an-quan',
     lines: ['Ngồi xuống gốc đa chơi ô ăn quan với bà nghen cháu!'] },

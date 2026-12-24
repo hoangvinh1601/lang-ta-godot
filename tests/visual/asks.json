@@ -1,0 +1,89 @@
+[
+ {
+  "size": "pc",
+  "name": "tương tác 01 bơi vào gầm cầu",
+  "do": "stand 41 6 180; go z 1.2; snap; close 90 5 1.6 ngang"
+ },
+ {
+  "size": "pc",
+  "name": "tương tác 02 đi qua lan can cầu",
+  "do": "stand 41 0 0; walk 1.5; snap; close 90 5 1.6 ngang"
+ },
+ {
+  "size": "pc",
+  "name": "tương tác 03 cưỡi trâu vào đình",
+  "do": "stand 0 -10 180; ride 1; wait 0.5; walk 3; wait 0.5; snap"
+ },
+ {
+  "size": "pc",
+  "name": "tương tác 04 cưỡi trâu vào nhà",
+  "do": "door 15 -57; ride 1; wait 0.3; walk 2.2; wait 0.6; snap"
+ },
+ {
+  "size": "pc",
+  "name": "tương tác 05 cưỡi trâu lên sân khấu",
+  "do": "stand 55 16.5 180; ride 1; wait 0.3; walk 2; snap; close 60 6 2.4 ngang"
+ },
+ {
+  "size": "pc",
+  "name": "tương tác 06 bơi thẳng tới thuyền",
+  "do": "stand 41 -14 0; walk 4; snap; close 90 5 1.6 ngang"
+ },
+ {
+  "size": "pc",
+  "name": "tương tác 07 đứng dậy khỏi thuyền",
+  "do": "stand 42.6 -8 235; act; wait 1; snap 1 đang ngồi; act; wait 0.05; snap 2 khung kế; wait 0.5; snap 3 sau nửa giây; act; wait 1; walk 0.4; snap 4 đang ngồi mà bấm đi"
+ },
+ {
+  "size": "pc",
+  "name": "tương tác 08 nhảy rồi leo dừa",
+  "do": "stand 45.1 15.8 90; act; wait 6; snap 1 leo thường; close 0 5 1 leo thường, ngang; act; wait 2; stand 45.1 15.8 90; hop; wait 0.3; act; wait 6; snap 2 nhảy rồi leo; close 0 5 1 nhảy rồi leo, ngang"
+ },
+ {
+  "size": "pc",
+  "name": "tương tác 09 nhảy rồi ngồi chõng",
+  "do": "stand 6.3 28.4 250; hop; wait 0.25; act; wait 1.5; snap; close 90 4 1.4 ngang"
+ },
+ {
+  "size": "pc",
+  "name": "tương tác 10 đang bơi bấm Câu cá",
+  "do": "stand 38.4 24.6 270; wait 0.3; snap 1 trước khi bấm; act; wait 1; snap 2 sau 1 giây; close 60 5 1.8 gần"
+ },
+ {
+  "size": "pc",
+  "name": "tương tác 11 lội ao",
+  "do": "stand 4 -44 0; snap 1; close 90 4 1.2 1 ngang; stand 22 -40 0; snap 2; close 90 4 1.2 2 ngang"
+ },
+ {
+  "size": "pc",
+  "name": "tương tác 12 bơi khi mặc áo dài, nón quai thao",
+  "do": "stand 36.5 24 90; walk 1.8; snap 1 giữa sông; close 45 4 1.6 1 gần; look 37.4 0.4 24 230 4 1.8 2 chỗ để đồ trên bờ cũ; go x 45; wait 0.3; snap 3 lên bờ bên kia; close 200 4 1.6 3 gần",
+  "avatar": {
+   "name": "Lan",
+   "outfit": "ao-dai",
+   "shirt": 16777215,
+   "hat": "quai-thao",
+   "hairStyle": "dai"
+  }
+ },
+ {
+  "size": "pc",
+  "name": "tương tác 13 đứng chặn đường Chú Tư",
+  "do": "stand 20 0 90; meet chu-tu 1.6; snap 1 lúc tới; close 0 5 1.8 1 ngang; wait 2; snap 2 sau 2 giây; close 0 5 1.8 2 ngang"
+ },
+ {
+  "size": "pc",
+  "name": "tương tác 16 luống rau sau khi giẫm",
+  "do": "stand -6.1 40.3 0; walk 1; wait 0.2; stand -6.1 46 0; look -6.1 0.3 42.8 20 2.6 2.6 1 vừa giẫm; wait 45; look -6.1 0.3 42.8 20 2.6 2.6 2 sau 45 giây"
+ },
+ {
+  "size": "pc",
+  "name": "tương tác 17 tải lại lúc đang trên cây",
+  "do": "stand 45.1 15.8 90; act; wait 4; snap 1 trên cây; reload; snap 2 vừa tải lại; enter; wait 1; snap 3 vào lại làng"
+ },
+ {
+  "size": "pc",
+  "name": "tương tác 18 bơi sát mạn thuyền",
+  "do": "stand 39.1 -6 180; walk 1.2; snap; close 90 5 1.6 ngang"
+ }
+]

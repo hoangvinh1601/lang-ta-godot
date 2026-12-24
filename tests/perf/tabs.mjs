@@ -23,16 +23,16 @@ const life = (page) => page.evaluate(async () => {
   const db = await new Promise((ok) => { const q = indexedDB.open('/userfs'); q.onsuccess = () => ok(q.result); }), all = db.transaction('FILE_DATA').objectStore('FILE_DATA'), ask = (q) => new Promise((ok) => { q.onsuccess = () => ok(q.result); });
   const key = (await ask(all.getAllKeys())).find((k) => k.endsWith('/life.json')); return key ? JSON.parse(new TextDecoder().decode((await ask(all.get(key))).contents)) : null;
 });
-const paper = async (page) => { await hold(page, 's', 1.9); await hold(page, 'a', 0.8); for (let i = 0; i < 6 && !(await life(page))?.route; i++) { await page.keyboard.press('e'); await run(page, 0.3); await page.waitForTimeout(200); await hold(page, 'a', 0.12); } };
+const whole = async (page) => { for (const p of R.games['Kéo co'].open) await click(page, p); for (let i = 0; i < 16 && !(await life(page))?.played; i++) { await run(page, 5); await page.waitForTimeout(200); } }; // a match to its end, which the save counts: it ends by itself, nobody has to find the way anywhere
 const match = async (page) => { const way = R.games['Caro giấy']; for (const p of way.open) await click(page, p); await click(page, way.close); await page.waitForTimeout(400); await run(page, 0.5); await page.waitForTimeout(400); }; // in and out of a game: the village reads its save and writes it
 const fresh = async () => { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); return ctx; };
 const front = async (page) => { await page.waitForSelector('.guard'); await page.click('.guard button'); }; // the one that rests says so, and goes on at a press
 
 { const ctx = await fresh(), a = await tab(ctx); await a.evaluate(() => { window.same = true; });
   const b = await tab(ctx); await front(a); is(await a.evaluate(() => window.same === true), true, 'thẻ kia chưa chơi gì: thẻ này chạy tiếp, không mở lại');
-  await front(b); await paper(b); is((await life(b)).route?.left.length, 3, 'thẻ hai nhận 3 tờ báo'); await b.close(); // at once: nothing may still be on its way
+  await front(b); await whole(b); is((await life(b)).played, 1, 'thẻ hai chơi hết một ván'); await b.close(); // at once: nothing may still be on its way
   await front(a); for (let i = 0; i < 60 && (await a.evaluate(() => window.same === true).catch(() => true)); i++) await a.waitForTimeout(100); await into(a); await match(a); // it opens again by itself, or (the fault) goes on as it was
-  is((await life(a)).route?.left.length, 3, 'về thẻ một, vào trò rồi ra: 3 tờ báo còn nguyên'); await ctx.close(); }
+  is((await life(a)).played, 1, 'về thẻ một, vào trò rồi ra: ván đã chơi còn nguyên'); await ctx.close(); }
 { const ctx = await fresh(), a = await tab(ctx); // as a version before 0.19 left it: files in Godot's own store, nothing on the page
   await a.evaluate(async () => {
     localStorage.clear(); const db = await new Promise((ok) => { const q = indexedDB.open('/userfs'); q.onsuccess = () => ok(q.result); }), t = db.transaction('FILE_DATA', 'readwrite'), all = t.objectStore('FILE_DATA'), at = '/userfs/godot/app_userdata/Làng Ta'.split('/');

@@ -24,7 +24,7 @@ func _row(what: String) -> Dictionary:
 func _sfx(kind: String, loud: float) -> void: if _village.prefs: _village.prefs.sfx(kind, loud)
 
 
-## One comes at a time, the drummer first, so a game never stops for it.
+## One comes at a time, the drummer first and not before the game stands, so a game never stops for it.
 func _come() -> void:
 	var i := _seats.size() if _fans.is_empty() else _fans.size() - 1; var beats := i == _seats.size(); var at: Array = _drum if beats else _seats[i]; var team := 0 if beats else 1 if i < _seats.size() / 2 else 2
 	var n: Dictionary = _village.data.NPCS.filter(func(q): return q.id == (ids[-1] if beats else ids[i]))[0]
@@ -57,7 +57,7 @@ func _shout(who: Node3D, text: String, loud: bool) -> void:
 
 ## most: how many the machine can show; cam: the camera, so that their words stay inside the window, below its lines at the top.
 func tick(dt: float, most: int, cam: Camera3D, top := 0.0) -> void:
-	_t += dt; if _fans.size() < mini(most, _seats.size() + 1): _come()
+	var stands := _t > 0.0; _t += dt; if stands and _fans.size() < mini(most, _seats.size() + 1): _come()
 	if _strokes > 0 and _t >= _next: _sfx("drum", 0.4); _strokes -= 1; _next = _t + 0.32
 	for k in _fans.size():
 		var f: Dictionary = _fans[k]; f.c.visible = k < most; if not f.c.visible: continue

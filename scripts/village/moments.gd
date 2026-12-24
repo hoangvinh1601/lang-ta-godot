@@ -56,7 +56,8 @@ func happen(what: String, me: Dictionary, t: float, more := -1, only := "") -> v
 
 func _in_view(at: Vector3) -> bool:
 	var cam := get_viewport().get_camera_3d()
-	return cam == null or door.room >= 0 or not cam.is_position_behind(at) and absf(cam.unproject_position(at).x / get_viewport().get_visible_rect().size.x - 0.5) < 0.55
+	if cam == null or door.room >= 0: return true
+	var p := cam.unproject_position(at) / get_viewport().get_visible_rect().size; return not cam.is_position_behind(at) and absf(p.x - 0.5) < 0.55 and p.y < 1.0
 
 
 func heard(kind: String, at: Vector3) -> void:

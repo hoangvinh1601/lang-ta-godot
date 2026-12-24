@@ -62,4 +62,4 @@ const got = { draws: at('draws', 1), tris: Math.round(walk[Math.floor(walk.lengt
 await browser.close(); server.close();
 let bad = errors.length > 0; for (const e of errors) console.log('ERROR', e);
 for (const k in got) { const over = got[k] > BUDGET[k]; bad ||= over; console.log(`${over ? 'FAIL' : 'ok  '} ${k}: ${got[k]} (at most ${BUDGET[k]})`); }
-console.log(`${play.length} frames of play at level ${LEVEL}`); process.exit(bad || play.length < 15 ? 1 : 0);
+console.log(`${play.length} frames of play at level ${LEVEL}; draws: half of them ${at('draws', 0.5)}, most ${at('draws', 0.95)}, the five heaviest ${play.map((f) => f.draws).sort((a, b) => b - a).slice(0, 5)}`); process.exit(bad || play.length < 15 ? 1 : 0);

@@ -112,11 +112,11 @@ func t_dân_làng_rảnh_quay_lại_nhìn_mình() -> void:
 	await open({}); var v = main.village_node; var Walk = load("res://scripts/game/walk.gd"); var away := []; var astray := []
 	for e in v.folk.npcs:
 		var at: Vector2 = Walk.npc_pos(e.n, v.folk.t); await stand(at.x + 20.0, at.y); at = Walk.npc_pos(e.n, v.folk.t); var own: float = Walk.npc_at(e.n, v.folk.t).z; var next: Vector2 = Walk.npc_pos(e.n, v.folk.t + 0.02) - at
-		if absf(angle_difference(e.body.rotation.y, own)) > 0.1 or (next.length() > 0.001 and absf(angle_difference(own, atan2(next.x, next.y))) > 0.1): astray.append(e.n.id)
+		if absf(angle_difference(e.body.rotation.y + e.body.get_child(0).rotation.y, own)) > 0.1 or (next.length() > 0.001 and absf(angle_difference(own, atan2(next.x, next.y))) > 0.1): astray.append(e.n.id)
 		if Walk.activity(e.n, v.folk.t).busy or e.n.move.type != "still": continue
 		for a in [0.0, 2.0, 4.0]:
 			await stand(at.x + sin(a) * 2.6, at.y + cos(a) * 2.6); if Walk.activity(e.n, v.folk.t).busy: break
-			if absf(angle_difference(e.body.rotation.y, atan2(v.pos.x - e.body.position.x, v.pos.z - e.body.position.z))) > 0.2: away.append(e.n.id); break
+			if absf(angle_difference(e.body.rotation.y + e.body.get_child(0).rotation.y, atan2(v.pos.x - e.body.position.x, v.pos.z - e.body.position.z))) > 0.2: away.append(e.n.id); break
 	is_so([away, astray], [[], []], "ai quay lưng lúc mình tới, ai quay sai lúc không có mình")
 
 func t_lời_nói_tự_tắt_cả_khi_vào_nhà() -> void:

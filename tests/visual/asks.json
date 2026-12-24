@@ -1,0 +1,600 @@
+[
+{
+"size": "pc",
+"name": "tương tác 01 bơi vào gầm cầu",
+"do": "stand 41 6 180; go z 1.2; snap; close 90 5 1.6 ngang"
+},
+{
+"size": "pc",
+"name": "tương tác 02 đi qua lan can cầu",
+"do": "stand 41 0 0; go z 3; snap; close 90 5 1.6 ngang"
+},
+{
+"size": "pc",
+"name": "tương tác 03 cưỡi trâu vào đình",
+"do": "stand 0 -10 180; ride 1; wait 0.5; go z -25; wait 0.5; snap"
+},
+{
+"size": "pc",
+"name": "tương tác 04 cưỡi trâu vào nhà",
+"do": "door 15 -57; ride 1; wait 0.3; walk 2.2; wait 0.6; snap"
+},
+{
+"size": "pc",
+"name": "tương tác 05 cưỡi trâu lên sân khấu",
+"do": "stand 55 16.5 180; ride 1; wait 0.3; go z 10.7; snap; close 60 6 2.4 ngang"
+},
+{
+"size": "pc",
+"name": "tương tác 06 bơi thẳng tới thuyền",
+"do": "stand 41 -14 0; walk 4; snap; close 90 5 1.6 ngang"
+},
+{
+"size": "pc",
+"name": "tương tác 07 đứng dậy khỏi thuyền",
+"do": "stand 42.6 -8 235; act; wait 1; snap 1 đang ngồi; act; wait 0.05; snap 2 khung kế; wait 0.5; snap 3 sau nửa giây"
+},
+{
+"size": "pc",
+"name": "tương tác 08 nhảy rồi leo dừa",
+"do": "stand 45.1 15.8 90; act; wait 6; snap 1 leo thường; close 0 5 1 leo thường, ngang; act; wait 2; stand 45.1 15.8 90; hop; wait 0.3; act; wait 6; snap 2 nhảy rồi leo; close 0 5 1 nhảy rồi leo, ngang"
+},
+{
+"size": "pc",
+"name": "tương tác 09 nhảy rồi ngồi chõng",
+"do": "stand 6.3 28.4 250; hop; wait 0.25; act; wait 1.5; snap; close 90 4 1.4 ngang"
+},
+{
+"size": "pc",
+"name": "tương tác 10 đang bơi bấm Câu cá",
+"do": "stand 38.4 24.6 270; wait 0.3; snap 1 trước khi bấm; act; wait 1; snap 2 sau 1 giây; close 60 5 1.8 gần"
+},
+{
+"size": "pc",
+"name": "tương tác 11 lội ao",
+"do": "stand 4 -44 0; snap 1; close 90 4 1.2 1 ngang; stand 22 -40 0; snap 2; close 90 4 1.2 2 ngang"
+},
+{
+"size": "pc",
+"name": "tương tác 12 bơi khi mặc áo dài, nón quai thao",
+"do": "stand 36.5 24 90; walk 1.8; snap 1 giữa sông; close 45 4 1.6 1 gần; look 37.4 0.4 24 230 4 1.8 2 chỗ để đồ trên bờ cũ; go x 45; wait 0.3; snap 3 lên bờ bên kia; close 200 4 1.6 3 gần",
+"avatar": {
+"name": "Lan",
+"outfit": "ao-dai",
+"shirt": 16777215,
+"hat": "quai-thao",
+"hairStyle": "dai"
+}
+},
+{
+"size": "pc",
+"name": "tương tác 13 đứng chặn đường Chú Tư",
+"do": "stand 20 0 90; meet chu-tu 1.6; snap 1 lúc tới; close 0 5 1.8 1 ngang; wait 2; snap 2 sau 2 giây; close 0 5 1.8 2 ngang"
+},
+{
+"size": "pc",
+"name": "tương tác 16 luống rau sau khi giẫm",
+"do": "stand -6.1 40.3 0; walk 1; wait 0.2; stand -6.1 46 0; look -6.1 0.3 42.8 20 2.6 2.6 1 vừa giẫm; wait 45; look -6.1 0.3 42.8 20 2.6 2.6 2 sau 45 giây"
+},
+{
+"size": "pc",
+"name": "tương tác 17 tải lại lúc đang trên cây",
+"do": "stand 45.1 15.8 90; act; wait 4; snap 1 trên cây; reload; snap 2 vừa tải lại; enter; wait 1; snap 3 vào lại làng"
+},
+{
+"size": "pc",
+"name": "bản đồ 01 cờ trước trường, mặt trước",
+"do": "stand -16.8 46 200; look -20.3 3.5 41 0 8 1"
+},
+{
+"size": "pc",
+"name": "bản đồ 02 cờ trước trường, mặt sau",
+"do": "stand -16.8 46 200; look -20.3 3.5 41 180 8 1"
+},
+{
+"size": "pc",
+"name": "bản đồ 03 lầu chuông, từ trước",
+"do": "stand 34.5 -28 200; look 31 2.4 -33 0 6 0.2"
+},
+{
+"size": "pc",
+"name": "bản đồ 04 lầu chuông, từ bên",
+"do": "stand 34.5 -28 200; look 31 2.4 -33 90 6 0.2"
+},
+{
+"size": "pc",
+"name": "bản đồ 05 lầu chuông, từ góc",
+"do": "stand 34.5 -28 200; look 31 2.4 -33 45 7 2.5"
+},
+{
+"size": "pc",
+"name": "bản đồ 06 giá nón",
+"do": "stand 80.5 -3 200; look 77 0.6 -8 0 6 0.7"
+},
+{
+"size": "pc",
+"name": "bản đồ 07 sạp tranh",
+"do": "stand 80.5 13 200; look 77 0.6 8 180 6 0.7"
+},
+{
+"size": "pc",
+"name": "bản đồ 08 thư pháp",
+"do": "stand 69.5 -3 200; look 66 0.6 -8 0 6 0.7"
+},
+{
+"size": "pc",
+"name": "bản đồ 09 quầy code",
+"do": "stand 69.5 13 200; look 66 0.6 8 180 6 0.7"
+},
+{
+"size": "pc",
+"name": "bản đồ 10 bàn xoay gốm",
+"do": "stand 54.5 -0.5 200; look 51 0.5 -5.5 60 5 0.7"
+},
+{
+"size": "pc",
+"name": "bản đồ 11 đất xây nhà",
+"do": "stand -24 -6 222; wait 1; snap"
+},
+{
+"size": "pc",
+"name": "bản đồ 12 lò gốm",
+"do": "stand 60 -19 332; wait 1; snap"
+},
+{
+"size": "pc",
+"name": "bản đồ 13 đầu đường tây",
+"do": "stand -33 0 270; wait 1; snap"
+},
+{
+"size": "pc",
+"name": "bản đồ 14 sau đình",
+"do": "stand -3 -31 60; wait 1; snap"
+},
+{
+"size": "pc",
+"name": "bản đồ 15 cạnh sân khấu",
+"do": "stand 60 8 120; wait 1; snap"
+},
+{
+"size": "pc",
+"name": "bản đồ 16 sau đình 2",
+"do": "stand -2 -30 60; wait 1; snap"
+},
+{
+"size": "pc",
+"name": "bản đồ 17 cạnh đình",
+"do": "stand -6 -24 0; wait 1; snap"
+},
+{
+"size": "pc",
+"name": "bản đồ 18 cạnh đình, quay lại",
+"do": "stand -6 -24 180; wait 1; snap"
+},
+{
+"size": "pc",
+"name": "bản đồ 19 nhà đã xây",
+"do": "stand -24 -6 222; wait 1; snap; stand -31 -4 180; wait 1; snap trước cửa",
+"life": {
+"xu": 50,
+"bag": {},
+"home": {
+"kind": "built",
+"at": 0,
+"decor": {}
+}
+}
+},
+{
+"size": "pc",
+"name": "bản đồ 20 đi ngang tường hồi đình",
+"do": "stand 6 -31.5 270; burst 3"
+},
+{
+"size": "pc",
+"name": "bản đồ 21 đi ngang nhà ngói",
+"do": "stand -14.5 8.6 0; burst 3"
+},
+{
+"size": "pc",
+"name": "bản đồ 22 đi ngang miếu",
+"do": "stand -56 61 90; burst 3"
+},
+{
+"size": "pc",
+"name": "bản đồ 23 luống rau cạnh nhà",
+"do": "beds"
+},
+{
+"size": "pc",
+"name": "bản đồ 24 đầu và khăn ba-nam",
+"do": "beside ba-nam 0; npc ba-nam 0 1.7 1.7 trước; npc ba-nam 90 1.7 1.7 bên; npc ba-nam 180 1.7 1.7 sau"
+},
+{
+"size": "pc",
+"name": "bản đồ 24 đầu và khăn ba-ba",
+"do": "beside ba-ba 0; npc ba-ba 0 1.7 1.7 trước; npc ba-ba 90 1.7 1.7 bên; npc ba-ba 180 1.7 1.7 sau"
+},
+{
+"size": "pc",
+"name": "bản đồ 24 đầu và khăn ba-sau",
+"do": "beside ba-sau 0; npc ba-sau 0 1.7 1.7 trước; npc ba-sau 90 1.7 1.7 bên; npc ba-sau 180 1.7 1.7 sau"
+},
+{
+"size": "pc",
+"name": "bản đồ 25 múa trên sân khấu",
+"do": "stand 55 11.4 180; act; wait 2.5; snap"
+},
+{
+"size": "doc",
+"name": "bản đồ 26 dân làng nói ở mép hình",
+"do": "beside ong-do 28; wait 0.7; snap bên trái; stand 0 30 0; wait 4; beside ba-sau -28; wait 0.7; snap bên phải"
+},
+{
+"size": "doc",
+"name": "bản đồ 27 chạy và nhảy",
+"do": "stand 0 38 180; race 1; snap đang chạy; hop; wait 0.25; snap đang nhảy"
+},
+{
+"size": "ngang",
+"name": "bản đồ 26 dân làng nói ở mép hình",
+"do": "beside ong-do 28; wait 0.7; snap bên trái; stand 0 30 0; wait 4; beside ba-sau -28; wait 0.7; snap bên phải"
+},
+{
+"size": "ngang",
+"name": "bản đồ 27 chạy và nhảy",
+"do": "stand 0 38 180; race 1; snap đang chạy; hop; wait 0.25; snap đang nhảy"
+},
+{
+"size": "pc",
+"name": "bản đồ 28 trong nhà 1",
+"do": "room house 0"
+},
+{
+"size": "pc",
+"name": "bản đồ 28 trong nhà 2",
+"do": "room house 5"
+},
+{
+"size": "pc",
+"name": "bản đồ 28 trong đình",
+"do": "room dinh 0"
+},
+{
+"size": "pc",
+"name": "bản đồ 28 trong trường",
+"do": "room school 0"
+},
+{
+"size": "pc",
+"name": "việc kiếm xu",
+"do": "spot fish; act; wait 1.8; snap câu cá; wait 6; spot catch; act; wait 1.5; snap bắt cá; wait 8; spot plough; act; wait 2.5; snap cày; wait 8; spot transplant; act; wait 2.5; snap cấy; wait 8; spot paper; act; wait 1; snap nhận báo; stand 52 25 0; act; wait 2.5; snap hái xoài"
+},
+{
+"size": "pc",
+"name": "màn hình tạo nhân vật 1 ba-ba la ngan",
+"do": "panel creator; wait 0.5; snap",
+"avatar": {
+"name": "Lan",
+"outfit": "ba-ba",
+"hat": "la",
+"hairStyle": "ngan",
+"shirt": 15420221
+}
+},
+{
+"size": "pc",
+"name": "màn hình tạo nhân vật 2 ao-dai quai-thao dai",
+"do": "panel creator; wait 0.5; snap",
+"avatar": {
+"name": "Lan",
+"outfit": "ao-dai",
+"hat": "quai-thao",
+"hairStyle": "dai",
+"shirt": 16777215
+}
+},
+{
+"size": "pc",
+"name": "màn hình tạo nhân vật 3 tu-than quai-thao bui",
+"do": "panel creator; wait 0.5; snap",
+"avatar": {
+"name": "Lan",
+"outfit": "tu-than",
+"hat": "quai-thao",
+"hairStyle": "bui",
+"shirt": 9055832
+}
+},
+{
+"size": "pc",
+"name": "màn hình tạo nhân vật 4 ba-ba khan bim",
+"do": "panel creator; wait 0.5; snap",
+"avatar": {
+"name": "Lan",
+"outfit": "ba-ba",
+"hat": "khan",
+"hairStyle": "bim",
+"shirt": 5999305
+}
+},
+{
+"size": "pc",
+"name": "màn hình tạo nhân vật 5 ba-ba coi ngan",
+"do": "panel creator; wait 0.5; snap",
+"avatar": {
+"name": "Lan",
+"outfit": "ba-ba",
+"hat": "coi",
+"hairStyle": "ngan",
+"shirt": 4886745
+}
+},
+{
+"size": "pc",
+"name": "màn hình tạo nhân vật 6 ao-dai khan bui",
+"do": "panel creator; wait 0.5; snap",
+"avatar": {
+"name": "Lan",
+"outfit": "ao-dai",
+"hat": "khan",
+"hairStyle": "bui",
+"shirt": 15641480
+}
+},
+{
+"size": "pc",
+"name": "màn hình túi đồ đầy",
+"do": "panel bag; snap",
+"life": {
+"xu": 345,
+"bag": {
+"hat-rau": 3,
+"hat-bi": 3,
+"rau-muong": 3,
+"bi-do": 3,
+"ca-ro": 3,
+"ca-tre": 3,
+"ca-loc": 3,
+"banh-bo": 3,
+"soi": 3,
+"da-quan": 3,
+"trai-xoai": 3,
+"bao": 3,
+"ban-ghe": 3,
+"chong-tre": 3,
+"ban-tho": 3,
+"tranh-dong-ho": 3,
+"binh-hoa": 3,
+"den-dau": 3
+}
+}
+},
+{
+"size": "pc",
+"name": "màn hình túi đồ trống",
+"do": "panel bag; snap",
+"life": {
+"xu": 0,
+"bag": {}
+}
+},
+{
+"size": "doc",
+"name": "màn hình tạo nhân vật 1 ba-ba la ngan",
+"do": "panel creator; wait 0.5; snap",
+"avatar": {
+"name": "Lan",
+"outfit": "ba-ba",
+"hat": "la",
+"hairStyle": "ngan",
+"shirt": 15420221
+}
+},
+{
+"size": "doc",
+"name": "màn hình tạo nhân vật 2 ao-dai quai-thao dai",
+"do": "panel creator; wait 0.5; snap",
+"avatar": {
+"name": "Lan",
+"outfit": "ao-dai",
+"hat": "quai-thao",
+"hairStyle": "dai",
+"shirt": 16777215
+}
+},
+{
+"size": "doc",
+"name": "màn hình tạo nhân vật 3 tu-than quai-thao bui",
+"do": "panel creator; wait 0.5; snap",
+"avatar": {
+"name": "Lan",
+"outfit": "tu-than",
+"hat": "quai-thao",
+"hairStyle": "bui",
+"shirt": 9055832
+}
+},
+{
+"size": "doc",
+"name": "màn hình tạo nhân vật 4 ba-ba khan bim",
+"do": "panel creator; wait 0.5; snap",
+"avatar": {
+"name": "Lan",
+"outfit": "ba-ba",
+"hat": "khan",
+"hairStyle": "bim",
+"shirt": 5999305
+}
+},
+{
+"size": "doc",
+"name": "màn hình tạo nhân vật 5 ba-ba coi ngan",
+"do": "panel creator; wait 0.5; snap",
+"avatar": {
+"name": "Lan",
+"outfit": "ba-ba",
+"hat": "coi",
+"hairStyle": "ngan",
+"shirt": 4886745
+}
+},
+{
+"size": "doc",
+"name": "màn hình tạo nhân vật 6 ao-dai khan bui",
+"do": "panel creator; wait 0.5; snap",
+"avatar": {
+"name": "Lan",
+"outfit": "ao-dai",
+"hat": "khan",
+"hairStyle": "bui",
+"shirt": 15641480
+}
+},
+{
+"size": "doc",
+"name": "màn hình túi đồ đầy",
+"do": "panel bag; snap",
+"life": {
+"xu": 345,
+"bag": {
+"hat-rau": 3,
+"hat-bi": 3,
+"rau-muong": 3,
+"bi-do": 3,
+"ca-ro": 3,
+"ca-tre": 3,
+"ca-loc": 3,
+"banh-bo": 3,
+"soi": 3,
+"da-quan": 3,
+"trai-xoai": 3,
+"bao": 3,
+"ban-ghe": 3,
+"chong-tre": 3,
+"ban-tho": 3,
+"tranh-dong-ho": 3,
+"binh-hoa": 3,
+"den-dau": 3
+}
+}
+},
+{
+"size": "doc",
+"name": "màn hình túi đồ trống",
+"do": "panel bag; snap",
+"life": {
+"xu": 0,
+"bag": {}
+}
+},
+{
+"size": "ngang",
+"name": "màn hình tạo nhân vật 1 ba-ba la ngan",
+"do": "panel creator; wait 0.5; snap",
+"avatar": {
+"name": "Lan",
+"outfit": "ba-ba",
+"hat": "la",
+"hairStyle": "ngan",
+"shirt": 15420221
+}
+},
+{
+"size": "ngang",
+"name": "màn hình tạo nhân vật 2 ao-dai quai-thao dai",
+"do": "panel creator; wait 0.5; snap",
+"avatar": {
+"name": "Lan",
+"outfit": "ao-dai",
+"hat": "quai-thao",
+"hairStyle": "dai",
+"shirt": 16777215
+}
+},
+{
+"size": "ngang",
+"name": "màn hình tạo nhân vật 3 tu-than quai-thao bui",
+"do": "panel creator; wait 0.5; snap",
+"avatar": {
+"name": "Lan",
+"outfit": "tu-than",
+"hat": "quai-thao",
+"hairStyle": "bui",
+"shirt": 9055832
+}
+},
+{
+"size": "ngang",
+"name": "màn hình tạo nhân vật 4 ba-ba khan bim",
+"do": "panel creator; wait 0.5; snap",
+"avatar": {
+"name": "Lan",
+"outfit": "ba-ba",
+"hat": "khan",
+"hairStyle": "bim",
+"shirt": 5999305
+}
+},
+{
+"size": "ngang",
+"name": "màn hình tạo nhân vật 5 ba-ba coi ngan",
+"do": "panel creator; wait 0.5; snap",
+"avatar": {
+"name": "Lan",
+"outfit": "ba-ba",
+"hat": "coi",
+"hairStyle": "ngan",
+"shirt": 4886745
+}
+},
+{
+"size": "ngang",
+"name": "màn hình tạo nhân vật 6 ao-dai khan bui",
+"do": "panel creator; wait 0.5; snap",
+"avatar": {
+"name": "Lan",
+"outfit": "ao-dai",
+"hat": "khan",
+"hairStyle": "bui",
+"shirt": 15641480
+}
+},
+{
+"size": "ngang",
+"name": "màn hình túi đồ đầy",
+"do": "panel bag; snap",
+"life": {
+"xu": 345,
+"bag": {
+"hat-rau": 3,
+"hat-bi": 3,
+"rau-muong": 3,
+"bi-do": 3,
+"ca-ro": 3,
+"ca-tre": 3,
+"ca-loc": 3,
+"banh-bo": 3,
+"soi": 3,
+"da-quan": 3,
+"trai-xoai": 3,
+"bao": 3,
+"ban-ghe": 3,
+"chong-tre": 3,
+"ban-tho": 3,
+"tranh-dong-ho": 3,
+"binh-hoa": 3,
+"den-dau": 3
+}
+}
+},
+{
+"size": "ngang",
+"name": "màn hình túi đồ trống",
+"do": "panel bag; snap",
+"life": {
+"xu": 0,
+"bag": {}
+}
+}
+]

@@ -139,3 +139,137 @@ func r_chains() -> void:
 	main = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate(); root.add_child(main); v = main.village_node
 	while v == null or not v.open: await process_frame; v = main.village_node
 	await process_frame; await snap(n + "2 vừa mở lại"); main.village_screen.enter(); await run(30); await snap(n + "3 vào lại làng")
+
+
+# ---- what the test groups asked for besides ---- asks.json, the same list as the web build's: a few small commands, one after another
+func window_name() -> String: var s := root.get_visible_rect().size; return "doc" if s.y > s.x else "ngang" if s.y < 500 else "pc"
+func save_as(file: String, what: Variant) -> void: var f := FileAccess.open("user://%s.json" % file, FileAccess.WRITE); f.store_string(JSON.stringify(what)); f.close()
+func villager(id: String) -> Dictionary: return v.folk.npcs.filter(func(e): return e.n.id == id)[0]
+
+
+func anew(enter := true) -> void:
+	main.queue_free(); await process_frame; await process_frame
+	main = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate(); root.add_child(main); v = main.village_node
+	while v == null or not v.open:
+		await process_frame; v = main.village_node
+		if main.prefs: main.prefs.set_process(false)
+	await process_frame; hud = main.find_child("hud", true, false)
+	if enter: main.village_screen.enter(); v.first_steps.emit(); await run(40)
+
+
+func r_asks() -> void:
+	var tag := window_name(); var key := ""; var usual: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/visual/life.json"))
+	for q in JSON.parse_string(FileAccess.get_file_as_string("res://tests/visual/asks.json")):
+		if q.size != tag or not mine(): continue
+		var of_it := JSON.stringify([q.get("avatar"), q.get("life")])
+		if of_it != key: key = of_it; save_as("avatar", q.get("avatar", {})); save_as("life", q.get("life", usual)); await anew()
+		var name: String = ("" if tag == "pc" else tag + " ") + q.name
+		for c: String in q.do.split("; "): await ask(name, c.split(" "))
+		v.set_riding(false)
+	if tag == "pc" and mine(): await space_after("chuột", false); await space_after("mũi tên", true)
+
+
+func ask(name: String, w: PackedStringArray) -> void:
+	var label := func(n: int) -> String: return " ".join(PackedStringArray([name]) + w.slice(n)); var f := func(i: int) -> float: return float(w[i])
+	match w[0]:
+		"stand":
+			var up: bool = v.riding; await stand(f.call(1), f.call(2), deg_to_rad(f.call(3))); await run(25)
+			if up: v.set_riding(true)
+		"wait": await run(maxi(1, int(f.call(1) * 30)))
+		"walk": await walk_on(int(f.call(1) * 30))
+		"race": v.race = true; await walk_on(int(f.call(1) * 30)); v.race = false
+		"snap": await snap(label.call(1))
+		"act": hud.do_act(); await run(1)
+		"hop": v.hop(); await run(1)
+		"ride": v.set_riding(w[1] == "1")
+		"go":
+			var at := func() -> float: return v.pos.x if w[1] == "x" else v.pos.z
+			var side := signf(at.call() - f.call(2)); Input.action_press("ui_up")
+			for i in 90: if signf(at.call() - f.call(2)) == side: await run(3)
+			Input.action_release("ui_up"); await run(1)
+		"close": await near(label.call(4), v.player.global_position, v.player.rotation.y + deg_to_rad(f.call(1)), f.call(2), f.call(3))
+		"look": await near(label.call(7), Vector3(f.call(1), f.call(2) - 0.7, f.call(3)), deg_to_rad(f.call(4)), f.call(5), f.call(6) + 0.7)
+		"beside": var p: Vector3 = villager(w[1]).body.position; await stand(p.x + 2.4, p.z + 2.4, atan2(-1, -1) + deg_to_rad(f.call(2)))
+		"npc": var e := villager(w[1]); await near(label.call(5), e.body.global_position + Vector3(0, 0.9, 0), e.body.rotation.y + deg_to_rad(f.call(2)), f.call(3), f.call(4) - 0.9)
+		"spot": var s: Dictionary = v.data.SPOTS.filter(func(p): return p.kind == w[1])[0]; await stand(s.x, s.z, 0.0)
+		"meet": for i in 900: if villager(w[1]).body.position.distance_to(v.pos) > f.call(2): await run(6)
+		"door": var p: Dictionary = of_kind("house").filter(func(h): return Vector2(h.x, h.z).distance_to(Vector2(f.call(1), f.call(2))) < 1.5)[0]; var r: float = p.get("rot", 0.0); await stand(p.x + sin(r) * 5, p.z + cos(r) * 5, r + PI); await run(25)
+		"room":
+			var p: Dictionary = of_kind(w[1])[int(w[2])]
+			for d in [0, 90, 180, 270]: await stand(p.x, p.z, p.get("rot", 0.0) + deg_to_rad(d)); await run(35); await snap("%s hướng %d" % [name, d])
+		"beds":
+			var i := 0
+			for b in v.data.PATCHES:
+				if b.kind != "bed" or b.get("of", -1) < 0 or b.get("plot"): continue
+				var p: Dictionary = v.data.PROPS[int(b.of)]; i += 1; await stand(b.x, b.z, atan2(b.x - p.x, b.z - p.z)); await run(30); await snap("%s %d" % [name, i])
+		"burst":
+			Input.action_press("ui_up"); await run(24)
+			for i in int(w[1]): await process_frame; root.get_texture().get_image().save_png("%s/%s khung %d.png" % [out, name, i + 1])
+			Input.action_release("ui_up")
+		"reload": await anew(false)
+		"enter": main.village_screen.enter(); await run(5)
+		"panel":
+			if w[1] == "bag": hud.bag()
+			else: main.creator()
+			await run(12)
+
+
+## Việc làng opened and shut, then Space: do you jump, or does it open again?
+func space_after(how: String, arrows: bool) -> void:
+	await anew(); await stand(0, 30, PI)
+	for b in main.find_children("*", "Button", true, false): if b.is_visible_in_tree() and b.text.contains("Việc làng"):
+		var at: Vector2 = b.get_global_rect().get_center()
+		for down in [true, false]: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = down; e.position = at; e.global_position = at; Input.parse_input_event(e); await run(3)
+	var opened: bool = hud.panel.visible; hud.panel.visible = false; await run(3)
+	if arrows: for i in 3: for down in [true, false]: hold(KEY_RIGHT, down); await run(2)
+	for down in [true, false]:
+		var e := InputEventKey.new(); e.physical_keycode = KEY_SPACE; e.keycode = KEY_SPACE; e.pressed = down; Input.parse_input_event(e); await run(3)
+	print("PHÍM CÁCH sau %s: bảng mở lúc bấm nút %s, bấm phím cách thì bảng mở lại %s, đang nhảy %s, nút đang được chọn %s" % [how, opened, hud.panel.visible, v.walk.me.air != null, root.gui_get_focus_owner()]); await snap("tương tác 14 phím cách sau " + how)
+
+
+# ---- the games, more of them ----
+func r_more() -> void:
+	var tag := window_name(); var list: Array = {
+		"pc": [["o-an-quan", "trống"], ["o-an-quan", "rải"], ["nem-con", "ném"], ["caro", "mắt"], ["co-ganh", "dạo"], ["nhay-day", "bốn"]],
+		"doc": [["co-ganh", "lật"], ["keo-co", "bốn"], ["nhay-day", "bốn"], ["caro", "giấy"], ["o-an-quan", "giấy"], ["keo-co", "ghep"], ["keo-co", "xep"], ["keo-co", "nut"]], "ngang": [["caro", "năm"]]}[tag]
+	for e in list:
+		if not mine(): continue
+		var id: String = e[0]; var how: String = e[1]; var name := ("" if tag == "pc" else tag + " ") + id + " thêm "
+		if how == "bốn": main.pick.merge({"game": id, "style": "team", "pk": "team", "teamSize": 4, "paper": false, "level": 1}, true); main.start(); await run(25)
+		elif how == "giấy" and id == "caro": main.pick.merge({"game": id, "style": "classic", "pk": "solo", "level": 1}, true); main.start(); await run(25)
+		elif how == "giấy": main.pick.merge({"game": id, "style": "classic", "pk": "solo", "paper": true, "level": 1}, true); main.start(); await run(25)
+		else: await open(id)
+		await press("Bắt đầu"); await run(6 if id == "nhay-day" else 25); var g := rules()
+		match how:
+			"trống":
+				for i in [1, 2, 3, 4, 5]: g.s.c[i] = 0
+				g.s.score = {1: 8, 2: 6}
+				for i in 3: await run(2 if i == 0 else 15); await snap(name + "hàng mình trống %d" % (i + 1))
+			"rải": g.turn = 2; for i in 6: await run(16); await snap(name + "tay đang rải %d" % (i + 1))
+			"ném":
+				for t in [["trúng", true], ["hụt", false]]:
+					g.s.turn = 0; var was: int = g.s.throws.size()
+					for i in 400:
+						if g.s.throws.size() > was: break
+						g.s.ball = {}; await run(1); await press("Ném!")
+						if g.s.throws.size() > was and g.s.throws[-1].hit != t[1]: g.s.throws.pop_back(); g.s.ball = {}; g.s.turn = 0; await run(5)
+					for i in 4: await run(9); await snap(name + "quả còn %s %d" % [t[0], i + 1])
+					await run(30)
+			"mắt": await press("Góc nhìn"); await run(20); await snap(name + "góc nhìn thứ nhất")
+			"năm": finish(true); await run(9); await snap(name + "5 quân thắng")
+			"dạo":
+				await press("Dạo quanh sân")
+				for k in [[KEY_W, 36, "sát mép bàn 1"], [KEY_D, 24, "sát mép bàn 2"], [KEY_W, 48, "sát người cổ vũ"]]: hold(k[0], true); await run(k[1]); hold(k[0], false); await snap(name + "dạo " + k[2])
+			"lật": finish(true); for i in 3: await run(13); await snap(name + "quân bị gánh đang lật %d" % (i + 1))
+			"bốn":
+				if id == "keo-co": await run(90); await snap(name + "4 đấu 4 giữa ván")
+				else:
+					for i in 4: await run(24); await snap(name + "4 đấu 4 dây quét %d" % (i + 1))
+					if main.screen._walks.loose: hold(KEY_D, true); await run(30); await snap(name + "4 đấu 4 đang dạo"); hold(KEY_D, false)
+			"giấy":
+				if g.has("move_no"): turns(g, 0, 6)
+				await run(200); await snap(name + "giấy, giữa ván")
+			_: # a mini game of this kind
+				for i in 60: if g.s.pause <= 0.0: await run(10)
+				await run(20); await snap(name + "mini game đang mở, " + str(g.players[0].get("mini", ""))) # which one comes is up to chance
+		main.village(); await run(10)

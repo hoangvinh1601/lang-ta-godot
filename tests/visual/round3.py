@@ -1,8 +1,8 @@
 """Joins the round 3 pictures into sheets 1600 wide, each picture with its name, and lists them: python3 round3.py <pictures by job> <out dir> <web|godot>"""
 import glob, os, sys
 from PIL import Image, ImageDraw, ImageFont
-src, out, build = sys.argv[1:4]; os.makedirs(out, exist_ok=True); font = ImageFont.load_default(14); lines = []
-KIND = [("map", "ban-do", 4, 6), ("games", "tro-choi", 3, 5), ("chains", "chuoi", 3, 5), ("phones", "tro-dien-thoai", 0, 0), ("screens", "man-hinh", 0, 0)]
+src, out, build = sys.argv[1:4]; os.makedirs(out, exist_ok=True); font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 13); lines = []
+KIND = [("map", "ban-do", 4, 6), ("games", "tro-choi", 3, 5), ("chains", "chuoi", 3, 5), ("phones", "tro-dien-thoai", 0, 0), ("screens", "man-hinh", 0, 0), ("asks", "xin-them", 0, 0), ("more", "tro-choi-them", 0, 0)]
 def sheet(files, name, cols, rows, ratio):
     w = 1600 // cols; h = round(w * ratio) + 20
     for k in range(0, len(files), cols * rows):

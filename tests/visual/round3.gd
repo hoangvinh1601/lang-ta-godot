@@ -170,7 +170,8 @@ func r_asks() -> void:
 
 
 func ask(name: String, w: PackedStringArray) -> void:
-	var label := func(n: int) -> String: return " ".join(PackedStringArray([name]) + w.slice(n)); var f := func(i: int) -> float: return float(w[i])
+	var label := func(n: int) -> String: return " ".join(PackedStringArray([name]) + w.slice(n))
+	var f := func(i: int) -> float: return float(w[i])
 	match w[0]:
 		"stand":
 			var up: bool = v.riding; await stand(f.call(1), f.call(2), deg_to_rad(f.call(3))); await run(25)

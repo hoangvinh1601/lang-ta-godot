@@ -112,6 +112,7 @@ func _spots() -> void:
 func send(list: Array) -> void:
 	sent = list
 	while _gems.size() < list.size(): var n := Node3D.new(); n.visible = false; add_child(n); _mark(n, 0.0, 0.6, "#ffb300"); _gems.append(n)
+	for i in list.size(): _gems[i].scale = Vector3.ONE * list[i].get("size", 1.0)
 
 
 static func spot(m: Dictionary, t: float) -> Vector2: return Walk.npc_pos(m.who, t) if m.has("who") else Vector2(m.x, m.z)

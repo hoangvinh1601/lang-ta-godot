@@ -135,7 +135,7 @@ func _process(dt: float) -> void:
 func _send() -> void:
 	var D: Dictionary = view.data; var step := Jobs.next_step(D, life); next.text = step.text; var out := []
 	if life.route: for h in D.HOUSES: if h.id in life.route.left: out.append({"x": h.x, "z": h.z, "y": 7.0})
-	for n in D.NPCS: if n.id == step.at: out.append({"who": n, "y": 3.1})
+	for n in D.NPCS: if n.id == step.at: out.append({"who": n, "y": 2.75, "size": 0.7})
 	for s in D.SPOTS: if s.id == step.at: out.append({"x": s.x, "z": s.z, "y": 3.4})
 	if step.at == "home" and not view.home.is_empty(): out.append({"x": view.home.P.x, "z": view.home.P.z, "y": 7.0})
 	view.places.send(out)

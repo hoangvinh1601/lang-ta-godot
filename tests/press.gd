@@ -60,7 +60,7 @@ func t_xây_nhà_thì_thấy_nhà() -> void:
 func t_người_mới_thấy_dấu_ở_nơi_được_chỉ_và_đi_thẳng_là_gặp() -> void:
 	await open({}); var v = main.village_node; await stand(0, 46); await wait(1.2); var lem: Dictionary = v.data.NPCS.filter(func(n): return n.id == "ti-lem")[0]
 	var gems := func(): return v.places._gems.filter(func(g): return g.visible).map(func(g): return [snappedf(g.position.x, 0.1), snappedf(g.position.z, 0.1), snappedf(g.position.y, 0.1)])
-	is_so(gems.call(), [[float(lem.move.x), float(lem.move.z), 3.1]], "dấu trên đầu Tí Lém")
+	is_so(gems.call(), [[float(lem.move.x), float(lem.move.z), 2.8]], "dấu trên đầu Tí Lém")
 	Input.action_press("ui_up"); var met := false
 	for i in 80: if not met: await wait(0.25); met = has("với Tí Lém")
 	Input.action_release("ui_up"); is_so(met, true, "đi thẳng thì có nút chơi với Tí Lém")

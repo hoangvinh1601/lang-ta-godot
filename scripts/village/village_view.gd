@@ -282,8 +282,8 @@ func _process(raw_dt: float) -> void:
 	pos.y = me.air if flying else move_toward(pos.y, ground_y(pos.x, pos.z), dt * 3.0) # a step up, not a jump
 	player.position = pos + Vector3(0, seat_y + (0.16 + sin(t * 3.0) * 0.05 if swimming else 0.0), 0)
 	player.rotation.y = lerp_angle(player.rotation.y, face, min(1.0, dt * 12))
-	var mark: Node3D = player.get_node("mark"); var lie := door.lie(pos.x, pos.z); mark.visible = not swimming and not wading and act.get("kind") != "climb"
-	mark.position.y = 0.0 if seated != "" or riding else lie.y - pos.y
+	var mark: Node3D = player.get_node("mark"); var lie := door.lie(pos.x, pos.z); mark.visible = not swimming and not wading and seated == "" and act.get("kind") != "climb"
+	mark.position.y = 0.0 if riding else lie.y - pos.y
 	mark.basis = Basis(Quaternion(Vector3.UP, Vector3(-lie.x, 1, -lie.z).normalized().rotated(Vector3.UP, -player.rotation.y)))
 	_use_things(dt)
 	air.tick(dt, pos)
@@ -343,17 +343,16 @@ func hop() -> void:
 
 # --- things to use: beds, the swing, the bell, the garden gate, the pond -------------------------------------
 ## Sit down on a bamboo bed, in a boat or on the swing (the village UI calls this on E), or get up again.
-## P: what you sit on; along: how far along it.
-func sit(kind: String, P := {}, along := 0.0) -> void:
+## P: what you sit on; U: its row in the table of things to use, which says where on it and how high.
+func sit(kind: String, P := {}, U := {}) -> void:
 	if kind == "":
 		if seated == "swing": _seat.seat.rotation.x = 0.0
 		seated = ""; seat_y = 0.0; action_anim = ""; _seat = {}
 		return
 	seated = kind; action_anim = "sit"
-	var r: float = P.get("rot", 0.0); pos = Vector3(P.x + sin(r) * along, ground_y(P.x, P.z), P.z + cos(r) * along); face = r + (0.0 if kind == "boat" else PI); walk.me.swim = false; walk.me.wade = false; walk.me.on = ""
+	var r: float = P.get("rot", 0.0); var along: float = U.get("at", 0.0); var side: float = U.get("side", 0.0); pos = Vector3(P.x + sin(r) * along + cos(r) * side, ground_y(P.x, P.z), P.z + cos(r) * along - sin(r) * side); face = r + (0.0 if kind == "boat" else PI); walk.me.swim = false; walk.me.wade = false; walk.me.on = ""
 	if kind == "swing": _seat = places.swings.filter(func(w): return w.p == P)[0]; _seat.v = 1.4; pos.y = 0.0 # a push to start
-	elif kind == "boat": pass
-	else: pos += Vector3(sin(r + PI / 2), 0, cos(r + PI / 2)) * 0.25; seat_y = 0.08
+	else: seat_y = U.get("top", 0.0)
 
 
 func ring(P: Dictionary) -> void:
@@ -370,8 +369,8 @@ func _use_things(dt: float) -> void:
 		s.v *= 1.0 - dt * (0.15 if on else 0.6); s.a += s.v * dt
 		s.seat.rotation.x = s.a
 		if on: # ride the seat
-			var r: float = s.p.get("rot", 0.0); var off := Vector3(sin(r), 0, cos(r)) * sin(s.a) * 1.95
-			pos = Vector3(s.p.x, 0, s.p.z) + off; seat_y = 0.65 - cos(s.a) * 0.05 + (1.0 - cos(s.a)) * 1.95
+			var r: float = s.p.get("rot", 0.0); var off := Vector3(sin(r), 0, cos(r)) * -sin(s.a) * 1.95 # turned about its beam, the seat goes back as the angle grows
+			pos = Vector3(s.p.x, 0, s.p.z) + off; seat_y = 0.68 + (1.0 - cos(s.a)) * 1.95
 	for b in places.bells:
 		b.v += -9.8 * sin(b.a) * dt; b.v *= 1.0 - dt * 0.8; b.a += b.v * dt; b.node.rotation.x = b.a
 	for gt in places.gates: # the garden gate swings open as you come near, and shuts behind you

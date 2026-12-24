@@ -12,6 +12,7 @@ var holders: Array = []     # the two children who turn the rope
 var buffalo: Node3D
 var line: MeshInstance3D
 var steam: Array[MeshInstance3D] = []
+var seat := 0.0 # how high the bench is, for who sits on it
 
 
 func _init(npc: Dictionary, on: Node3D, world: World, paint: Material) -> void:
@@ -86,7 +87,7 @@ func tick(t: float, busy: bool) -> void:
 	if n.get("jump"):
 		parts[0].rotation.x = t * 6.0 if busy else PI; parts[0].position.y = 0.9 if busy else 0.05; man.position.y = maxf(0.0, sin(t * 6.0)) * 0.55 if busy else 0.0
 		for h in holders: Look.player_of(h).speed_scale = 1.0 if busy else 0.0
-	elif n.get("paper"): man.position.y = 0.25; parts[0].position.y = 1.15 if busy else 0.7; parts[0].rotation.x = 0.0 if busy else -1.2
+	elif n.get("paper"): man.position.y = seat; parts[0].position.y = 1.45 if busy else 1.0; parts[0].rotation.x = 0.0 if busy else -1.2
 	elif n.get("cooking"):
 		parts[1].visible = busy; parts[1].scale.y = 1.0 + sin(t * 15.0) * 0.2
 		for k in 3: # thin steam, wider and fainter as it rises

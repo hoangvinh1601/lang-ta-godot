@@ -77,6 +77,7 @@ func _villagers() -> void:
 		var body := Look.person(n.look, 3.0 * n.look.get("scale", 1.0), _paint)
 		add_child(body); Clay.blob(body)
 		var e := {"n": n, "body": body, "ap": Look.player_of(body), "extras": Extras.new(n, body, world, _paint)}
+		e.extras.seat = data.REACT.USES.bench.top
 		if e.ap:
 			e.ap.play("idle" if n.move.type == "still" else "walk"); e.ap.seek(randf() * 1.0, true)
 		npcs.append(e)

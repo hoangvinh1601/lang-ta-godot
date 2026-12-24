@@ -209,7 +209,7 @@ func do_act() -> void:
 		if P.kind == "bell": view.ring(P)
 		elif U.has("sound"): prefs.sfx(U.sound, 0.6)
 		if U.has("act"): _do(U.act, {"x": view.pos.x, "z": view.pos.z, "rot": atan2(P.x - view.pos.x, P.z - view.pos.z)}, "Đang làm")
-		if U.has("sit"): view.sit(U.sit, P, U.get("at", 0.0))
+		if U.has("sit"): view.sit(U.sit, P, U)
 		return
 	if _target.has("tree"):
 		var tree: Dictionary = _target.tree

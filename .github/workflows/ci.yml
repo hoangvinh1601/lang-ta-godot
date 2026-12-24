@@ -72,6 +72,21 @@ jobs:
         with: { name: games, path: games, retention-days: 5 }
       - uses: actions/upload-artifact@v4
         with: { name: shots-play, path: play, retention-days: 5 }
+  touch: # close pictures of everything a player can touch, joined into sheets on the branch "soi", to be looked at before the rest is worth waiting for
+    if: contains(github.event.head_commit.message, '[soi]')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/godot
+      - run: pip install -q pillow && tools/gate.sh touch "$PWD/soi"
+        timeout-minutes: 10
+      - if: always() # what there is, is worth seeing
+        run: |
+          mkdir -p tam && python3 tests/visual/touch.py soi tam/godot-
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git checkout -q --orphan soi && git rm -rqf --cached . && git add -f tam && git commit -qm "Close pictures of ${GITHUB_SHA::7}" && git push -qf origin soi
   look:
     needs: [pictures, package]
     runs-on: ubuntu-24.04

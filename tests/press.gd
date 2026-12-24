@@ -125,11 +125,21 @@ func t_lời_nói_tự_tắt_cả_khi_vào_nhà() -> void:
 	is_so(said.call(), true, "đang nói"); v.stop_act(); await stand(v.home.P.x, v.home.P.z); await wait(1.0); is_so(v.door.room >= 0, true, "đã vào nhà"); await wait(2.0); is_so(said.call(), false, "vẫn nói")
 	is_so([v.places._rent.free.visible, v.places._rent.yours.visible], [false, true], "biển trước nhà đã thuê")
 
-func t_ngồi_chõng_và_xích_đu() -> void:
-	await open()
-	for q in main.village_node.data.PROPS.filter(func(q): return q.kind in ["chong", "swing", "boat"]):
-		await stand(q.x + 1.0, q.z + 0.6); await press({"chong": "Ngồi nghỉ", "swing": "Đánh đu", "boat": "Ngồi thuyền"}[q.kind]); is_so(Vector2(q.x, q.z).distance_to(Vector2(main.village_node.pos.x, main.village_node.pos.z)) < (1.3 if q.kind == "boat" else 0.5), true, "ngồi đúng chỗ %s" % q.kind)
-		await wait(0.2); await press("Đứng dậy")
+func t_ngồi_trên_chõng_ghế_xích_đu_thuyền_không_lún() -> void: # how high, not only where: seen from the side by tests/visual/touch.gd
+	await open(); var v = main.village_node; var U: Dictionary = v.data.REACT.USES
+	for q in v.data.PROPS.filter(func(q): return q.kind in ["chong", "bench", "swing", "boat"]):
+		await stand(q.x + 1.0, q.z + 0.6); await press({"chong": "Ngồi nghỉ", "bench": "Ngồi nghỉ", "swing": "Đánh đu", "boat": "Ngồi thuyền"}[q.kind]); await wait(0.6); var p: Vector3 = v.player.position
+		var on := Vector3(q.x, U[q.kind].get("top", 0.12), q.z)
+		if q.kind == "swing": var s: Dictionary = v.places.swings.filter(func(w): return w.p == q)[0]; var b: AABB = s.seat.get_aabb(); on = s.seat.global_transform * Vector3(b.get_center().x, b.position.y + 0.06, b.get_center().z)
+		is_so([absf(p.y - on.y) < 0.08, Vector2(p.x, p.z).distance_to(Vector2(on.x, on.z)) < (1.3 if q.kind == "boat" else 0.55), v.player.get_node("mark").visible], [true, true, false], "ngồi trên %s: người %s, chỗ ngồi %s" % [q.kind, p, on])
+		await press("Đứng dậy"); await wait(0.3)
+
+func t_không_đi_xuyên_chõng_và_xích_đu() -> void:
+	await open(); var v = main.village_node
+	for q in v.data.PROPS.filter(func(q): return q.kind in ["chong", "bench"]):
+		var r: float = q.rot; await stand(q.x + sin(r) * 3.0, q.z + cos(r) * 3.0); v.yaw = r + PI; Input.action_press("ui_up"); var near := 9.0
+		for i in 14: await wait(0.1); near = minf(near, absf((v.pos.x - q.x) * sin(r) + (v.pos.z - q.z) * cos(r)) if Vector2(v.pos.x - q.x, v.pos.z - q.z).length() < 1.2 else 9.0)
+		Input.action_release("ui_up"); is_so(near > 0.8, true, "%s: tới gần nhất %.2f m" % [q.kind, near])
 
 func t_hát_đối_trả_lời_một_lần() -> void:
 	await open(); var quiz := {"first": "a", "options": ["đúng", "sai", "sai nữa"], "answer": 0}

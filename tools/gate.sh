@@ -1,6 +1,6 @@
 #!/bin/bash
 # The checks of this repo, one by one or all together; CI runs the same lines.
-#   tools/gate.sh rules | screens | pictures <part>/<of> <out> | look <out> | scan <out> | export <folder> | play <folder> <out> | heavy <folder> | games <folder> <out>
+#   tools/gate.sh rules | screens | pictures <part>/<of> <out> | look <out> | scan <out> | touch <out> | export <folder> | play <folder> <out> | heavy <folder> | games <folder> <out>
 # GODOT names the 4.3 binary (default: godot). A script error in the log fails the step even when Godot exits with 0.
 set -euo pipefail; cd "$(dirname "$0")/.."; G=${GODOT:-godot}
 KNOWN='resources still in use|ObjectDB instances leaked|Parameter "m" is null|MIME type|V-Sync'
@@ -27,6 +27,7 @@ case ${1:-} in
     run screen --resolution 640x360 --script tests/village_smoke.gd; screens ;;
   screens) import; screens ;;
   pictures) import; run screen --fixed-fps 30 --resolution 960x540 --script tests/visual/shoot.gd -- "$3" "$2" ;;
+  touch) import; for i in 0 1 2; do screen --fixed-fps 30 --resolution 640x400 --script tests/visual/touch.gd -- "$2" $i/3 & sleep 1; done; wait; ls "$2" | wc -l ;;
   scan) import; for i in 0 1 2; do screen --fixed-fps 30 --resolution 480x270 --script tests/visual/scan.gd -- "$2" $i/3 | grep "chỗ\|che" & sleep 1; done; wait; ls "$2"/scan{0,1,2}.json ;; # over the limit is written there: such a build is not released
   look) python3 tests/visual/check.py "$2" ;;
   export) import; rm -rf "$2"; mkdir -p "$2/music" "$2/sfx" "$2/tai-ve" build/win; touch "$2/.gdignore" # or the editor imports the package into the game, and now and then crashes on it

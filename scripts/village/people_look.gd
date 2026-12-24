@@ -4,7 +4,7 @@ extends RefCounted
 ## build's src/game/dress.js; here they become one coloured mesh per look, with nothing painted from a picture.
 
 const RIG := "res://assets/models/rig/chibi.glb"
-const LOOPS := ["idle", "walk", "run", "sprint", "pull", "holding-both", "interact-right", "sit", "wave", "climb"]
+const LOOPS := ["idle", "walk", "run", "sprint", "pull", "holding-both", "interact-right", "sit", "wave", "climb", "swim", "cheer", "clap", "scold", "drum"]
 const PANTS := [0x6b4226, 0x33302f, 0x2f4a78, 0xf2ead8, 0x8a8f98, 0xb89464] # the creator's trousers ("variant")
 const OUTFIT := { # clothes, trousers (men / women), and the skin that shows
 	"ba-ba": ["ao-ba-ba", "quan-xan", "quan-dai", "tay"],
@@ -28,13 +28,14 @@ static func is_female(look: Dictionary) -> bool:
 	return look.get("body") == "nu" if look.has("body") else (str(look.get("outfit", "")) in ["ao-dai", "tu-than"] or str(look.get("hairStyle", "")) in ["bim", "dai", "bui"])
 
 
+## swim: in the river hat and sandals stay on the bank; men leave the shirt there too and swim in shorts, women swim dressed.
 static func pieces(look: Dictionary) -> Array:
-	var nu := is_female(look); var set: Array = OUTFIT.get(look.get("outfit", "ba-ba"), OUTFIT["ba-ba"])
-	var out := ["dau"] + set.slice(3) + [set[0], set[2] if nu else set[1], "dep", "toc-" + str(look.get("hairStyle", "bui" if nu else "ngan")),
+	var nu := is_female(look); var wet: bool = look.get("swim", false); var wears: Array = OUTFIT.get(look.get("outfit", "ba-ba"), OUTFIT["ba-ba"])
+	var out := ["dau"] + (["than", "quan-dui"] if wet and not nu else wears.slice(3) + [wears[0], wears[2] if nu else wears[1]]) + ([] if wet else ["dep"]) + ["toc-" + str(look.get("hairStyle", "bui" if nu else "ngan")),
 		"mat-" + str(look.get("eyes", "cuoi" if look.get("old") else "mi" if nu else "tron")), "may-" + str(look.get("brows", "cong")), "mieng-" + str(look.get("mouth", "cuoi"))]
 	if look.get("blush", true): out.append("ma-hong")
 	if look.get("beard"): out.append("rau")
-	if HAT.has(look.get("hat")): out.append(HAT[look.hat])
+	if HAT.has(look.get("hat")) and not wet: out.append(HAT[look.hat])
 	return out
 
 
@@ -119,3 +120,34 @@ static func person(look: Dictionary, scale := 3.0, paint: Material = null) -> No
 static func player_of(g: Node3D) -> AnimationPlayer:
 	var a := g.find_children("*", "AnimationPlayer", true, false)
 	return a[0] if a.size() > 0 else null
+
+
+## The same person in other clothes (swim, above). Both are made beforehand, so changing them costs nothing in play.
+static func wear(g: Node3D, look: Dictionary) -> void: g.find_children("*", "MeshInstance3D", true, false)[0].mesh = _dress(look)
+
+
+## What lies on the bank meanwhile: the hat on the folded shirt; null when there is nothing to take off.
+static func clothes(look: Dictionary) -> ArrayMesh:
+	if _scene == null: _load()
+	var v := PackedVector3Array(); var n := PackedVector3Array(); var c := PackedColorArray(); var ix := PackedInt32Array(); var col := colours(look); var top := 0.0
+	var add := func(pv: PackedVector3Array, pn: PackedVector3Array, tint: Color, pi: PackedInt32Array) -> void:
+		var from := v.size(); v.append_array(pv); n.append_array(pn); for i in pv.size(): c.append(Color(tint, 0.0))
+		for i in pi: ix.append(i + from)
+	if not is_female(look):
+		top = 0.16
+		for q in [[Vector3(0.46, 0.09, 0.36), Vector3(0, 0.045, 0)], [Vector3(0.4, 0.07, 0.3), Vector3(0.02, 0.125, 0)]]:
+			var b := BoxMesh.new(); b.size = q[0]; var a := b.get_mesh_arrays(); add.call(Transform3D(Basis(), q[1]) * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array), a[Mesh.ARRAY_NORMAL], col.shirt, a[Mesh.ARRAY_INDEX])
+	if HAT.has(look.get("hat")):
+		var low := INF; for slot in _parts[HAT[look.hat]]: for p: Vector3 in _parts[HAT[look.hat]][slot][Mesh.ARRAY_VERTEX]: low = minf(low, p.y)
+		for slot in _parts[HAT[look.hat]]: var a: Array = _parts[HAT[look.hat]][slot]; add.call(Transform3D(Basis.from_scale(Vector3.ONE * 1.72), Vector3(0.12, top - low * 1.72, 0.1)) * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array), a[Mesh.ARRAY_NORMAL], col[slot], a[Mesh.ARRAY_INDEX])
+	if v.is_empty(): return null
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = n; arr[Mesh.ARRAY_COLOR] = c; arr[Mesh.ARRAY_INDEX] = ix
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
+
+
+## Has somebody do this from now on. A jump is off the ground at once and then the legs stay as they are.
+static func play(ap: AnimationPlayer, want: String, blend := 0.2, speed := 1.0) -> void:
+	ap.speed_scale = speed
+	if want == "jump":
+		if ap.assigned_animation != want: ap.play(want, 0.06); ap.seek(0.24)
+	elif ap.current_animation != want and ap.has_animation(want): ap.play(want, blend)

@@ -28,15 +28,21 @@ var _tick := 0.0
 var _doing := "" # what the button says while your body is at it (village_view.gd start_act)
 var _soon := {}  # what was begun and has yet to happen, by the village's own time: name -> [seconds left, what]; one thing under each name
 var _needle: Control # catching fish by hand: swings while that panel is open
-var _beds: Array
+var _things: Array # what you can use wherever it stands: the bell, the swing, beds, boats, wells (REACT.USES)
+var _race: Button
+var played := "" # how a game you come back from ended: "won" or "lost"
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_beds = view.data.PROPS.filter(func(q): return q.kind in ["chong", "bench"]).map(func(q): return {"p": q})
+	_things = view.data.PROPS.filter(func(q): return view.data.REACT.USES.has(q.kind))
 	buttons.add_theme_constant_override("separation", 10); buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE; Style.pin(buttons, self, Control.PRESET_BOTTOM_RIGHT, 20)
 	act = Style.button("", do_act); act.add_theme_stylebox_override("normal", Style._box(Color("#bfe8a8"))); talk_btn = Style.button("", func(): talk(_npc), true)
 	for b in [act, talk_btn]: b.visible = false; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.custom_minimum_size.y = 58; buttons.add_child(b)
+	var moves := HBoxContainer.new(); moves.alignment = BoxContainer.ALIGNMENT_END; moves.add_theme_constant_override("separation", 10); moves.mouse_filter = Control.MOUSE_FILTER_IGNORE; buttons.add_child(moves) # run and jump, under the two
+	_race = Keys.tell(Style.button("", func(): view.race = _race.button_pressed), "Chạy (Shift)"); _race.toggle_mode = true; moves.add_child(_race)
+	var jump: Button = Keys.tell(Style.button("", func(): pass), "Nhảy (phím cách)"); jump.button_down.connect(view.hop); moves.add_child(jump)
+	for b in [_race, jump]: b.custom_minimum_size = Vector2(84, 58)
 	panel = Popup_.new(560); panel.visible = false; add_child(panel); list = panel.box; panel.z_index = 6
 	resized.connect(_fit); _fit(); refresh()
 	view.act_dropped.connect(func(): view.folk.say("me", "Bỏ dở rồi, quay lại làm tiếp nha.", 2.5))
@@ -52,8 +58,10 @@ func fill(bar: Container) -> void:
 
 ## What is saved on this device, read again: a game may have paid xu, or everything was wiped.
 func refresh() -> void:
+	view.race = false; if _race: _race.set_pressed_no_signal(false)
 	life = Life.load_life(view.data); xu.text = "%d xu" % life.xu; panel.visible = false; _soon.clear(); _tick = 0.0
 	_send(); Life.save(life)
+	if played != "": var how := played; played = ""; after("won", 0.6, func(): view.moments.react.quiet = 0.0; view.moments.happen(how, view.walk.me, view.t))
 
 
 func _save() -> void:
@@ -73,7 +81,8 @@ func after(name: String, secs: float, what: Callable) -> void: _soon[name] = [se
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not e.pressed or e.echo: return
-	if e.physical_keycode in [KEY_E, KEY_SPACE, KEY_ENTER]: # E does what the place is for, the others talk; each does the other when that is all there is
+	if e.physical_keycode == KEY_SPACE: view.hop()
+	elif e.physical_keycode in [KEY_E, KEY_ENTER]: # E does what the place is for, Enter talks; each does the other when that is all there is
 		if act.visible and (e.physical_keycode == KEY_E or not talk_btn.visible): do_act()
 		elif talk_btn.visible: talk(_npc)
 	elif e.physical_keycode == KEY_ESCAPE: panel.visible = false
@@ -84,23 +93,23 @@ func _near() -> Dictionary:
 	if view.seated != "": return {"stand": true}
 	var D: Dictionary = view.data; var p: Vector3 = view.pos; var sp: Dictionary = view.near_spot()
 	var t := {} if sp.is_empty() else {"spot": sp}; var d := 99.0 if sp.is_empty() else Vector2(sp.x - p.x, sp.z - p.z).length()
-	for tree in D.FRUIT_TREES:
-		var e := Vector2(tree.x - p.x, tree.z - p.z).length()
-		if e < D.CLIMB_RANGE and e < d: t = {"tree": tree}; d = e
 	if view.riding: return {"dismount": true} # on the buffalo's back there is one thing to do: get off
 	if not view.home.is_empty() and view.door.room >= 0 and D.PROPS[view.door.room] == view.home.P: return {"home": true}
-	for b in view.places.bells: # the pagoda bell, the swing, the bamboo beds
-		if Vector2(b.p.x - p.x, b.p.z - p.z).length() < 2.6 and d > 1.0: t = {"bell": b}; d = 1.0
-	for sw in view.places.swings:
-		if Vector2(sw.p.x - p.x, sw.p.z - p.z).length() < 2.0 and d > 1.0: t = {"swing": sw}; d = 1.0
-	for q in _beds:
-		var e := Vector2(q.p.x - p.x, q.p.z - p.z).length()
-		if e < 1.9 and e < d: t = {"bed": q}; d = e
+	for q in _things:
+		var e := Vector2(q.x - p.x, q.z - p.z).length(); if e < D.REACT.USES[q.kind].range and e < d: t = {"use": q}; d = e
 	if life.route:
 		for h in D.HOUSES:
 			var e := Vector2(h.x - p.x, h.z - p.z).length()
 			if h.id in life.route.left and e < D.DOOR_RANGE and e < d: t = {"house": h}; d = e
+	if t.is_empty() and not view.walk.me.swim and not view.walk.me.wade: # any tree big enough; some have fruit
+		var tree: Dictionary = view.door.earth.tree_near(p.x, p.z); if not tree.is_empty(): t = {"tree": tree}
 	return t
+
+
+## The mangoes on it, or {}.
+func _fruit(tree: Dictionary) -> Dictionary:
+	for f in view.data.FRUIT_TREES: if f.x == tree.x and f.z == tree.z: return f
+	return {}
 
 
 func _process(dt: float) -> void:
@@ -110,7 +119,7 @@ func _process(dt: float) -> void:
 	_npc = view.near_npc(); talk_btn.visible = not _npc.is_empty() and view.act.is_empty()
 	if talk_btn.visible: talk_btn.text = _talk_label(_npc)
 	if not view.act.is_empty():
-		act.visible = true; act.text = "%s… %ds" % [_doing, ceili(view.act.seconds - view.act.t)]; return
+		act.visible = true; act.text = Keys.words("Tụt xuống  (E)") if view.act.at.has("tree") else "%s… %ds" % [_doing, ceili(view.act.seconds - view.act.t)]; return
 	if is_instance_valid(_needle) and panel.visible: _swing = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 260.0); _needle.queue_redraw()
 	_target = _near()
 	act.visible = not _target.is_empty()
@@ -150,16 +159,14 @@ func _talk_label(n: Dictionary) -> String:
 func _label(t: Dictionary) -> String:
 	var D: Dictionary = view.data
 	if t.has("tree"):
-		var w: float = Jobs._wait(life, t.tree.id, Life.now(), 60.0)
-		return "Xoài chín lại sau %ds" % ceili(w) if w > 0 else "Leo cây hái xoài  (E)"
+		var f := _fruit(t.tree); var w: float = 0.0 if f.is_empty() else Jobs._wait(life, f.id, Life.now(), 60.0)
+		return "Leo cây  (E)" if f.is_empty() else "Leo cây · xoài chín sau %ds  (E)" % ceili(w) if w > 0 else "Leo cây hái xoài  (E)"
 	if t.has("house"):
 		return "Giao báo  (E)"
 	if t.has("stand"): return "Đứng dậy  (E)"
 	if t.has("home"): return "Trang trí nhà  (E)"
 	if t.has("dismount"): return "Xuống trâu  (E)"
-	if t.has("bell"): return "Đánh chuông  (E)"
-	if t.has("swing"): return "Đánh đu  (E)"
-	if t.has("bed"): return "Ngồi nghỉ trên chõng  (E)"
+	if t.has("use"): return "%s  (E)" % D.REACT.USES[t.use.kind].label
 	var sp: Dictionary = t.spot; var now := Life.now()
 	match sp.kind:
 		"plot":
@@ -185,25 +192,31 @@ func _label(t: Dictionary) -> String:
 
 
 func do_act() -> void:
-	if _target.is_empty() or not view.act.is_empty():
+	if not view.act.is_empty():
+		if view.act.at.has("tree"): view.let_go()
 		return
+	if _target.is_empty(): return
 	var D: Dictionary = view.data
 	if _target.has("stand"):
-		view.sit("", {}); return
+		view.sit(""); return
 	if _target.has("home"):
 		home_panel(); return
 	if _target.has("dismount"):
 		view.set_riding(false); view.folk.say("me", "Cảm ơn trâu nhé.", 2); return
-	if _target.has("bell"):
-		view.ring(_target.bell); view.folk.say("me", "Boong… boong…", 2); return
-	if _target.has("swing"):
-		view.sit("swing", _target.swing); view.folk.say("me", "Đu cao nào!", 2); return
-	if _target.has("bed"):
-		view.sit("bed", _target.bed); return
+	if _target.has("use"):
+		var P: Dictionary = _target.use; var U: Dictionary = D.REACT.USES[P.kind]
+		if U.has("say"): view.folk.say("me", U.say, 2)
+		if P.kind == "bell": view.ring(P)
+		elif U.has("sound"): prefs.sfx(U.sound, 0.6)
+		if U.has("act"): _do(U.act, {"x": view.pos.x, "z": view.pos.z, "rot": atan2(P.x - view.pos.x, P.z - view.pos.z)}, "Đang làm")
+		if U.has("sit"): view.sit(U.sit, P, U)
+		return
 	if _target.has("tree"):
-		var tree: Dictionary = _target.tree; if Jobs._wait(life, tree.id, Life.now(), 60.0) > 0: return
-		_do("climb", {"x": tree.x, "z": tree.z, "rot": atan2(tree.x - view.pos.x, tree.z - view.pos.z)}, "Đang leo", func():
-			var r := Jobs.pick_fruit(life, tree, Life.now()); view.folk.say("me", "Hái được 2 trái xoài chín!" if r.ok else r.reason, 3))
+		var tree: Dictionary = _target.tree
+		view.start_act("climb", {"tree": tree, "x": tree.x, "z": tree.z, "rot": atan2(tree.x - view.pos.x, tree.z - view.pos.z)}, func():
+			var f := _fruit(tree)
+			if f.is_empty(): view.folk.say("me", "Trên này thấy cả làng luôn!" if tree.kind == "dua" else "Ngồi trên này mát ghê!", 3); return
+			var r := Jobs.pick_fruit(life, f, Life.now()); view.folk.say("me", "Hái được 2 trái xoài chín!" if r.ok else r.reason, 3); _save())
 		return
 	if _target.has("house"):
 		var r := Jobs.deliver(life, _target.house.id)

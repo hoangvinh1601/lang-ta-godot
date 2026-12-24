@@ -9,6 +9,7 @@ const TALL := 1.75 # a head
 const HALF := 0.7  # half a hat with its room
 const ROOM := {"d": 7.0, "tilt": 0.68}
 const Door := preload("res://scripts/village/door.gd")
+const Ground := preload("res://scripts/game/ground.gd")
 const BODY := [[1.75, 0.0], [0.95, 0.38], [0.95, -0.38], [0.2, 0.0]] # what must be seen of you: [height, to the side]
 
 class Solid:
@@ -139,7 +140,7 @@ func _doorway(p: Vector3) -> Vector3:
 	for P in props:
 		var W = walled.get(P.kind)
 		if W == null or absf(p.x - P.x) > 7.0 or absf(p.z - P.z) > 7.0: continue
-		var q := Door.own(P, p.x, p.z); var over: float = W.d / 2 + 0.32 - q.y
+		var q := Ground.own(P, p.x, p.z); var over: float = W.d / 2 + 0.32 - q.y
 		if over > 0.0 and over < W.d and absf(q.x) < W.door / 2 + 0.3: return p + Vector3(sin(P.get("rot", 0.0)), 0, cos(P.get("rot", 0.0))) * over
 	return p
 
@@ -197,7 +198,7 @@ func _rest(p: Vector3) -> float:
 	for P in props:
 		var W = walled.get(P.kind)
 		if W == null or absf(p.x - P.x) > 11.0 or absf(p.z - P.z) > 11.0: continue
-		var q := Door.own(P, p.x, p.z); var out: float = q.y - W.d / 2
+		var q := Ground.own(P, p.x, p.z); var out: float = q.y - W.d / 2
 		if out > 0.0 and out < 6.0 and absf(q.x) < W.w / 2 - 1.0: return VIEW.tilt - 0.36 * minf(1.0, (6.0 - out) / 4.0)
 	return VIEW.tilt
 

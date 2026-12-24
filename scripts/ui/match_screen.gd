@@ -4,9 +4,6 @@ extends "res://scripts/ui/game_screen.gd"
 
 const BoardView := preload("res://scripts/render/board_view.gd")
 const ArenaView := preload("res://scripts/render/arena_view.gd")
-const Joystick := preload("res://scripts/ui/joystick.gd")
-const Keys := preload("res://scripts/render/keys.gd")
-const HowTo := preload("res://scripts/ui/howto.gd")
 
 var session
 var me := {}

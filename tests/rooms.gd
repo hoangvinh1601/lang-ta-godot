@@ -77,7 +77,7 @@ func fault(what: String) -> void: bad[what] = bad.get(what, 0) + 1
 
 ## Between the outer faces of its walls, the doorway included?
 func within(i: int) -> bool:
-	var P: Dictionary = v.data.PROPS[i]; var W: Dictionary = v.data.WALLED[P.kind]; var q: Vector2 = v.Door.own(P, v.pos.x, v.pos.z); return absf(q.x) < W.w / 2 and absf(q.y) < W.d / 2
+	var P: Dictionary = v.data.PROPS[i]; var W: Dictionary = v.data.WALLED[P.kind]; var q: Vector2 = v.Door.Ground.own(P, v.pos.x, v.pos.z); return absf(q.x) < W.w / 2 and absf(q.y) < W.d / 2
 
 
 ## One frame, and what is on the screen in it.

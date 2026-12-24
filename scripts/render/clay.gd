@@ -50,12 +50,20 @@ static func blob(body: Node3D) -> void:
 	var m := disc(1.25); m.position.y = 0.07; body.add_child(m)
 
 
+## The same shade under everyone of a crowd, in one draw however many they are. Null in the PC build.
+static func blobs(most: int, on: Node3D) -> MultiMesh:
+	if full(): return null
+	var one := disc(1.25); var many := MultiMesh.new(); many.transform_format = MultiMesh.TRANSFORM_3D; many.mesh = one.mesh; many.instance_count = most; many.visible_instance_count = 0
+	var m := MultiMeshInstance3D.new(); m.multimesh = many; m.material_override = one.material_override; m.cast_shadow = one.cast_shadow; m.custom_aabb = AABB(Vector3(-200, -5, -200), Vector3(400, 20, 400)); on.add_child(m); one.free()
+	return many
+
+
 static func disc(wide: float) -> MeshInstance3D:
 	if _round == null:
 		_round = StandardMaterial3D.new(); var g := GradientTexture2D.new(); g.width = 64; g.height = 64; g.fill = GradientTexture2D.FILL_RADIAL; g.fill_from = Vector2(0.5, 0.5); g.fill_to = Vector2(1.0, 0.5)
 		g.gradient = Gradient.new(); g.gradient.offsets = [0.0, 0.45, 1.0]; g.gradient.colors = [Color.WHITE, Color(1, 1, 1, 0.8), Color(1, 1, 1, 0)]
 		_round.albedo_texture = g; _round.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _round.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_round.albedo_color = Color(0.13, 0.16, 0.05, 0.42)
+		_round.albedo_color = Color(0.13, 0.16, 0.05, 0.42); _round.render_priority = -8 # it lies on the ground: words and water come after it
 	var m := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(wide, wide); m.mesh = q; m.material_override = _round
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return m

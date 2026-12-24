@@ -40,6 +40,7 @@ func players() -> void:
 	_bones = _across.find_children("*", "Skeleton3D", true, false)[0]
 	mine = Hand.new(Color("#ffdcc0"), Color("#5b86c9")); theirs = Hand.new(Color("#e8b894"), RED); theirs.rotation.y = PI
 	mine.rest = Vector3(3.5, TOP + 1.0, 3.4) if oaq else Vector3(4.6, TOP + 1.0, 3.0); theirs.rest = Vector3(-1.6, TOP + 0.55, -2.4) if oaq else Vector3(-1.4, TOP + 0.55, -3.2)
+	_own = Look.person(Avatar.load_saved(), 3.0, Clay.mat()); Clay.blob(_own); _own.visible = false; add_child(_own) # you, when you get up for a while
 	for h in [mine, theirs]: add_child(h); h.floor_y = TOP; h.position = h.rest
 
 
@@ -91,7 +92,7 @@ func _say(at: Vector3, text: String) -> void:
 
 # --- your finger or mouse ---------------------------------------------------------------------------
 func _unhandled_input(e: InputEvent) -> void:
-	if not (e is InputEventMouse): return # a finger comes as the mouse too
+	if on_foot(e) or not (e is InputEventMouse): return # a finger comes as the mouse too
 	var from := to_local(cam.project_ray_origin(e.position)); var way := cam.project_ray_normal(e.position)
 	if way.y < -0.01: point = from + way * ((TOP - from.y) / way.y); pointing = true
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
@@ -100,18 +101,19 @@ func _unhandled_input(e: InputEvent) -> void:
 		else: _press()
 
 
-func _my_turn() -> bool: return not g.is_empty() and not g.over and g.turn == 1 and g.move_no == _seen and not busy()
+func _my_turn() -> bool: return not about and not g.is_empty() and not g.over and g.turn == 1 and g.move_no == _seen and not busy()
 
 
 func show_state(state: Dictionary, _team: int, dt: float) -> void:
-	round_it(dt); g = state; _t += dt; _tag.visible = false; tip = ""; _used = 0
+	g = state; round_it(dt); _t += dt; _tag.visible = false; tip = ""; _used = 0
 	if _shown.is_empty(): _shown = Turn.RULES[game].clone(g.s); _seen = g.move_no; _lay()
 	if oaq: _oaq_step(dt)
 	else: _ganh_step(dt)
 	for i in range(_used, _marks.size()): _marks[i].visible = false
 	_shake = maxf(0.0, _shake - dt * 2.0)
 	aim(Vector3(0, TOP + (4.2 if oaq else 4.9), 5.6 if oaq else 6.2), Vector3(0, TOP, 0.2 if oaq else 0.4), _corners + [Vector3(0, TOP + 1.6, _across.position.z)], true)
-	cam.h_offset += sin(_t * 70.0) * _shake * 0.2; var size := get_viewport().get_visible_rect().size
+	mine.visible = not about; if not about: cam.h_offset += sin(_t * 70.0) * _shake * 0.2
+	var size := get_viewport().get_visible_rect().size
 	mine.reach(cam.project_position(size * Vector2(0.62, 1.3), cam.position.distance_to(mine.position) * 0.5), 0.7); _their_arm() # your shoulder is yours, under the window; only a little sleeve shows, or it would lie over the board
 	for l in [_tag] + _heaps.values().map(func(h): return h.tag): l.pixel_size = 0.52 / size.y # as large as the words on the screen, whatever its shape
 

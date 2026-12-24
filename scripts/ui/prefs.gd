@@ -7,7 +7,8 @@ static var VERSION: String = str(JavaScriptBridge.eval("(document.querySelector(
 const Store := preload("res://scripts/game/store.gd")
 const TRACKS := [["bai-1", "Sáo trúc"], ["bai-2", "Làng quê lãng mạn"], ["bai-4", "Mặt hồ chiều"]]
 const SFX := {"step": ["footstep00.mp3", "footstep02.mp3", "footstep04.mp3", "footstep06.mp3"], "coin": ["handleCoins.mp3", "handleCoins2.mp3"],
-	"page": ["bookFlip1.mp3"], "door": ["doorOpen_1.mp3"], "drop": ["dropLeather.mp3"], "bell": ["bell.wav"], "splash": ["splash.wav"]}
+	"page": ["bookFlip1.mp3"], "door": ["doorOpen_1.mp3"], "drop": ["dropLeather.mp3"], "bell": ["bell.wav"], "splash": ["splash.wav"],
+	"rustle": ["rustle.mp3"], "knock": ["knock.mp3"], "clink": ["clink.mp3"], "quack": ["quack.mp3"], "bark": ["bark.mp3"], "moo": ["moo.mp3"], "drum": ["drum.mp3"], "cheer": ["cheer.mp3"]}
 
 var data := {"music": 0.35, "sfx": 0.5, "quality": "cao", "track": 0}
 var _music := AudioStreamPlayer.new()

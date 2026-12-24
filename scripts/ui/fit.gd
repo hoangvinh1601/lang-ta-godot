@@ -19,6 +19,7 @@ static func apply(w: Window) -> void:
 static func narrow(c: CanvasItem) -> bool: return c.get_viewport_rect().size.x < 640.0
 
 
-## A line of words in room points: on several lines in a narrow window, else as long as it is.
+## A line of words in room points: as long as it is, on several lines where that is too long, and always in a narrow window.
 static func wrap(l: Label, room: float) -> void:
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if narrow(l) else TextServer.AUTOWRAP_OFF; l.custom_minimum_size.x = room if narrow(l) else 0.0
+	var fold := narrow(l) or l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x + l.get_theme_stylebox("normal").get_minimum_size().x > room
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if fold else TextServer.AUTOWRAP_OFF; l.custom_minimum_size.x = room if fold else 0.0

@@ -68,21 +68,59 @@ func t_người_mới_thấy_dấu_ở_nơi_được_chỉ_và_đi_thẳng_là_g
 	hud().life.played = 1; hud().life.xu = 5; await wait(1.2); is_so(gems.call(), [], "kiếm xu: nơi nào cũng được"); hud().life.xu = 20; await wait(1.2); is_so(gems.call(), at.call("rent"), "thuê nhà")
 	hud().life.home = {"kind": "rent", "at": 0.0, "decor": {"giua": "ban-ghe"}}; hud().life.daily = {"day": Time.get_date_string_from_system(), "kinds": ["fish", "talk", "gift"], "n": {}}; await wait(1.2); is_so(gems.call(), at.call("fish-river"), "việc hôm nay")
 
-func t_leo_cây_thì_ôm_thân_cây() -> void:
-	await open({}); var D: Dictionary = main.village_node.data
-	for tree in D.FRUIT_TREES:
-		await stand(tree.x + 1.6, tree.z + 0.4); await press("Leo cây"); await wait(1.6); var p: Vector3 = main.village_node.player.position
-		is_so([absf(Vector2(p.x - tree.x, p.z - tree.z).length() + D.ACTS.climb.out) < 0.05, p.y > 1.0], [true, true], "%s: cách thân %.2f m, cao %.2f m" % [tree.id, Vector2(p.x - tree.x, p.z - tree.z).length(), p.y]); await wait(2.5)
+func t_leo_cây_thì_ôm_thân_cây_tới_khi_thả_tay() -> void:
+	await open({}); var v = main.village_node; var D: Dictionary = v.data
+	for kind in ["dua", "tron", "fruit-tree", "banyan"]:
+		var tree: Dictionary = D.TREES.filter(func(q): return q.kind == kind)[0]; await stand(tree.x + tree.r + 1.0, tree.z + 0.4); await press("Leo cây"); await wait(6.0); var p: Vector3 = v.player.position; var m: Vector2 = v.door.Ground.trunk(tree, p.y + 0.8)
+		is_so([absf(Vector2(p.x - m.x, p.z - m.y).length() - tree.thick * tree.k - 0.38) < 0.05, absf(p.y - tree.top) < 0.05], [true, true], "%s: cách thân %.2f m, cao %.2f m" % [kind, Vector2(p.x - m.x, p.z - m.y).length(), p.y])
+		if kind == "dua": v.hop(); await wait(2.0)
+		else: await press("Tụt xuống"); await wait(3.0)
+		is_so([v.act.is_empty(), v.seat_y, v.walk.me.air], [true, 0.0, null], "%s: đã xuống" % kind)
+
+func keys(code: Key, down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = code; e.pressed = down; Input.parse_input_event(e); await wait(0.05)
+func said() -> Array: return (main.village_node.folk._speakers()).filter(func(w): return w.has_meta("bubble") and w.get_meta("bubble").visible).map(func(w): return w.get_meta("bubble").text)
+
+func t_ra_sông_thì_bơi_áo_nón_để_lại_trên_bờ() -> void:
+	await open(); var v = main.village_node; v.moments._chat = INF; await stand(35.5, 22.0); v.yaw = PI / 2; var pile: MeshInstance3D = v.moments._pile; Input.action_press("ui_up"); var wet := false
+	for i in 30: if not wet: await wait(0.2); wet = v.walk.me.swim
+	await wait(0.3); is_so([wet, pile.visible, pile.position.x < 38.0], [true, true, true], "xuống nước"); for i in 40: if v.walk.me.swim: await wait(0.2)
+	await wait(0.5); Input.action_release("ui_up"); is_so([v.pos.x > 44.0, v.walk.me.swim, pile.visible], [true, false, false], "sang bờ kia")
+
+func t_giẫm_luống_rau_thì_rau_rạp_và_có_người_la() -> void:
+	await open(); var v = main.village_node; v.moments._chat = INF; await stand(-13.6, -1.0); v.yaw = PI; Input.action_press("ui_up"); await wait(0.8); Input.action_release("ui_up"); is_so(v.walk.me.on, "bed", "đang đứng"); is_so(v.moments.react.trod.size() > 0, true, "rau không rạp")
+	var heard := false; for i in 15: heard = heard or said().any(func(s): return "rau" in s.to_lower()); await wait(0.2)
+	is_so(heard, true, "ai la")
+	await wait(8.0); await stand(-6.1, 40.2); v.yaw = 0.0; await wait(0.3); Input.action_press("ui_up"); await wait(0.9); Input.action_release("ui_up"); is_so(v.walk.me.on, "bed", "luống sau lưng chủ"); heard = false # the owner may stand behind you
+	var all := v.get_viewport().get_visible_rect() as Rect2; var cam: Camera3D = v.get_viewport().get_camera_3d()
+	for i in 15: heard = heard or v.folk._speakers().any(func(w): return w.has_meta("bubble") and w.get_meta("bubble").visible and "rau" in w.get_meta("bubble").text.to_lower() and all.encloses(v.folk._on_screen(cam, all.size, w.get_meta("bubble")))); await wait(0.2)
+	is_so(heard, true, "ai la từ sau lưng, chữ nằm trong hình")
+
+func t_chạy_nhảy_bằng_phím_và_nút() -> void:
+	await open(); var v = main.village_node; await stand(0, 30); await keys(KEY_SPACE, true); await keys(KEY_SPACE, false); await wait(0.1); is_so(v.walk.me.air != null and v.player.position.y > 0.4, true, "phím cách nhảy: %s" % v.player.position.y); await wait(1.0); is_so(v.walk.me.air, null, "xuống đất")
+	for b in shown(): if b.text.contains("Nhảy"): b.button_down.emit(); break
+	await wait(0.2); is_so(v.walk.me.air != null, true, "nút Nhảy"); await wait(1.0); Input.action_press("ui_up"); await wait(0.8); var slow: float = v.walk.velocity().length()
+	for b in shown(): if b.text.contains("Chạy"): b.button_pressed = true; b.pressed.emit(); break
+	await wait(0.6); var quick: float = v.walk.velocity().length(); Input.action_release("ui_up"); is_so(quick > slow * 1.3, true, "đi %.1f, chạy %.1f" % [slow, quick])
+
+func t_cổ_vũ_và_đi_quanh_sân_rồi_về_chỗ() -> void:
+	await open(); var v = main.village_node
+	for game in ["nem-con", "o-an-quan", "co-ganh"]:
+		main.pick.merge({"game": game, "style": "classic", "paper": false, "level": 1}, true); main.start(); await wait(1.0); var yard = main.screen.yard if game == "nem-con" else main.screen.board
+		if game == "nem-con": await press("Bắt đầu"); await wait(0.2); is_so(yard.loose, false, "đang tới lượt ném"); await press("Ném!"); await wait(2.0); is_so([yard.loose, main.screen._stick.visible], [true, true], "ném xong thì rảnh, có cần đi")
+		else: is_so([yard.loose, main.screen._stick.visible], [true, false], "%s: ngồi thì không có cần đi đè lên bàn" % game); await press("Dạo quanh sân")
+		is_so(yard.crowd._fans.size() > 4, true, "%s: %d người cổ vũ" % [game, yard.crowd._fans.size()]); var eye: Vector3 = yard.cam.global_position; await keys(KEY_D, true); await wait(0.5); is_so([yard.about, yard.cam.global_position.distance_to(eye) > 0.4], [true, true], "%s: hình đi theo" % game)
+		await keys(KEY_D, false); await press("Về chỗ" if game == "nem-con" else "Ngồi vào bàn"); await wait(0.2); is_so(yard.about, false, "%s: về chỗ" % game)
+	main.village(); await wait(0.2); is_so(v.pos.distance_to(Vector3(v.walk.me.x, v.pos.y, v.walk.me.z)) < 0.1, true, "về làng vẫn ở chỗ cũ")
 
 func t_dân_làng_rảnh_quay_lại_nhìn_mình() -> void:
 	await open({}); var v = main.village_node; var Walk = load("res://scripts/game/walk.gd"); var away := []; var astray := []
 	for e in v.folk.npcs:
 		var at: Vector2 = Walk.npc_pos(e.n, v.folk.t); await stand(at.x + 20.0, at.y); at = Walk.npc_pos(e.n, v.folk.t); var own: float = Walk.npc_at(e.n, v.folk.t).z; var next: Vector2 = Walk.npc_pos(e.n, v.folk.t + 0.02) - at
-		if absf(angle_difference(e.body.rotation.y, own)) > 0.1 or (next.length() > 0.001 and absf(angle_difference(own, atan2(next.x, next.y))) > 0.1): astray.append(e.n.id)
+		if absf(angle_difference(e.body.rotation.y + e.body.get_child(0).rotation.y, own)) > 0.1 or (next.length() > 0.001 and absf(angle_difference(own, atan2(next.x, next.y))) > 0.1): astray.append(e.n.id)
 		if Walk.activity(e.n, v.folk.t).busy or e.n.move.type != "still": continue
 		for a in [0.0, 2.0, 4.0]:
 			await stand(at.x + sin(a) * 2.6, at.y + cos(a) * 2.6); if Walk.activity(e.n, v.folk.t).busy: break
-			if absf(angle_difference(e.body.rotation.y, atan2(v.pos.x - e.body.position.x, v.pos.z - e.body.position.z))) > 0.2: away.append(e.n.id); break
+			if absf(angle_difference(e.body.rotation.y + e.body.get_child(0).rotation.y, atan2(v.pos.x - e.body.position.x, v.pos.z - e.body.position.z))) > 0.2: away.append(e.n.id); break
 	is_so([away, astray], [[], []], "ai quay lưng lúc mình tới, ai quay sai lúc không có mình")
 
 func t_lời_nói_tự_tắt_cả_khi_vào_nhà() -> void:
@@ -91,21 +129,39 @@ func t_lời_nói_tự_tắt_cả_khi_vào_nhà() -> void:
 	is_so(said.call(), true, "đang nói"); v.stop_act(); await stand(v.home.P.x, v.home.P.z); await wait(1.0); is_so(v.door.room >= 0, true, "đã vào nhà"); await wait(2.0); is_so(said.call(), false, "vẫn nói")
 	is_so([v.places._rent.free.visible, v.places._rent.yours.visible], [false, true], "biển trước nhà đã thuê")
 
-func t_ngồi_chõng_và_xích_đu() -> void:
-	await open()
-	for q in main.village_node.data.PROPS.filter(func(q): return q.kind in ["chong", "swing"]):
-		await stand(q.x + 1.0, q.z + 0.6); await press("Ngồi nghỉ" if q.kind == "chong" else "Đánh đu"); is_so(Vector2(q.x, q.z).distance_to(Vector2(main.village_node.pos.x, main.village_node.pos.z)) < 0.5, true, "ngồi đúng chỗ %s" % q.kind)
-		await wait(0.2); await press("Đứng dậy")
+func t_ngồi_trên_chõng_ghế_xích_đu_thuyền_không_lún() -> void: # how high, not only where: seen from the side by tests/visual/touch.gd
+	await open(); var v = main.village_node; var U: Dictionary = v.data.REACT.USES
+	for q in v.data.PROPS.filter(func(q): return q.kind in ["chong", "bench", "swing", "boat"]):
+		await stand(q.x + 1.0, q.z + 0.6); await press({"chong": "Ngồi nghỉ", "bench": "Ngồi nghỉ", "swing": "Đánh đu", "boat": "Ngồi thuyền"}[q.kind]); await wait(0.6); var p: Vector3 = v.player.position
+		var on := Vector3(q.x, U[q.kind].get("top", 0.12), q.z)
+		if q.kind == "swing": var s: Dictionary = v.places.swings.filter(func(w): return w.p == q)[0]; var b: AABB = s.seat.get_aabb(); on = s.seat.global_transform * Vector3(b.get_center().x, b.position.y + 0.06, b.get_center().z)
+		is_so([absf(p.y - on.y) < 0.08, Vector2(p.x, p.z).distance_to(Vector2(on.x, on.z)) < (1.3 if q.kind == "boat" else 0.55), v.player.get_node("mark").visible], [true, true, false], "ngồi trên %s: người %s, chỗ ngồi %s" % [q.kind, p, on])
+		await press("Đứng dậy"); await wait(0.3)
+
+func t_không_đi_xuyên_chõng_và_xích_đu() -> void:
+	await open(); var v = main.village_node
+	for q in v.data.PROPS.filter(func(q): return q.kind in ["chong", "bench"]):
+		var r: float = q.rot; await stand(q.x + sin(r) * 3.0, q.z + cos(r) * 3.0); v.yaw = r + PI; Input.action_press("ui_up"); var near := 9.0
+		for i in 14: await wait(0.1); near = minf(near, absf((v.pos.x - q.x) * sin(r) + (v.pos.z - q.z) * cos(r)) if Vector2(v.pos.x - q.x, v.pos.z - q.z).length() < 1.2 else 9.0)
+		Input.action_release("ui_up"); is_so(near > 0.8, true, "%s: tới gần nhất %.2f m" % [q.kind, near])
+
+func t_đồ_để_dưới_đất_đứng_yên_khi_chủ_quay_lại_nhìn() -> void: # the pot stays on its stones, the bicycle on its wheels
+	await open(); var v = main.village_node
+	for id in ["ba-ba", "be-sen"]:
+		var e: Dictionary = v.folk.npcs.filter(func(q): return q.n.id == id)[0]; var p: Vector3 = e.body.position; var was = null
+		for a in [0.5, 3.6]: # from one side, then from the other
+			await stand(p.x + sin(a) * 3.0, p.z + cos(a) * 3.0); v.folk.gesture(id, "greet", 2.0); await wait(0.4); var at: Vector3 = e.extras.parts[0].global_position; if was != null: is_so(Vector2(at.x - was.x, at.z - was.z).length() < 0.05, true, "%s: đồ dời từ %s tới %s" % [id, was, at])
+			was = at; is_so(absf(wrapf(e.body.rotation.y + e.body.get_child(0).rotation.y - atan2(v.pos.x - p.x, v.pos.z - p.z), -PI, PI)) < 0.2, true, "%s: chưa quay lại nhìn" % id); await wait(2.0)
 
 func t_hát_đối_trả_lời_một_lần() -> void:
 	await open(); var quiz := {"first": "a", "options": ["đúng", "sai", "sai nữa"], "answer": 0}
 	hud().quiz(quiz, "Hát đối", "{first}"); for i in 3: await press("đúng")
 	is_so(hud().life.xu, 13, "bấm câu đúng ba lần"); hud().quiz(quiz.duplicate().merged({"done": false}, true), "Hát đối", "{first}"); await wait(0.1); await press("sai nữa"); await press("đúng"); is_so(hud().life.xu, 13, "sai rồi mới bấm câu đúng")
 
-func t_phím_cách_nói_chuyện_phím_E_làm_việc_tại_chỗ() -> void:
+func t_phím_Enter_nói_chuyện_phím_E_làm_việc_tại_chỗ() -> void:
 	var key := func(code: Key) -> void: var e := InputEventKey.new(); e.physical_keycode = code; e.pressed = true; Input.parse_input_event(e); await wait(0.1); e = e.duplicate(); e.pressed = false; Input.parse_input_event(e); await wait(0.1)
-	await open(); await spot("buffalo"); await key.call(KEY_SPACE); is_so(main.village_node.riding, true, "phím cách khi chỉ có một việc"); await key.call(KEY_E); is_so(main.village_node.riding, false, "phím E xuống trâu")
-	await beside("ti-lem"); await key.call(KEY_SPACE); await wait(1.5); is_so(texts().contains("Caro") and main.screen != null, true, "phím cách nhận lời Tí Lém")
+	await open(); await spot("buffalo"); await key.call(KEY_ENTER); is_so(main.village_node.riding, true, "phím Enter khi chỉ có một việc"); await key.call(KEY_E); is_so(main.village_node.riding, false, "phím E xuống trâu")
+	await beside("ti-lem"); await key.call(KEY_ENTER); await wait(1.5); is_so(texts().contains("Caro") and main.screen != null, true, "phím Enter nhận lời Tí Lém")
 
 func t_tên_phím_theo_tay_người_chơi() -> void:
 	var tell := func(e: InputEvent) -> void: e.pressed = true; Input.parse_input_event(e); await wait(0.05); e = e.duplicate(); e.pressed = false; Input.parse_input_event(e); await wait(0.05)

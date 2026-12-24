@@ -10,5 +10,5 @@ func _init() -> void:
 	var v = main.village_node; v.pos = Vector3(0, 0, 46); for i in 4: await process_frame
 	for i in 2: OS.delay_msec(250); await process_frame
 	var from: Vector3 = v.pos; Input.action_press("ui_up"); for i in 16: OS.delay_msec(250); await process_frame
-	Input.action_release("ui_up"); var went: float = Vector2(v.pos.x - from.x, v.pos.z - from.z).length(); var want: float = 4.0 * load("res://scripts/game/walk.gd").SPEED
+	Input.action_release("ui_up"); var went: float = Vector2(v.pos.x - from.x, v.pos.z - from.z).length(); var want: float = 4.0 * v.data.SPEED
 	print("4 khung một giây, đi 4 giây: %.1f m trên %.1f" % [went, want]); quit(0 if went > want * 0.9 else 1)

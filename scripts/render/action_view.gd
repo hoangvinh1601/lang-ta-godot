@@ -57,7 +57,7 @@ func _hud() -> void:
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
-	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_SPACE and not start_by_key(): _press()
+	if not on_foot(e) and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_SPACE and not start_by_key(): _press()
 
 
 func _press() -> void:
@@ -80,12 +80,11 @@ func _process(dt: float) -> void:
 		"nem-con":
 			var cur := Action.current(g) if not g.over else {}; var k1 := 0; var k2 := 0
 			for p in g.players:
-				var c := person(p); var up: bool = not cur.is_empty() and p.id == cur.id
+				var c := person(p); var turn: bool = not cur.is_empty() and p.id == cur.id
 				var x := -1.5 - k1 * 1.4 if p.team == 1 else 1.5 + k2 * 1.4
 				if p.team == 1: k1 += 1
 				else: k2 += 1
-				c.position = Vector3(0 if up else x, 0, 0 if up else 1.5); c.rotation.y = PI
-				anim(c, "interact-right" if up and not s.ball.is_empty() else "idle")
+				put(c, Vector3(0 if turn else x, 0, 0 if turn else 1.5), PI, "interact-right" if turn and not s.ball.is_empty() else "idle")
 			ball.visible = not s.ball.is_empty()
 			if ball.visible:
 				var b: Dictionary = s.ball; var v: float = 6 + b.power * 10; var f := minf(1.0, b.t / 1.1); var dz: float = Action.D * f * (1.0 if b.hit else 1.08); var tt := dz / (v * cos(1.0))
@@ -103,10 +102,9 @@ func _process(dt: float) -> void:
 			for p in g.players:
 				var c := person(p)
 				if s.out.get(p.id, false):
-					c.position = Vector3((k - (g.players.size() - live.size() - 1) / 2.0) * 1.2, 0, -3); c.rotation.y = 0; anim(c, "idle"); k += 1; continue # watching from behind the rope
+					put(c, Vector3((k - (g.players.size() - live.size() - 1) / 2.0) * 1.2, 0, -3), 0.0, "clap"); k += 1; continue # watching from behind the rope
 				var i := live.find(p); var air: float = s.air.get(p.id, 0.0)
-				c.position = Vector3((i - (live.size() - 1) / 2.0) * 1.2, sin(air / Action.JUMP * PI) * 0.9 if air > 0 else 0.0, 0); c.rotation.y = 0
-				anim(c, "jump" if air > 0 else "idle")
+				put(c, Vector3((i - (live.size() - 1) / 2.0) * 1.2, sin(air / Action.JUMP * PI) * 0.9 if air > 0 else 0.0, 0), 0.0, "jump" if air > 0 else "idle")
 			if not g.over and not s.out.get("me", false): hud.status.text = "Còn %ds · đã nhảy %d lượt" % [maxi(0, ceili(Action.SECONDS - g.time)), s.jumps]
 	if shade: shade.transform = (arc if arc else ball).transform; shade.visible = arc != null or ball.visible
 	if game == "nhay-day": button.modulate = Color("#b6ff8f") if fmod(s.phase, 1.0) > 0.7 else Color.WHITE # now

@@ -17,6 +17,9 @@ const Extras := preload("res://scripts/village/extras.gd")
 const Air := preload("res://scripts/village/air.gd")
 const Places := preload("res://scripts/village/places.gd")
 const Folk := preload("res://scripts/village/folk.gd")
+const React := preload("res://scripts/game/react.gd")
+const Beasts := preload("res://scripts/village/beasts.gd")
+const Moments := preload("res://scripts/village/moments.gd")
 var follow: Follow   # where the camera stands
 var world: World     # ground, houses, plants
 var shade: Shade     # their shadows, in the browser build
@@ -24,6 +27,8 @@ var door: Door       # which room you are in, if any
 var air: Air         # sky, light, water
 var places: Places   # what can be used
 var folk: Folk       # the villagers
+var beasts: Beasts   # the dog and the ducks
+var moments: Moments # what the village does back to you
 var open := false    # everything stands and is ready to play
 const WarmUp := preload("res://scripts/village/warm_up.gd")
 var _warm_up: WarmUp = null # draws one of every kind of surface while the village opens
@@ -64,8 +69,7 @@ var _pressed := Vector2.ZERO
 
 func _ready() -> void:
 	data = JSON.parse_string(FileAccess.get_file_as_string(DATA))
-	walk = Walk.new(data)
-	follow = Follow.new(data); door = Door.new(data)
+	follow = Follow.new(data); door = Door.new(data); walk = Walk.new(data, door.earth); var react := React.new(data)
 	# full = the PC build on Forward+ (Vulkan/D3D12): the browser build runs the light OpenGL renderer instead, where the
 	# clay shader does its own light and nothing else needs a lamp
 	var full := Clay.full()
@@ -73,7 +77,8 @@ func _ready() -> void:
 	_paint = world.clay.duplicate(); _paint.set_shader_parameter("alive", true)
 	if not full: shade = Shade.new(world); add_child(shade); world.others.append(_paint); _paint.set_shader_parameter("shade", shade.get_texture())
 	air = Air.new(world, data, prefs); places = Places.new(world, door, data, _paint); folk = Folk.new(world, door, data, _paint)
-	for o in [air, places, folk]: add_child(o)
+	beasts = Beasts.new(world, door, data, react, _paint); moments = Moments.new(world, door, data, react, folk, _paint, prefs)
+	for o in [air, places, folk, beasts, moments]: add_child(o)
 	player = folk.me; add_child(player); anim = Folk.Look.player_of(player)
 	cam = Camera3D.new(); cam.fov = 50; cam.near = 0.15; cam.far = 260; add_child(cam)
 	var over := CanvasLayer.new(); over.layer = -1; _blink = ColorRect.new(); _blink.color = Color("#2b1d13", 0.0); _blink.set_anchors_preset(Control.PRESET_FULL_RECT); _blink.mouse_filter = Control.MOUSE_FILTER_IGNORE; over.add_child(_blink); add_child(over)
@@ -96,7 +101,7 @@ func _go_through(left: int) -> void:
 
 func _outdoors(on: bool) -> void:
 	air.env.background_mode = Environment.BG_SKY if on else Environment.BG_COLOR
-	for o in [world, air, places, folk]: o.visible = on
+	for o in [world, air, places, folk, beasts, moments]: o.visible = on
 	for m in [world.clay, _paint]: m.set_shader_parameter("shadows", maxf(_shaded, 0.0) if on else 0.0) # in a room the roofs outside throw no shade
 
 
@@ -108,10 +113,11 @@ func lend(on: bool) -> void:
 	if not on: cam.make_current()
 
 
-## Each frame from the game, whose middle is at `at`.
-func around(at: Vector3, dt: float) -> void:
+## Each frame from the game, whose middle is at `at`. eye: its camera; away: the villagers who have come over to cheer.
+func around(at: Vector3, dt: float, eye: Camera3D, away: Array) -> void:
 	t += dt; air.tick(dt, at + Vector3(0, 0, -10)); # the butterflies stay off it
-	places.tick(t, at); folk.tick(t, dt, at, _reach(), true); folk.fit_words(cam, get_viewport().get_visible_rect().size, [])
+	places.tick(t, at); folk.tick(t, dt, at, _reach(), true, away); beasts.tick(t, dt, at, _reach(), false, true); folk.fit_words(cam, get_viewport().get_visible_rect().size, [])
+	var free := eye.global_position.distance_to(at) - 1.0; for e in folk.npcs: if e.body.position.distance_to(eye.global_position) < free: e.body.visible = false # nobody between you and the game
 	_surround(at, at)
 
 
@@ -150,7 +156,7 @@ func set_home(P: Dictionary, decor: Dictionary) -> void:
 	if _room and _room == _mine: remove_child(_room); _mine.queue_free(); _room = _room_of(P); add_child(_room)
 
 
-## Height of the floor under (x, z): house plinths and porches, the đình's terrace, the school's.
+## Height of the ground under (x, z): floors, steps, the garden beds, the bottom of the water.
 func ground_y(x: float, z: float) -> float: return door.ground(x, z)
 
 
@@ -182,7 +188,7 @@ func _nearest(list: Array, reach: float, where: Callable) -> Dictionary:
 func wear() -> void:
 	var now := Folk.Avatar.load_saved()
 	if now == folk.look: return
-	folk.dress(now); player = folk.me; add_child(player); anim = Folk.Look.player_of(player); player.position = pos; player.rotation.y = face; player.visible = not first
+	folk.dress(now); moments.dress(now); player = folk.me; add_child(player); anim = Folk.Look.player_of(player); player.position = pos; player.rotation.y = face; player.visible = not first
 	if riding: riding = false; _buffalo = null; set_riding(true)
 
 
@@ -248,13 +254,14 @@ func _process(raw_dt: float) -> void:
 	_going = going
 	# move relative to the camera
 	var fwd := Vector2(sin(way), cos(way)); var to := fwd * -input.y + Vector2(-fwd.y, fwd.x) * input.x
-	if going and not act.is_empty(): stop_act(); act_dropped.emit() # walking off leaves it undone
-	var still := seated != "" or not act.is_empty(); if still: to = Vector2.ZERO; walk.me.vx = 0.0; walk.me.vz = 0.0 # sitting (E gets up) or at something: the place has your body, you do not walk
-	walk.me.x = pos.x; walk.me.z = pos.z; walk.me.ride = riding; walk.me.sprint = Input.is_physical_key_pressed(KEY_SHIFT)
+	if going and not act.is_empty(): let_go() # walking off leaves it undone
+	var me := walk.me; var still := seated != "" or not act.is_empty(); if still: to = Vector2.ZERO; me.vx = 0.0; me.vz = 0.0 # sitting (E gets up) or at something: the place has your body, you do not walk
+	me.x = pos.x; me.z = pos.z; me.ride = riding; me.sprint = race or Input.is_physical_key_pressed(KEY_SHIFT)
 	var roped := "" if still else walk.walk(to.x, to.y, dt, t)
 	if roped != "": folk.say(roped, "Ui da! Dây đang quay mà, đợi tụi em nghỉ đã!", 2.5); folk.say("me", "Bị dây quất văng ra!", 1.5)
-	var vel := walk.velocity(); var moving := vel.length() > 0.3; var wading: bool = walk.me.wade; var swimming: bool = walk.me.swim
-	pos = door.hold(Vector3(walk.me.x, pos.y, walk.me.z)); var left := door.room
+	var vel := walk.velocity(); var moving := vel.length() > 0.3; var wading: bool = me.wade; var swimming: bool = me.swim; var flying: bool = me.air != null
+	if not still and door.room < 0 and awake: moments.live(me, t)
+	pos = door.hold(Vector3(me.x, pos.y, me.z)); var left := door.room
 	if open and door.step(pos, vel, dt): _go_through(left)
 	_blink.color.a = door.dark; _blink.visible = door.dark > 0.0
 	if first:
@@ -264,34 +271,35 @@ func _process(raw_dt: float) -> void:
 	if _walked < 4.0:
 		_walked += vel.length() * dt
 		if _walked >= 4.0: first_steps.emit()
-	if moving and prefs and not swimming and not riding:
+	if moving and prefs and not swimming and not riding and not flying:
 		_step -= dt
 		if _step <= 0.0:
-			prefs.sfx("step", 0.25); _step = 0.36
+			prefs.sfx("step", 0.25); _step = 0.26 if me.sprint else 0.36
 	if (wading or swimming) and moving and prefs:
 		_splash -= dt
 		if _splash <= 0.0: prefs.sfx("splash", 0.35); _splash = 0.5
 	_act(dt)
-	var floor_y := ground_y(pos.x, pos.z) - (0.95 + sin(t * 4.0) * 0.06 if swimming else 0.45 if wading else 0.0)
-	pos.y = move_toward(pos.y, floor_y, dt * 3.0) # a step up, not a jump
-	player.position = pos + Vector3(0, seat_y, 0)
+	pos.y = me.air if flying else move_toward(pos.y, ground_y(pos.x, pos.z), dt * 3.0) # a step up, not a jump
+	player.position = pos + Vector3(0, seat_y + (0.16 + sin(t * 3.0) * 0.05 if swimming else 0.0), 0)
 	player.rotation.y = lerp_angle(player.rotation.y, face, min(1.0, dt * 12))
-	var mark: Node3D = player.get_node("mark"); var lie := door.lie(pos.x, pos.z); mark.visible = not swimming and act.get("kind") != "climb"
-	mark.position.y = 0.0 if seated != "" or riding or wading else lie.y - pos.y
+	var mark: Node3D = player.get_node("mark"); var lie := door.lie(pos.x, pos.z); mark.visible = not swimming and not wading and seated == "" and act.get("kind") != "climb"
+	mark.position.y = 0.0 if riding else lie.y - pos.y
 	mark.basis = Basis(Quaternion(Vector3.UP, Vector3(-lie.x, 1, -lie.z).normalized().rotated(Vector3.UP, -player.rotation.y)))
 	_use_things(dt)
 	air.tick(dt, pos)
 	places.tick(t, pos)
+	if _room == null:
+		for e in beasts.tick(t, dt, pos, _reach(), me.sprint and moving, swimming or seat_y > 0.0): moments.heard(e[0], e[1])
+		moments.show_you(me, face, t, dt, moving, seated == "" and seat_y == 0.0)
+		if awake: moments.chatter(me, t)
 	if _buffalo: Extras.walk(_buffalo, moving)
 	if anim:
-		var want := "sit" if riding else (action_anim if action_anim != "" else ("run" if moving else "idle"))
-		if anim.current_animation != want and anim.has_animation(want):
-			anim.play(want, 0.15)
-		anim.speed_scale = clampf(vel.length() / Folk.RUN_CLIP_SPEED, 0.8, 3.0) if want == "run" else 1.0 # legs keep pace with the ground
+		var pace := vel.length(); var want := "sit" if riding else action_anim if action_anim != "" else "jump" if flying else "swim" if swimming else "idle" if not moving else "sprint" if pace > 5.0 else "run"
+		Folk.Look.play(anim, want, 0.15, clampf(pace / Folk.RUN_CLIP_SPEED, 0.8, 3.0) if want == "run" else clampf(pace / 2.5, 0.8, 3.0) if want == "sprint" else 0.5 + pace * 0.35 if want == "swim" else 1.0) # legs keep pace with the ground, strokes with the water
 	folk.tick(t, dt, pos, _reach(), _room == null)
 	if first: # eyes at head height, looking where you face; roofs stay on (you may be indoors)
 		_show_world()
-		cam.position = pos + Vector3(0, EYE + (0.6 if riding else 0.0), 0) # fixed to the eyes: easing here makes the view swim
+		cam.position = player.position + Vector3(0, 1.1 if swimming else EYE + (0.6 if riding else 0.0), 0) # fixed to the eyes: easing here makes the view swim
 		cam.look_at(cam.position + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)), Vector3.UP)
 		return
 	var window := get_viewport().get_visible_rect().size; follow.wide = window.x / window.y; follow.cast = [] if act.is_empty() else folk.standing(data.ACTS[act.kind].get("cast", []))
@@ -322,21 +330,33 @@ func _open_up() -> void:
 	_warm_up.queue_free(); _warm_up = null; open = true
 
 
+# --- run and jump ------------------------------------------------------------------------------------------
+var race := false # the Chạy button; Shift does it while held
+## Jump: Space or the Nhảy button. Up a tree you leap off, from a seat you get up.
+func hop() -> void:
+	if act.get("at", {}).has("tree"):
+		if seat_y < 0.3: return
+		var r: float = act.at.rot; walk.me.air = pos.y + seat_y; walk.me.up = 3.2; walk.me.kx = -sin(r) * 5.0; walk.me.kz = -cos(r) * 5.0; pos.y = walk.me.air; stop_act(); moments.happen("leap", walk.me, t)
+	elif seated != "": sit("")
+	elif act.is_empty(): walk.me.hop = true
+
+
 # --- things to use: beds, the swing, the bell, the garden gate, the pond -------------------------------------
-## Sit down on a bamboo bed or the swing (the village UI calls this on E), or get up again.
-func sit(kind: String, at: Dictionary) -> void:
+## Sit down on a bamboo bed, in a boat or on the swing (the village UI calls this on E), or get up again.
+## P: what you sit on; U: its row in the table of things to use, which says where on it and how high.
+func sit(kind: String, P := {}, U := {}) -> void:
 	if kind == "":
 		if seated == "swing": _seat.seat.rotation.x = 0.0
 		seated = ""; seat_y = 0.0; action_anim = ""; _seat = {}
 		return
 	seated = kind; action_anim = "sit"
-	var r: float = at.p.get("rot", 0.0); pos = Vector3(at.p.x, 0, at.p.z); face = r + PI
-	if kind == "swing": _seat = at; at.v = 1.4 # a push to start
-	else: pos += Vector3(sin(r + PI / 2), 0, cos(r + PI / 2)) * 0.25; seat_y = 0.08
+	var r: float = P.get("rot", 0.0); var along: float = U.get("at", 0.0); var side: float = U.get("side", 0.0); pos = Vector3(P.x + sin(r) * along + cos(r) * side, ground_y(P.x, P.z), P.z + cos(r) * along - sin(r) * side); face = r + (0.0 if kind == "boat" else PI); walk.me.swim = false; walk.me.wade = false; walk.me.on = ""
+	if kind == "swing": _seat = places.swings.filter(func(w): return w.p == P)[0]; _seat.v = 1.4; pos.y = 0.0 # a push to start
+	else: seat_y = U.get("top", 0.0)
 
 
-func ring(b: Dictionary) -> void:
-	b.v = 2.2
+func ring(P: Dictionary) -> void:
+	for b in places.bells: if b.p == P: b.v = 2.2
 	if prefs: prefs.sfx("bell", 0.6)
 
 
@@ -349,8 +369,8 @@ func _use_things(dt: float) -> void:
 		s.v *= 1.0 - dt * (0.15 if on else 0.6); s.a += s.v * dt
 		s.seat.rotation.x = s.a
 		if on: # ride the seat
-			var r: float = s.p.get("rot", 0.0); var off := Vector3(sin(r), 0, cos(r)) * sin(s.a) * 1.95
-			pos = Vector3(s.p.x, 0, s.p.z) + off; seat_y = 0.65 - cos(s.a) * 0.05 + (1.0 - cos(s.a)) * 1.95
+			var r: float = s.p.get("rot", 0.0); var off := Vector3(sin(r), 0, cos(r)) * -sin(s.a) * 1.95 # turned about its beam, the seat goes back as the angle grows
+			pos = Vector3(s.p.x, 0, s.p.z) + off; seat_y = 0.68 + (1.0 - cos(s.a)) * 1.95
 	for b in places.bells:
 		b.v += -9.8 * sin(b.a) * dt; b.v *= 1.0 - dt * 0.8; b.a += b.v * dt; b.node.rotation.x = b.a
 	for gt in places.gates: # the garden gate swings open as you come near, and shuts behind you
@@ -364,13 +384,20 @@ var act := {} # {kind, at, t, seconds, done}
 var _tools: Array = []; var _team: Node3D; var _tufts: Array = []
 func start_act(kind: String, at: Dictionary, done := Callable(), seconds := -1.0) -> void:
 	stop_act(); for o in _tufts: o.queue_free()
-	_tufts = []; var A: Dictionary = data.ACTS[kind]; act = {"kind": kind, "at": at, "t": 0.0, "seconds": float(A.seconds) if seconds < 0 else seconds, "done": done}; action_anim = A.clip
+	_tufts = []; var A: Dictionary = data.ACTS[kind]; act = {"kind": kind, "at": at, "t": 0.0, "seconds": A.get("seconds", INF) if seconds < 0 else seconds, "done": done}; action_anim = A.clip
+	if at.has("tree"): moments.happen("climb", walk.me, t) # up there you stay until you let go; done is called at the top
 	if A.has("hold"): _tools = Extras.hold(A.hold, player, world)
 	if kind == "plough": _team = Extras.make_buffalo(_paint); add_child(_team); Extras.walk(_team, true)
 	if kind == "transplant":
 		for k in 9:
 			var q := Acts.pose(A, at, k * data.TUFT); var f := Vector3(sin(q.face), 0, cos(q.face)); var side := Vector3(f.z, 0, -f.x) * 0.3; var mid := Vector3(q.x, 0, q.z) + f * 0.75
 			var o := world.group([-1.0, 1.0].map(func(w): return [int(world.head.names["lua-non"]), Transform3D(Basis.from_scale(Vector3.ONE * 0.7), mid + side * w)])); o.visible = false; places.add_child(o); _tufts.append(o)
+
+
+## You leave it undone; down a tree you slide.
+func let_go() -> void:
+	if act.at.has("tree"): act.at.merge({"off": act.t})
+	else: stop_act(); act_dropped.emit()
 
 
 func stop_act() -> void:
@@ -385,4 +412,8 @@ func _act(dt: float) -> void:
 	var now := Vector2(pos.x, pos.z).move_toward(to, maxf(3.0, float(A.get("speed", 0.0))) * dt); pos.x = now.x; pos.z = now.y; face = q.face; seat_y = q.up # the first step over to it is walked, not jumped
 	if _team: var b := Acts.pose(A, act.at, act.t + Extras.AHEAD / A.speed); _team.position = Vector3(b.x, 0, b.z); _team.rotation.y = b.face
 	for k in _tufts.size(): _tufts[k].visible = act.t >= (k + 1) * data.TUFT
+	if act.at.has("tree"):
+		var up := Acts.climbed(A, act.at, act.t); if up >= act.at.tree.top and act.done.is_valid(): var top: Callable = act.done; act.done = Callable(); top.call()
+		if act.at.has("off") and up <= 0.0: stop_act()
+		return
 	if act.t >= act.seconds: var done: Callable = act.done; stop_act(); if done.is_valid(): done.call()

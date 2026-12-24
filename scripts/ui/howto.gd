@@ -18,6 +18,8 @@ const HINT_3D := {
 	"o-an-quan": "Nhấn ô của bạn để bốc sỏi, đưa tay sang trái hoặc phải, rồi rải theo ô sáng",
 	"co-ganh": "Nhấn giữ quân của bạn, kéo tới điểm trống cạnh đó rồi thả tay",
 }
+## Walking about the yard while the game goes on without you, and once you do.
+const ABOUT := {"off": "Rảnh tay thì đi một vòng quanh sân: kéo cần (W A S D)", "seat": "Chờ bạn cờ đi thì đứng dậy dạo quanh sân một vòng cũng được", "on": "Ghé bà con cổ vũ đi! Phím cách: nhảy, Enter: về chỗ"}
 const STEPS := {
 	"keo-co": ["Bấm Kéo! (phím cách) đúng lúc vòng tròn khép lại \"Dô!\": đúng nhịp là kéo mạnh nhất.", "Bấm loạn thì mất hơi. Hết hơi là trượt chân: giữ Ghì (Shift) để lấy hơi.", "Thỉnh thoảng cả hai đội dừng kéo, mỗi người làm một mini game. Làm xong thì đội được thêm sức.", "Kéo dải đỏ qua vạch 3 m về phía đội mình là thắng."],
 	"nem-con": ["Mỗi người ném 3 lần, lần lượt từng đội. Tới lượt ai thì tên hiện ở trên.", "Khi tới lượt bạn, kim chạy qua lại trên thanh sức. Bấm Ném! (phím cách) khi kim nằm trong vùng xanh.", "Quả còn bay lọt vòng đỏ trên ngọn tre là trúng. Đội trúng nhiều hơn thắng."],

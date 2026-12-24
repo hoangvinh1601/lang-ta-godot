@@ -2,12 +2,22 @@ extends RefCounted
 ## What you do with your body at a place: where it stands and how it turns, second by second (the same sums as the web
 ## build's src/game/acts.js; the numbers, ACTS, come with village.json).
 
+const Ground := preload("res://scripts/game/ground.gd")
+
+
+## How high up a tree you are. at: {tree (TREES), rot, off: when you let go, if you have}
+static func climbed(A: Dictionary, at: Dictionary, t: float) -> float:
+	var top: float = at.tree.top; var off: float = at.get("off", INF)
+	return clampf(t * A.rise, 0.0, top) if t < off else maxf(0.0, clampf(off * A.rise, 0.0, top) - (t - off) * A.fall)
+
+
 ## at: the place {x, z, rot}, rot being where you face; t: seconds since the start. Returns {x, z, face, up}.
 static func pose(A: Dictionary, at: Dictionary, t: float) -> Dictionary:
 	var s := sin(at.rot); var c := cos(at.rot); var f := [float(A.get("out", 0.0)), 0.0, 0.0]; var up := 0.0
+	if at.has("tree"): # your chest against the trunk, however it leans
+		up = climbed(A, at, t); var m := Ground.trunk(at.tree, up + 0.8); var out: float = at.tree.thick * at.tree.k + 0.38; return {"x": m.x - s * out, "z": m.y - c * out, "face": at.rot, "up": up}
 	if A.has("loop"): f = furrow(A, t * A.speed)
 	elif A.has("speed"): f[0] += A.speed * t
-	if A.has("up"): up = A.up * minf(1.0, minf(t / 1.1, maxf(0.0, (A.seconds - t) / 0.9)))
 	return {"x": at.x + s * f[0] + c * f[1], "z": at.z + c * f[0] - s * f[1], "face": at.rot + f[2], "up": up}
 
 

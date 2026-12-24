@@ -60,18 +60,40 @@ jobs:
         continue-on-error: true
         timeout-minutes: 15
       - run: test -s play/man-ban-xuat.png # it opened
-      - name: Did play get heavier? Counted at the light level weak machines get and at the full look
-        run: export CHROMIUM=$(find ~/.cache/ms-playwright -type f -name "*headless*shell" -perm -u+x | head -1); tools/gate.sh heavy dist
-        timeout-minutes: 8
-      - name: Each game on a weak laptop, how it opens and plays, and what the sounds leave behind
-        if: always()
-        run: export CHROMIUM=$(find ~/.cache/ms-playwright -type f -name "*headless*shell" -perm -u+x | head -1); EVERY=1 tools/gate.sh games dist "$PWD/games"
-        timeout-minutes: 15
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: games, path: games, retention-days: 5 }
       - uses: actions/upload-artifact@v4
         with: { name: shots-play, path: play, retention-days: 5 }
+  weigh: # the package played by a page on a weak laptop: each half on its own, so one that fails says so at once
+    needs: package
+    runs-on: ubuntu-24.04
+    strategy: { fail-fast: false, matrix: { what: [heavy, games] } } # did play get heavier, at the light level weak machines get and at the full look; how each game opens and plays, and what the sounds leave behind
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/godot
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: dist }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm --prefix tests/visual i --no-audit --no-fund && cd tests/visual && npx playwright install --only-shell chromium
+      - run: export CHROMIUM=$(find ~/.cache/ms-playwright -type f -name "*headless*shell" -perm -u+x | head -1); EVERY=1 tools/gate.sh ${{ matrix.what }} dist "$PWD/games"
+        timeout-minutes: 15
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && matrix.what == 'games' }}
+        with: { name: games, path: games, retention-days: 5 }
+  touch: # close pictures of everything a player can touch, joined into sheets on the branch "soi", to be looked at before the rest is worth waiting for
+    if: contains(github.event.head_commit.message, '[soi]')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/godot
+      - run: pip install -q pillow && tools/gate.sh touch "$PWD/soi"
+        timeout-minutes: 10
+      - if: ${{ !cancelled() }} # what there is, is worth seeing
+        run: |
+          mkdir -p tam && python3 tests/visual/touch.py soi tam/godot-
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git checkout -q --orphan soi && git rm -rqf --cached . && git add -f tam && git commit -qm "Close pictures of ${GITHUB_SHA::7}" && git push -qf origin soi
   look:
     needs: [pictures, package]
     runs-on: ubuntu-24.04
@@ -84,17 +106,17 @@ jobs:
       - run: pip install -q numpy pillow scipy
       - run: tools/gate.sh look shots
       - name: New approved pictures, when the commit says [ảnh mới] (never on main; the machine that compares also makes them)
-        if: always() && github.event_name == 'push' && github.ref != 'refs/heads/main' && contains(github.event.head_commit.message, '[ảnh mới]')
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref != 'refs/heads/main' && contains(github.event.head_commit.message, '[ảnh mới]') }}
         run: |
           python3 tests/visual/check.py shots --approve || true
           git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
           git add tests/visual/approved; git diff --cached --quiet || { git commit -qm "Approved pictures of ${GITHUB_SHA::7}" && git push -q origin "HEAD:$GITHUB_REF_NAME"; }
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ !cancelled() }}
         with: { name: look, path: "shots/sheet.jpg\nshots/report.json\nshots/smooth.json", retention-days: 14 }
   try-out:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    needs: [rules, look, scan]
+    needs: [rules, look, scan, weigh]
     runs-on: ubuntu-24.04
     concurrency: site
     permissions:

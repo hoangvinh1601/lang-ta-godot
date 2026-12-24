@@ -8,7 +8,8 @@ const LAND = 104;             // the island itself: the bamboo ring grows on the
 const SPAWN = { x: 0, z: 46, face: Math.PI }; // just inside the gate, looking down the main road
 const TALK_RANGE = 4;
 const SPEED = 4.2; // a chibi's jog: the run clip at 2.1x keeps the feet planted
-const SPRINT = 5.8; // holding Shift
+const SPRINT = 6.4; // holding Shift, or Chạy pressed on a phone
+const JUMP = { up: 5.4, fall: 14 }; // m/s off the ground, m/s2 back down: a metre high, 3 m far at a jog, 5 m at a run
 const BODY = 0.7;             // radius of a person
 const RIVER = { x0: 38, x1: 44, bridge: 2.2 }; // river band, bridge at z in [-bridge, bridge]
 
@@ -42,7 +43,7 @@ const PROPS = [
   { kind: 'flag', x: -21, z: 41, r: 0.4 },
   { kind: 'chua', x: 22, z: -40, r: 5.8, rot: 1.07 }, // One Pillar Pagoda, stairs toward the village
   { kind: 'terrace', x: -74, z: 6, r: 8.5, rot: 0.2 }, // rice terraces on the west hill
-  { kind: 'pond', x: 4, z: -44, r: 0, water: 5.5 }, // shallow: wade in up to the knees
+  { kind: 'pond', x: 4, z: -44, r: 0, water: 5.5 },
   { kind: 'river', x: 41, z: 0, r: 0 },
   { kind: 'bridge', x: 41, z: 0, r: 0 },
   { kind: 'field', x: -44, z: -6, r: 0, w: 22, d: 52 },
@@ -142,24 +143,67 @@ function wallPosts(p) {
 const row = (w, d) => { const r = Math.min(0.3, w, d), spread = (half, gap) => { const n = Math.ceil(2 * half / gap); return Array.from({ length: n + 1 }, (_, i) => (n ? half * (2 * i / n - 1) : 0)); }; return spread(d - r, 0.8).flatMap((z) => spread(w - r, 0.25).map((x) => [x, z, r])); };
 const FOOT = { 'ban-ghe': row(1.6, 0.55), 'chong-tre': row(1.1, 0.65), 'ban-tho': row(0.95, 0.4), 'binh-hoa': row(0.25, 0.25) };
 const FURNISHED = { house: [[row(1.25, 0.9), -1.75, -1.15], [row(1.2, 0.3), 1.75, -1.75], [row(0.6, 0.25), 2.3, 0.2]], dinh: [[row(1.8, 0.7), 0, -2.75], [row(0.55, 0.5), 3.9, -2]],
-  school: [-3, 0, 3].flatMap((x) => [0.4, -0.8].map((z) => [row(0.6, 0.25), x, z])) };
-const things = (p, list) => list.flatMap(([foot, x, z, turn = 0]) => foot.map(([a, b, r]) => ({ kind: 'thing', ...world(p, x + a * Math.cos(turn) + b * Math.sin(turn), z - a * Math.sin(turn) + b * Math.cos(turn)), r, thin: true, of: PROPS.indexOf(p) })));
+  school: [-3, 0, 3].flatMap((x) => [0.4, -0.8].map((z) => [row(0.6, 0.25), x, z])),
+  chong: [[row(1, 0.5), 0, 0]], bench: [[row(1, 0.5), 0, 0]], swing: [-1.2, 1.2].map((x) => [[-0.6, -0.3, 0, 0.3, 0.6].map((z) => [0, z, 0.12]), x, 0]) }; // and what stands outdoors on legs of its own
+const things = (p, list) => list.flatMap(([foot, x, z, turn = 0]) => foot.map(([a, b, r]) => ({ kind: WALLED[p.kind] ? 'thing' : p.kind, ...world(p, x + a * Math.cos(turn) + b * Math.sin(turn), z - a * Math.sin(turn) + b * Math.cos(turn)), r, thin: true, of: PROPS.indexOf(p) })));
 // Everything you can stand on, once, in its own frame: [x from, to, z from, to, height]. With two more, a slope: the height
 // at the far edge, and along which side it runs. You, the villagers and the ring at your feet all read it through groundY.
 const FLOORS = {
   house: [[-3.5, 3.5, -3.4, 3.4, 0.35], [-1.1, 1.1, 3.4, 3.9, 0.35, 0, 'z']], dinh: [[-6, 6, -4.7, 4.7, 0.73], [-2, 2, 4.7, 5.6, 0.73, 0, 'z']], school: [[-6.5, 6.5, -3.7, 3.7, 0.5]],
   bridge: [[-4.5, 4.5, -2.2, 2.2, 0.475], [4.5, 5.6, -2.2, 2.2, 0.475, 0, 'x'], [-5.6, -4.5, -2.2, 2.2, 0, 0.475, 'x']], stage: [[-3.5, 3.5, -2.5, 2.5, 1], [-1.2, 1.2, 2.5, 3.75, 1, 0, 'z']],
-  fish: [[-0.6, 0.6, -0.2, 1.4, 0.175]], plot: [[-1, 1, -1, 1, 0.24]], // piers; the soil of a garden bed
+  fish: [[-0.6, 0.6, -0.2, 1.4, 0.175]], boat: [[-0.7, 0.7, -1.8, 1.8, 0.12]], // piers, and the bottom of a boat
 };
 FLOORS.home = FLOORS.house;
 const stands = [...PROPS, ...SPOTS].filter((p) => FLOORS[p.kind]);
-function groundY(x, z) {
+function floorAt(x, z) {
   for (const p of stands) {
     if (Math.abs(x - p.x) > 9 || Math.abs(z - p.z) > 9) continue; const q = local(p, x, z);
     for (const [x0, x1, z0, z1, y, to, along] of FLOORS[p.kind]) if (q.x >= x0 && q.x <= x1 && q.z >= z0 && q.z <= z1) return along ? y + (to - y) * (along === 'x' ? (q.x - x0) / (x1 - x0) : (q.z - z0) / (z1 - z0)) : y;
   }
-  return 0;
+  return null;
 }
+// Which side of its front yard a house has its vegetable bed on; the other side has a flowering bush, or its FOR RENT sign.
+const bedSide = (P) => (PROPS.filter((q) => q.kind === 'house').indexOf(P) % 2 ? 1 : -1);
+
+// What the ground is, once. All that is not plain earth is a patch here: the renderer draws it from this list, you walk, wade,
+// swim and trample by it, it sounds by it, and the Godot build reads it from village.json. So there is no water you can walk on.
+// y: how far your feet are from the ground's level there; pace: how fast you get on; soft: what grows there goes flat under you.
+const SOIL = {
+  plank: { y: 0.31 }, bank: { y: 0.26 }, // earth banks between the paddies and along the water
+  deep: { y: -0.45, pace: 0.55, water: true }, shallow: { y: -0.45, pace: 0.55, water: true }, // over your head: swim; up to the waist: wade
+  bed: { y: 0.13, pace: 0.6, soft: true }, rice: { y: 0, pace: 0.65, soft: true }, mud: { y: 0, pace: 0.65 },
+};
+// Upright rectangles (hw, hd: half sizes, rot) and discs (r); the first one that holds a point has it. c: its colour, when it is a plain block.
+const FIELD = PROPS.find((p) => p.kind === 'field'), TEAM = { x: -50, from: -29, to: 13, hw: 0.9 }; // Ông Bảy's own furrow: his buffalo goes straight through the banks
+const field = (() => { // paddies between earth banks (bờ ruộng), ripe gold to the north, young green to the south, a canal on the west
+  const { x, z, w, d } = FIELD, rows = Math.round(d / 6.5), step = d / rows, cx = x - w / 2 - 1.8, at = (i) => z - d / 2 + i * step, out = [], c = 0xa98555;
+  const work = (i, right) => SPOTS.find((s) => (s.kind === 'plough' || s.kind === 'transplant') && s.x > x === right && Math.floor((s.z - at(0)) / step) === i)?.kind;
+  out.push({ kind: 'plank', x: cx, z, hw: 1.4, hd: 0.7, c: 0xa36f3c });
+  for (let i = 0; i <= rows; i++) for (const [a, b] of at(i) > TEAM.from && at(i) < TEAM.to ? [[x - w / 2, TEAM.x - TEAM.hw], [TEAM.x + TEAM.hw, x + w / 2]] : [[x - w / 2, x + w / 2]]) out.push({ kind: 'bank', x: (a + b) / 2, z: at(i), hw: (b - a) / 2, hd: 0.25, c });
+  for (const k of [-1, 0, 1]) out.push({ kind: 'bank', x: x + k * w / 2, z, hw: k ? 0.3 : 0.225, hd: d / 2, y: 0.28, c });
+  for (const k of [-1, 1]) out.push({ kind: 'bank', x: cx + k * 1.15, z, hw: 0.25, hd: d / 2 + 1, y: 0.15, c: 0xc9ab72 });
+  out.push({ kind: 'shallow', x: cx, z, hw: 0.9, hd: d / 2 + 1 });
+  for (let i = 0; i < rows; i++) for (const right of [false, true]) { const job = work(i, right); out.push({ kind: job ? 'mud' : 'rice', x: x + (right ? 1 : -1) * w / 4, z: at(i + 0.5), hw: w / 4, hd: step / 2, ripe: i < rows / 2, ...(job && { job }) }); }
+  return out;
+})();
+const PATCHES = [
+  ...field, ...[-1, 1].map((k) => ({ kind: 'bank', x: (RIVER.x0 + RIVER.x1) / 2 + k * 3.4, z: 0, hw: 0.45, hd: LAND, y: 0.11, c: 0xd9c08a })),
+  { kind: 'deep', x: (RIVER.x0 + RIVER.x1) / 2, z: 0, hw: (RIVER.x1 - RIVER.x0) / 2, hd: LAND },
+  ...PROPS.filter((p) => p.water).map((p) => ({ kind: 'shallow', x: p.x, z: p.z, r: p.water, rim: 0.8 })), ...PROPS.filter((p) => p.kind === 'chua').map((p) => ({ kind: 'shallow', x: p.x, z: p.z, r: 4.6, rim: 0.9 })),
+  ...PROPS.filter((p) => p.kind === 'house').map((p) => ({ kind: 'bed', ...world(p, bedSide(p) * 4.8, 4.9), hw: 1.15, hd: 1.6, rot: p.rot, c: 0x8f6242, of: PROPS.indexOf(p) })),
+  ...SPOTS.filter((s) => s.kind === 'plot').map((s) => ({ kind: 'bed', x: s.x, z: s.z, hw: 1, hd: 1, y: 0.24, plot: s.id })),
+];
+// What grows on them, plant by plant: [model, x, y, z, turn, size]
+const PLANTED = PATCHES.flatMap((p) => {
+  if (p.kind === 'bed' && !p.plot) return Array.from({ length: 15 }, (_, i) => { const r = Math.floor(i / 5), c = i % 5, q = world(p, (r - 1) * 0.75, (c - 2) * 0.65); return [r === 1 ? 'rau-2' : 'rau-1', q.x, 0.1, q.z, c * 1.3 + r, 1.05]; });
+  if (p.kind !== 'rice' && p.job !== 'transplant') return []; const out = [], job = SPOTS.find((s) => s.kind === p.job); // where you transplant, half of it is still bare
+  for (let i = 0; i < 10; i++) for (let j = 0; j < 5; j++) { const x = p.x - p.hw + 0.8 + i, z = p.z - 2.2 + j * 1.1; if (Math.abs(x - FIELD.x) < 0.5 || Math.abs(x - FIELD.x) > FIELD.w / 2 - 0.4 || (Math.abs(x - TEAM.x) < TEAM.hw && z < TEAM.to) || (job && x < job.x + 0.4)) continue; out.push([p.ripe ? 'lua-chin' : 'lua-non', x, 0, z, x * 7 + z, 1.05]); }
+  return out;
+});
+const patchAt = (x, z) => PATCHES.find((p) => { if (p.r) return Math.hypot(x - p.x, z - p.z) < p.r; const m = p.hw + p.hd; if (Math.abs(x - p.x) > m || Math.abs(z - p.z) > m) return false; const q = p.rot ? local(p, x, z) : { x: x - p.x, z: z - p.z }; return Math.abs(q.x) < p.hw && Math.abs(q.z) < p.hd; }) || null;
+const soilAt = (x, z) => (floorAt(x, z) === null ? patchAt(x, z) : null); // the patch your feet are on, if any: not when a floor carries you over it
+const level = (p) => (p ? p.y ?? SOIL[p.kind].y : 0);
+const groundY = (x, z) => floorAt(x, z) ?? level(patchAt(x, z)); // how high your feet are, everywhere
 // How the ground lies under a ring 1.4 m wide: its middle height and how steeply it rises along x and z, so on a flight of
 // steps the ring lies on them and does not cut into them
 function groundLie(x, z) {
@@ -180,7 +224,7 @@ const NPCS = [
   { id: 'be-sen', name: 'Bé Sen', look: { outfit: 'ao-dai', shirt: 0xff8fb1, hat: 'none', body: 'nu', hairStyle: 'bim', mouth: 'ha' }, move: { type: 'still', x: 7.6, z: 52 }, jump: true, game: 'nhay-day',
     activity: { name: 'nhảy dây', busy: 14, free: 9 }, wait: 'Đợi tụi em nhảy xong lượt này đã nha!',
     lines: ['Nhảy dây với tụi em hông? Tới số mười là thắng!'] },
-  { id: 'ong-tu', name: 'Ông Tư', look: { outfit: 'ba-ba', shirt: 0xf2f2f2, pants: 0x3a3a3a, hat: 'none', hair: 0xcccccc, beard: 0xeeeeee, old: true, brows: 'rau', hairStyle: 'ngan' }, move: { type: 'still', x: 9, z: -7.3 }, paper: true,
+  { id: 'ong-tu', name: 'Ông Tư', look: { outfit: 'ba-ba', shirt: 0xf2f2f2, pants: 0x3a3a3a, hat: 'none', hair: 0xcccccc, beard: 0xeeeeee, old: true, brows: 'rau', hairStyle: 'ngan' }, move: { type: 'still', x: 8.59, z: -6.28, face: 2.54 }, paper: true,
     activity: { name: 'đọc báo', busy: 12, free: 10, offset: 5 }, wait: 'Ông đọc hết trang này đã nghen.', game: 'co-ganh',
     lines: ['Đọc báo xong rồi, làm ván cờ gánh với ông không?'] },
   { id: 'ba-ba', name: 'Bà Ba', look: { body: 'nu', outfit: 'ba-ba', shirt: 0x4f8f5a, hat: 'khan', hairStyle: 'bui', scarf: 0x3f3a40 }, move: { type: 'still', x: -7, z: 14, face: Math.PI }, cooking: true,
@@ -304,13 +348,13 @@ const onPath = (x, z) => NPCS.some(({ move: m }) => m.type === 'line' ? distSeg(
 const awayFrom = (x, z, d) => ROADS.every(([a, b, c, e, w]) => distSeg(x, z, a, b, c, e) > d + w / 2) && !inPlot(x, z, 3.5);
 const NATURE = (() => {
   const out = []; let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const put = (kind, x, z, scale) => out.push({ kind, x, z, rot: rnd() * 6.28, scale, r: NATURE_R[kind] * scale });
+  const put = (kind, x, z, scale) => out.push({ kind, x, z, rot: rnd() * 6.28, scale, r: NATURE_R[kind] * scale, ...(kind === 'dua' && { look: `dua-${1 + out.length % 2}` }) });
   for (let i = 0; i < 420; i++) {
     const a = rnd() * Math.PI * 2, r = 8 + Math.sqrt(rnd()) * (RADIUS - 10), x = Math.cos(a) * r, z = Math.sin(a) * r, k = rnd();
     // Palms carry their leaves above the camera, so they may stand near a road; round trees keep well away from roads and yards.
     const kind = k < 0.16 ? 'dua' : k < 0.34 ? 'tron' : k < 0.66 ? 'bui' : k < 0.88 ? 'mon' : 'da';
     if (!isFree(x, z) || onPath(x, z) || (kind === 'tron' && !awayFrom(x, z, 7)) || out.some((n) => Math.hypot(n.x - x, n.z - z) < (kind === 'dua' || kind === 'tron' ? (n.kind === 'dua' || n.kind === 'tron' ? 8 : 3) : 3.2))) continue;
-    put(kind, x, z, 0.85 + rnd() * 0.35);
+    put(kind, x, z, (0.85 + rnd() * 0.35) * (kind === 'tron' ? 1.3 : 1)); // a round tree is big enough to climb
   }
   // lũy tre: the bamboo hedge ringing the island beyond where you can walk, open where the road and the river leave
   for (const [rr, step, off] of [[RADIUS + 9.5, 4, 0], [RADIUS + 13.5, 6, 0.5]]) {
@@ -321,12 +365,25 @@ const NATURE = (() => {
       put('tre', x, z, 0.85 + rnd() * 0.35);
     }
   }
-  return out;
+  return out.filter((n) => !PROPS.some((p) => !WALLED[p.kind] && FURNISHED[p.kind] && Math.hypot(p.x - n.x, p.z - n.z) < 1.8 + (n.r || 0))); // nothing grows up through a bed or a swing
 })();
+// Every tree stout enough to climb: where its leaves begin (crown: your hat stays just under them) and where its trunk is on the way, [height, x, z] in its own frame,
+// as the models have it (lang-ta-godot/tools/plants_build.py); thick: the trunk's radius there.
+const TRUNK = {
+  'dua-1': { crown: 6.1, thick: 0.2, lean: [[0, 0, 0], [2, 0.07, 0.11], [4, 0.26, 0.07], [5.5, 0.54, -0.07], [7, 0.77, -0.12]] }, 'dua-2': { crown: 6.1, thick: 0.2, lean: [[0, 0, 0], [2, 0.13, 0.11], [3.5, 0.33, 0.1], [5, 0.61, 0.03], [6.5, 0.95, -0.07]] },
+  tron: { crown: 2.5, thick: 0.2, lean: [[0, 0, 0.06], [2.5, 0.07, -0.04]] }, 'fruit-tree': { crown: 3.5, thick: 0.2, lean: [[0, 0, 0.06], [2.5, 0.07, -0.04]] }, banyan: { crown: 4.6, thick: 0.95, lean: [[0, 0, 0], [4, 0.1, 0]] },
+};
+const TREES = [...PROPS.filter((p) => TRUNK[p.kind]).map((p) => ({ ...p, rot: p.x, scale: 1 })), ...NATURE.filter((n) => TRUNK[n.look || n.kind])].map(({ kind, look, x, z, rot, scale, r }) => { const { crown, ...T } = TRUNK[look || kind]; return { kind, x, z, rot, k: scale, r, ...T, top: crown * scale - 2.2 }; });
+const treeNear = (p) => TREES.find((t) => Math.hypot(t.x - p.x, t.z - p.z) < t.r + 1.7) || null;
+// The middle of the trunk at a height
+function trunkAt({ x, z, rot, k, lean }, y) {
+  let i = 1; while (i < lean.length - 1 && lean[i][0] * k < y) i++; const [a, b] = [lean[i - 1], lean[i]], f = Math.max(0, Math.min(1, (y / k - a[0]) / (b[0] - a[0]))), dx = (a[1] + (b[1] - a[1]) * f) * k, dz = (a[2] + (b[2] - a[2]) * f) * k;
+  return world({ x, z, rot }, dx, dz);
+}
 // Everything solid: props with a radius, the two gate pillars, and nature.
 const gate = PROPS.find((p) => p.kind === 'gate');
 const COLLIDERS = [
-  ...PROPS.filter((o) => o.r && !wallPosts(o).length),
+  ...PROPS.filter((o) => o.r && !(FURNISHED[o.kind] && !WALLED[o.kind]) && !wallPosts(o).length),
   ...PROPS.flatMap((p) => things(p, FURNISHED[p.kind] || [])), ...PROPS.flatMap(wallPosts), // the walls have the last word
   ...(gate ? [-2.6, 2.6].map((dx) => ({ x: gate.x + dx, z: gate.z, r: 0.55 })) : []),
   ...NATURE.filter((n) => n.r && n.kind !== 'tre'),
@@ -348,23 +405,25 @@ function furnish(P, decor) {
   const id = PROPS.indexOf(P); for (const l of [COLLIDERS, ...grid.values()]) for (let i = l.length; i--;) if (l[i].of === id) l.splice(i, 1);
   for (const o of things(P, decor.map(({ item, x, z, turn }) => [FOOT[item] || [], x, z, turn]))) { COLLIDERS.push(o); mind(o); }
 }
-const WATERS = PROPS.filter((o) => o.water);
 
-// How fast you can go now, m/s: swimming and wading are slow, the buffalo is quick.
-const topSpeed = (p) => (p.sprint ? SPRINT : SPEED) * (p.swim || p.wade ? 0.55 : p.ride ? 1.5 : 1);
+// How fast you can go now, m/s: slow in water and among crops, quick on the buffalo.
+const topSpeed = (p) => (p.sprint ? SPRINT : SPEED) * (SOIL[p.on]?.pace ?? 1) * (p.ride ? 1.5 : 1);
 
+// p.hop: jump now. While in the air p.air is how high your feet are and p.up how fast they rise. p.on: the ground under you
+// (a SOIL), p.swim and p.wade say it of water; p.hit: what you walked into: { npc } or { kind, x, z }.
 function stepPlayer(p, mx, mz, dt, t = 0) {
-  const q = { ...p };
+  const q = { ...p, hop: false, hit: null };
   let event = null;
   const len = Math.hypot(mx, mz);
   if (len > 1) { mx /= len; mz /= len; }
   if (len > 0.05) q.face = Math.atan2(mx, mz);
-  const speed = topSpeed(p);
+  const speed = topSpeed(p), into = (o) => { if (len > 0.3) q.hit = o; };
+  if (p.hop && p.air == null && !p.swim && !p.ride) { q.air = Math.max(0, groundY(p.x, p.z)); q.up = JUMP.up * (p.wade ? 0.75 : 1); }
   q.x += (mx * speed + (q.kx || 0)) * dt; q.z += (mz * speed + (q.kz || 0)) * dt;
   q.kx = (q.kx || 0) * Math.max(0, 1 - dt * 5); q.kz = (q.kz || 0) * Math.max(0, 1 - dt * 5);
   const d0 = Math.hypot(q.x, q.z);
   if (d0 > RADIUS) { q.x *= RADIUS / d0; q.z *= RADIUS / d0; } // the shore first, so the bamboo ring can still push you off it
-  for (const o of solidNear(q.x, q.z)) pushOut(q, o.x, o.z, o.r + (o.thin ? WALL_GAP : HAT)); // hat brim is ~1 wide, keep it clear of trunks; walls with doors only push the body
+  for (const o of solidNear(q.x, q.z)) if (pushOut(q, o.x, o.z, o.r + (o.thin ? WALL_GAP : HAT))) into(o); // hat brim is ~1 wide, keep it clear of trunks; walls with doors only push the body
   for (const n of NPCS) {
     const s = npcPos(n, t);
     if (n.jump && activity(n, t).busy && Math.hypot(q.x - s.x, q.z - s.z) < ROPE) {
@@ -374,14 +433,14 @@ function stepPlayer(p, mx, mz, dt, t = 0) {
       event = { type: 'rope', npc: n.id };
       continue;
     }
-    pushOut(q, s.x, s.z, BODY * 2);
+    if (pushOut(q, s.x, s.z, BODY * 2)) into({ npc: n.id });
   }
-  // river: walk over the bridge, or swim across anywhere else (a buffalo will not go in)
-  q.swim = q.x > RIVER.x0 && q.x < RIVER.x1 && Math.abs(q.z) > RIVER.bridge;
-  q.wade = WATERS.some((o) => Math.hypot(q.x - o.x, q.z - o.z) < o.water - 0.6);
-  if (q.swim && q.ride) { q.x = p.x; q.z = p.z; q.swim = false; }
   const d = Math.hypot(q.x, q.z);
   if (d > RADIUS) { q.x *= RADIUS / d; q.z *= RADIUS / d; }
+  if (q.air != null) { q.up -= JUMP.fall * dt; q.air += q.up * dt; if (q.up < 0 && q.air <= Math.max(0, groundY(q.x, q.z))) q.air = q.up = null; }
+  q.on = q.air == null ? soilAt(q.x, q.z)?.kind ?? null : null;
+  if (q.on === 'deep' && q.ride) { q.x = p.x; q.z = p.z; q.on = p.on; } // a buffalo will not go into the river
+  q.swim = q.on === 'deep'; q.wade = q.on === 'shallow';
   return { p: q, event };
 }
 
@@ -389,12 +448,12 @@ function stepPlayer(p, mx, mz, dt, t = 0) {
 // short steps, so a slow machine covers the same ground as a quick one and never skips through a wall.
 function walk(p, mx, mz, dt, t = 0) {
   const n = Math.max(1, Math.ceil(dt / 0.05)), h = dt / n, k = 1 - Math.exp(-h * (Math.hypot(mx, mz) > 0.05 ? 14 : 18)); // quick to start, quicker to stop
-  let event = null;
+  let event = null, hit = null;
   for (let i = 0; i < n; i++) {
     const vx = (p.vx || 0) + (mx - (p.vx || 0)) * k, vz = (p.vz || 0) + (mz - (p.vz || 0)) * k, r = stepPlayer(p, vx, vz, h, t);
-    p = { ...r.p, vx, vz }; event ||= r.event;
+    p = { ...r.p, vx, vz }; event ||= r.event; hit ||= p.hit;
   }
-  return { p, event };
+  p.hit = hit; return { p, event };
 }
 
 function nearestNpc(p, t) {
@@ -405,11 +464,9 @@ function nearestNpc(p, t) {
   }
   return best;
 }
-// Which side of its front yard a house has its vegetable bed on; the other side has a flowering bush, or its FOR RENT sign.
-const bedSide = (P) => (PROPS.filter((q) => q.kind === 'house').indexOf(P) % 2 ? 1 : -1);
 
-return { RADIUS, LAND, SPAWN, TALK_RANGE, SPEED, SPRINT, BODY, RIVER, ROADS, LOA, PLOT, PROPS, HOUSES, SPOTS, SPOT_NAME, SPOT_RANGE, GREEN, WALLED, PORCH, POST, WALL_GAP, wallPosts, FOOT, FLOORS, groundY, groundLie, insideOf, NPCS, ANNOUNCEMENTS, activity, npcPos, isMoving, distSeg, isFree, NATURE, COLLIDERS, solidNear, behindHedge, settle, furnish, topSpeed, stepPlayer, walk, nearestNpc, bedSide }; })();
-F['game/camera.js'] = (() => { const { PROPS, NATURE, WALLED, bedSide, SPOTS } = F['game/village.js'];
+return { RADIUS, LAND, SPAWN, TALK_RANGE, SPEED, SPRINT, JUMP, BODY, RIVER, ROADS, LOA, PLOT, PROPS, HOUSES, SPOTS, SPOT_NAME, SPOT_RANGE, GREEN, WALLED, PORCH, POST, WALL_GAP, wallPosts, FOOT, FLOORS, bedSide, SOIL, PATCHES, PLANTED, soilAt, groundY, groundLie, insideOf, NPCS, ANNOUNCEMENTS, activity, npcPos, isMoving, distSeg, isFree, NATURE, TREES, treeNear, trunkAt, COLLIDERS, solidNear, behindHedge, settle, furnish, topSpeed, stepPlayer, walk, nearestNpc }; })();
+F['game/camera.js'] = (() => { const { PROPS, NATURE, TREES, trunkAt, WALLED, bedSide, SPOTS } = F['game/village.js'];
 // The third-person camera. It stands behind you, and when a roof, a wall, a tree or a sign comes near its view it goes
 // and finds another angle by itself: a little to the side, higher, or closer. Nothing around you ever turns see-through.
 // How it stays calm: it looks half a second ahead of your steps, moves on soft springs, stays with an angle that works,
@@ -447,8 +504,8 @@ BUILT.home = BUILT.house;
 for (const k of ['calligraphy', 'code-stall', 'hat-rack', 'painting-stall']) BUILT[k] = BUILT.stall;
 // Upright things: [radius, from, to] of trunk and crown, as the models have them. What is lower than 1.2 m never matters.
 const UPRIGHT = {
-  dua: (s) => [[0.3, 0, 6 * s], [2.3 * s, 6.1 * s, 8.6 * s]], tron: (s) => [[0.35, 0, 2.5 * s], [2 * s, 2.5 * s, 5.8 * s]], tre: (s) => [[0.8 * s, 0, 3 * s], [2 * s, 3 * s, 8 * s]],
-  banyan: () => [[2.3, 0, 5], [5.2, 5, 11.3]], 'fruit-tree': () => [[0.35, 0, 3.5], [2.05, 3.5, 6.7]], chuoi: (s) => [[1.5 * s, 0.4 * s, 3.3 * s]], cau: (s) => [[0.16, 0, 4.1 * s], [1.3 * s, 4.4 * s, 5.9 * s]],
+  tron: (s) => [[0.35, 0, 2.5 * s], [2 * s, 2.5 * s, 5.8 * s]], tre: (s) => [[0.8 * s, 0, 3 * s], [2 * s, 3 * s, 8 * s]],
+  banyan: () => [[1.25, 0, 5], [5.2, 5, 11.3]], 'fruit-tree': () => [[0.35, 0, 3.5], [2.05, 3.5, 6.7]], chuoi: (s) => [[1.5 * s, 0.4 * s, 3.3 * s]], cau: (s) => [[0.16, 0, 4.1 * s], [1.3 * s, 4.4 * s, 5.9 * s]],
   haystack: () => [[1.3, 0, 2.8]], kiln: () => [[1.9, 0, 3]], terrace: () => [[8, 0, 4.6]], well: () => [[1.2, 0, 2.6]], loa: () => [[0.15, 0, 6]],
 };
 const upright = (kind, x, z, s = 1) => UPRIGHT[kind](s).map(([r, y0, y1]) => ({ x, z, r, y0, y1 }));
@@ -466,6 +523,7 @@ const SOLIDS = [ // id: its place in PROPS, for buildings
   ...PROPS.filter((P) => UPRIGHT[P.kind]).flatMap((P) => upright(P.kind, P.x, P.z)),
   ...PROPS.filter((P) => P.kind === 'house').flatMap((P) => YARD.flatMap(([kind, x, z, s]) => upright(kind, ...local(P, x, z).slice(0, 2), s))),
   ...NATURE.filter((n) => UPRIGHT[n.kind]).flatMap((n) => upright(n.kind, n.x, n.z, n.scale)),
+  ...TREES.filter((t) => t.kind === 'dua').flatMap((t) => [[0.3, 0, 2], [0.3, 2, 4], [0.3, 4, 6.1], [2.3, 6.1, 8.6]].map(([r, y0, y1]) => ({ ...trunkAt(t, (y0 + y1) / 2 * t.k), r: y1 > 7 ? r * t.k : r, y0: y0 * t.k, y1: y1 * t.k }))), // a coconut palm leans: length by length
 ];
 // Thin things (porch posts, areca trunks, poles): you stay visible past them, so they are only a small reason to look elsewhere.
 const POSTS = { house: [[-3.2, -1, 1, 3.2], 3.3], home: [[-3.2, -1, 1, 3.2], 3.3], dinh: [[-5.8, -3.48, -1.16, 1.16, 3.48, 5.8], 4.4], school: [[-5.9, -2.9, 0, 2.9, 5.9], 3.6] };

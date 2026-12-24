@@ -47,7 +47,7 @@
  {
   "size": "pc",
   "name": "tương tác 10 đang bơi bấm Câu cá",
-  "do": "stand 38.4 24.6 270; wait 0.3; snap 1 trước khi bấm; act; wait 1; snap 2 sau 1 giây; close 60 5 1.8 gần"
+  "do": "stand 38.25 24 270; wait 0.3; snap 1 trước khi bấm; act; wait 1; snap 2 sau 1 giây; close 60 5 1.8 gần"
  },
  {
   "size": "pc",
@@ -69,7 +69,7 @@
  {
   "size": "pc",
   "name": "tương tác 13 đứng chặn đường Chú Tư",
-  "do": "stand 20 0 90; meet chu-tu 1.6; snap 1 lúc tới; close 0 5 1.8 1 ngang; wait 2; snap 2 sau 2 giây; close 0 5 1.8 2 ngang"
+  "do": "stand 20 0 90; meet chu-tu 3.2; snap 1 lúc tới; close 0 5 1.8 1 ngang; wait 2; snap 2 sau 2 giây; close 0 5 1.8 2 ngang"
  },
  {
   "size": "pc",

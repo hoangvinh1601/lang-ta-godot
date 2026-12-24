@@ -22,7 +22,7 @@ func _init(village: World, doors: Door, d: Dictionary, paint: ShaderMaterial) ->
 ## now: the village's clock; out: you are outdoors, so the villagers are there to be seen.
 ## away: who has left their place, to cheer at a game.
 func tick(now: float, dt: float, pos: Vector3, reach: float, out: bool, away := []) -> void:
-	t = now
+	t = now; var seen := 0
 	for e in npcs:
 		if not out: break # in a room the village is not there
 		var q := Walk.npc_at(e.n, t); var act := activity(e.n); var walking := Walk.moving(e.n, t); var to_you := Vector2(pos.x - q.x, pos.z - q.y)
@@ -32,6 +32,7 @@ func tick(now: float, dt: float, pos: Vector3, reach: float, out: bool, away := 
 		var whole: bool = e.n.get("paper", false) or e.n.get("fishing", false); e.body.rotation.y = q.z + (turn if whole else 0.0) # what they hold goes with them; what stands by them (a pot on its stones, a bicycle, the baskets) stays
 		e.body.visible = to_you.length() < reach and not e.n.id in away # the map is large
 		if not e.body.visible: e.tag_on = false; continue
+		if _shades: _shades.set_instance_transform(seen, Transform3D(Basis(), e.body.position + Vector3(0, 0.07, 0))); seen += 1
 		e.extras.tick(t, act.busy and not does) # what is in the hands is put down meanwhile
 		var aside := sin((t - does.from) / 0.8 * PI) * 0.45 if does.get("act") == "dodge" and not e.n.get("paper", false) else 0.0; var man: Node3D = e.body.get_child(0); man.rotation.y = 0.0 if whole else turn
 		var sn := sin(man.rotation.y); var cs := cos(man.rotation.y); man.position.x = aside * (0.5 * cs - sn); man.position.z = -aside * (0.5 * sn + cs) # away from you
@@ -45,6 +46,7 @@ func tick(now: float, dt: float, pos: Vector3, reach: float, out: bool, away := 
 			e.tag_on = tags and out and not far and not (bub and bub.visible)
 			var tag_text: String = ("Đang %s · %ds" % [e.n.activity.name, ceili(act.left)]) if act.busy else "%s rảnh" % e.n.name
 			if e.tag_on and e.tag.text != tag_text: e.tag.text = tag_text # a new text rebuilds the label: only when it changes
+	if _shades: _shades.visible_instance_count = seen
 	for who in _speakers():
 		if who.has_meta("bubble"):
 			var b: Label3D = who.get_meta("bubble")
@@ -73,11 +75,13 @@ func _you() -> Node3D:
 	return body
 
 
+var _shades: MultiMesh
 func _villagers() -> void:
+	_shades = Clay.blobs(data.NPCS.size(), self)
 	for i in data.NPCS.size():
 		var n: Dictionary = data.NPCS[i]
 		var body := Look.person(n.look, 3.0 * n.look.get("scale", 1.0), _paint)
-		add_child(body); Clay.blob(body)
+		add_child(body)
 		var e := {"n": n, "body": body, "ap": Look.player_of(body), "extras": Extras.new(n, body, world, _paint)}
 		e.extras.seat = data.REACT.USES.bench.top
 		if e.ap:
@@ -106,6 +110,7 @@ func fit_words(cam: Camera3D, window: Vector2, covered: Array) -> void:
 		if e.tag.visible: taken.append(r.grow(20))
 	for who in _speakers():
 		if not who.has_meta("bubble") or not who.get_meta("bubble").visible: continue
+		if who.get_meta("call", null) != null: who.position = cam.project_position(Vector2(0.0 if cam.to_local(who.get_meta("call")).x < 0.0 else window.x, window.y * 0.33), 8.0)
 		slide(cam, window, who.get_meta("bubble"), covered)
 
 
@@ -140,9 +145,10 @@ func say(id: String, text: String, secs := 4.0) -> void:
 
 ## Words of somebody you do not see (indoors, an animal, the loudspeaker), at a place. key: whose; it has one line at a time.
 var _voices := {}
-func voice(key: String, at: Vector3, text: String, secs: float) -> void:
+## call: from out of the picture: the words stay at its edge, on that side (fit_words).
+func voice(key: String, at: Vector3, text: String, secs: float, call := false) -> void:
 	if not _voices.has(key): _voices[key] = Node3D.new(); add_child(_voices[key])
-	_voices[key].position = at; _speak(_voices[key], text, secs, 0.0)
+	_voices[key].position = at; _speak(_voices[key], text, secs, 0.0); _voices[key].set_meta("call", at if call else null)
 
 
 func _speak(who: Node3D, text: String, secs: float, y: float) -> void:

@@ -90,6 +90,10 @@ func t_giẫm_luống_rau_thì_rau_rạp_và_có_người_la() -> void:
 	await open(); var v = main.village_node; v.moments._chat = INF; await stand(-13.6, -1.0); v.yaw = PI; Input.action_press("ui_up"); await wait(0.8); Input.action_release("ui_up"); is_so(v.walk.me.on, "bed", "đang đứng"); is_so(v.moments.react.trod.size() > 0, true, "rau không rạp")
 	var heard := false; for i in 15: heard = heard or said().any(func(s): return "rau" in s.to_lower()); await wait(0.2)
 	is_so(heard, true, "ai la")
+	await wait(8.0); await stand(-6.1, 40.2); v.yaw = 0.0; await wait(0.3); Input.action_press("ui_up"); await wait(0.9); Input.action_release("ui_up"); is_so(v.walk.me.on, "bed", "luống sau lưng chủ"); heard = false # the owner may stand behind you
+	var all := v.get_viewport().get_visible_rect() as Rect2; var cam: Camera3D = v.get_viewport().get_camera_3d()
+	for i in 15: heard = heard or v.folk._speakers().any(func(w): return w.has_meta("bubble") and w.get_meta("bubble").visible and "rau" in w.get_meta("bubble").text.to_lower() and all.encloses(v.folk._on_screen(cam, all.size, w.get_meta("bubble")))); await wait(0.2)
+	is_so(heard, true, "ai la từ sau lưng, chữ nằm trong hình")
 
 func t_chạy_nhảy_bằng_phím_và_nút() -> void:
 	await open(); var v = main.village_node; await stand(0, 30); await keys(KEY_SPACE, true); await keys(KEY_SPACE, false); await wait(0.1); is_so(v.walk.me.air != null and v.player.position.y > 0.4, true, "phím cách nhảy: %s" % v.player.position.y); await wait(1.0); is_so(v.walk.me.air, null, "xuống đất")

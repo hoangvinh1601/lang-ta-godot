@@ -9,13 +9,18 @@ func _init() -> void:
 	seed(7); var a := OS.get_cmdline_user_args(); out = a[0]; var s := (a[1] if a.size() > 1 else "0/1").split("/"); part = int(s[0]); of = int(s[1]); DirAccess.make_dir_recursive_absolute(out)
 	for f in ["life", "avatar", "settings"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://%s.json" % f))
 	FileAccess.open("user://avatar.json", FileAccess.WRITE).store_string("{}")
+	if a.size() > 2: DirAccess.copy_absolute(ProjectSettings.globalize_path("res://tests/visual/life.json"), ProjectSettings.globalize_path("user://life.json"))
 	main = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate(); root.add_child(main); v = main.village_node
 	while v == null or not v.open:
 		await process_frame; v = main.village_node
 		if main.prefs: main.prefs.set_process(false)
-	await process_frame; main.village_screen.enter(); v.first_steps.emit(); hud = main.find_child("hud", true, false); await run(60)
-	for n in get_method_list(): if n.name.begins_with("p_"): await call(n.name)
+	await process_frame; await before_entering(); main.village_screen.enter(); v.first_steps.emit(); hud = main.find_child("hud", true, false); await run(60)
+	if a.size() > 2: await call("r_" + a[2])
+	else: for n in get_method_list(): if n.name.begins_with("p_"): await call(n.name)
 	quit()
+
+
+func before_entering() -> void: pass
 
 
 func run(frames: int) -> void:

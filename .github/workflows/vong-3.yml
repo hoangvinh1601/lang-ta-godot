@@ -1,0 +1,32 @@
+name: vong-3
+on: { push: { branches: [vong-3-soi] } }
+jobs:
+  shoot:
+    runs-on: ubuntu-24.04
+    strategy: { fail-fast: false, matrix: { run: ["map 0/4 640x360", "map 1/4 640x360", "map 2/4 640x360", "map 3/4 640x360", "games 0/3 960x540", "games 1/3 960x540", "games 2/3 960x540", "phones 0/2 390x844", "phones 1/2 390x844", "phones 0/2 844x390", "phones 1/2 844x390", "screens 0/1 1280x720", "screens 0/1 390x844", "screens 0/1 844x390", "chains 0/1 960x540"] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/godot
+      - run: |
+          set -- ${{ matrix.run }}; G=/opt/godot/godot; "$G" --headless --path . --import > /dev/null 2>&1 || true
+          xvfb-run -a -s "-screen 0 1280x900x24" "$G" --audio-driver Dummy --rendering-driver opengl3 --rendering-method gl_compatibility --path . --fixed-fps 30 --resolution $3 --script tests/visual/round3.gd -- "$PWD/anh" $2 $1 2>&1 | grep -vE "^$|shader cache" | tail -60; ls anh | wc -l
+        timeout-minutes: 25
+      - id: name
+        if: ${{ !cancelled() }}
+        run: echo "n=$(echo '${{ matrix.run }}' | tr ' /' '--')" >> "$GITHUB_OUTPUT"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with: { name: "anh-${{ steps.name.outputs.n }}", path: anh, retention-days: 2 }
+  join:
+    needs: shoot
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "anh-*", path: anh }
+      - run: |
+          pip install -q pillow && ls anh && python3 tests/visual/round3.py anh tam godot
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git checkout -q --orphan soi && git rm -rqf --cached . && git add -f tam && git commit -qm "Round 3 pictures of ${GITHUB_SHA::7}" && git push -qf origin soi

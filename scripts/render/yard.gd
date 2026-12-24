@@ -32,6 +32,11 @@ var _card: PanelContainer
 var _ended := false
 
 
+## The game and everyone who plays it.
+func players() -> void:
+	g = Action.create(game, per_side, level); for p in g.players: person(p)
+
+
 func scene() -> void:
 	position = PLACE[game]; cam = Camera3D.new(); cam.fov = 50; cam.near = 0.15; cam.far = 260; add_child(cam); cam.make_current()
 
@@ -43,12 +48,17 @@ func round_it(dt: float) -> void: village.around(position, dt)
 ## The middle of everyone out here and half the width they take, from the brim of the hat to the feet, however they lean. Room once needed is kept,
 ## so the picture never pumps in and out (the web build's action3d.js, gather).
 const BODY := [Vector3(-0.65, 1.9, 0), Vector3(0.65, 1.9, 0), Vector3(0, 1.9, -0.65), Vector3(0, 1.9, 0.65), Vector3.ZERO]
+## How far they may lean from one frame to the next: there is room for it before it happens, the camera is slower than a fall.
+func furthest(c: Node3D) -> Transform3D: return c.transform
+
+
 var _mid := NAN; var _half := 0.0
 func _gather() -> Array:
 	var lo := INF; var hi := -INF; var front := -INF
 	for c: Node3D in people.values():
 		front = maxf(front, c.position.z)
-		for b: Vector3 in BODY: var x := (c.transform * b).x; lo = minf(lo, x); hi = maxf(hi, x)
+		var at := furthest(c)
+		for b: Vector3 in BODY: var x := (at * b).x; lo = minf(lo, x); hi = maxf(hi, x)
 	var ease := minf(1.0, get_process_delta_time() * 8.0); var want := (lo + hi) / 2.0
 	if is_nan(_mid): _mid = want; ease = 1.0
 	_mid += (want - _mid) * ease; _half += maxf(0.0, maxf(hi - _mid, _mid - lo) - _half) * ease
@@ -88,7 +98,7 @@ func buttons() -> VBoxContainer:
 	return low
 
 
-## The yard and its people in one frame, the card in the next.
+## The card comes a frame after the yard.
 func show_card() -> void:
 	low.visible = false
 	for i in 2: await get_tree().process_frame

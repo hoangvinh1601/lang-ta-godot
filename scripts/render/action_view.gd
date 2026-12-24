@@ -13,7 +13,6 @@ var _power := 0.0
 
 
 func _ready() -> void:
-	g = Action.create(game, per_side, level)
 	scene()
 	match game:
 		"nem-con":

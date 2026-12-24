@@ -27,6 +27,10 @@ func _init() -> void:
 	var out := Style.button("‹", left.emit); out.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; top.add_child(out); top.add_child(status); top.add_child(hint)
 
 
+## What can be made before the game is shown.
+func before() -> void: pass
+
+
 ## Call after the game's own picture is in, so that the buttons lie on top of it.
 func open_hud() -> void:
 	add_child(stage); stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

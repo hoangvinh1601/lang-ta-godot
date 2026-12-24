@@ -15,6 +15,9 @@ func _init(config: Dictionary, player_name: String, village: Node3D) -> void:
 	yard = (TugView if config.game == "keo-co" else ActionView).new(); yard.game = config.game; yard.per_side = config.teamSize; yard.level = config.level; yard.village = village; yard.hud = self
 
 
+func before() -> void: yard.players()
+
+
 func _ready() -> void:
 	open_hud(); add_child(yard); move_child(yard, 0)
 	yard.done.connect(func(): over(yard.g.winner, yard.g.winner == 1, _players()))

@@ -33,18 +33,26 @@ var _tag: Label3D
 var oaq := false
 
 
+## The villager across the table, and both pairs of hands.
+func players() -> void:
+	oaq = game == "o-an-quan"
+	_across = Look.person({"outfit": "ba-ba", "shirt": 0xeb4b3d, "hat": "la"}, 3.4, Clay.mat()); _across.position = Vector3(0, 0, -_deep() / 2 - 0.75); add_child(_across); Clay.blob(_across); anim(_across, "idle")
+	_bones = _across.find_children("*", "Skeleton3D", true, false)[0]
+	mine = Hand.new(Color("#ffdcc0"), Color("#5b86c9")); theirs = Hand.new(Color("#e8b894"), RED); theirs.rotation.y = PI
+	mine.rest = Vector3(3.5, TOP + 1.0, 3.4) if oaq else Vector3(4.6, TOP + 1.0, 3.0); theirs.rest = Vector3(-1.6, TOP + 0.55, -2.4) if oaq else Vector3(-1.4, TOP + 0.55, -3.2)
+	for h in [mine, theirs]: add_child(h); h.floor_y = TOP; h.position = h.rest
+
+
+func _deep() -> float: return 5.4 if oaq else 7.9
+
+
 func _ready() -> void:
-	oaq = game == "o-an-quan"; var wide := 12.0 if oaq else 7.9; var deep := 5.4 if oaq else 7.9
+	var wide := 12.0 if oaq else 7.9; var deep := _deep()
 	scene()
 	for i in 5: # the planks of the bed
 		var p := BoxMesh.new(); p.size = Vector3(wide, 0.36, deep / 5 - 0.03); mesh(p, Clay.mat(Color("#a8743f") if i % 2 else Color("#b17c45")), Vector3(0, TOP - 0.18, (i - 2) * deep / 5))
 	for x in [-1, 1]:
 		var leg := BoxMesh.new(); leg.size = Vector3(0.4, TOP - 0.3, deep - 0.6); mesh(leg, Clay.mat(Color("#7a4b1f")), Vector3(x * (wide / 2 - 0.6), (TOP - 0.3) / 2, 0))
-	_across = Look.person({"outfit": "ba-ba", "shirt": 0xeb4b3d, "hat": "la"}, 3.4, Clay.mat()); _across.position = Vector3(0, 0, -deep / 2 - 0.75); add_child(_across); Clay.blob(_across); anim(_across, "idle")
-	_bones = _across.find_children("*", "Skeleton3D", true, false)[0]
-	mine = Hand.new(Color("#ffdcc0"), Color("#5b86c9")); theirs = Hand.new(Color("#e8b894"), RED); theirs.rotation.y = PI
-	mine.rest = Vector3(3.5, TOP + 1.0, 3.4) if oaq else Vector3(4.6, TOP + 1.0, 3.0); theirs.rest = Vector3(-1.6, TOP + 0.55, -2.4) if oaq else Vector3(-1.4, TOP + 0.55, -3.2)
-	for h in [mine, theirs]: add_child(h); h.floor_y = TOP; h.position = h.rest
 	_corners = [Vector3(-wide / 2, TOP, -deep / 2), Vector3(wide / 2, TOP, -deep / 2), Vector3(-wide / 2, TOP, deep / 2), Vector3(wide / 2, TOP, deep / 2)]
 	_mark_mesh = _ring(4 if oaq else 28); _tag = _label()
 	if oaq: _oaq_board()

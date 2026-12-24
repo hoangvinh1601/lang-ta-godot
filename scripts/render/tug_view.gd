@@ -6,6 +6,7 @@ const Tug := preload("res://scripts/games/tug.gd")
 const Minis := preload("res://scripts/games/minis.gd")
 const MiniPanel := preload("res://scripts/render/minis_panel.gd")
 const SEGS := 28
+const SLIP := 0.6 # how much further back who slips falls
 
 var me := {}
 var segs: Array = []
@@ -24,7 +25,7 @@ var _pop_t := 0.0
 
 
 func _ready() -> void:
-	g = Action.create(game, per_side, level); me = g.players[0]
+	me = g.players[0]
 	scene()
 	var yard := BoxMesh.new(); yard.size = Vector3(22, 0.02, 4); mesh(yard, Clay.mat(Color("#dcb27c")), Vector3(0, 0.01, 0))
 	for x in [-Tug.WIN, 0.0, Tug.WIN]:
@@ -119,6 +120,9 @@ func _mini_done(ok: bool) -> void:
 	_say("Xong! Chờ mọi người làm xong" if ok else "Chưa được, chờ lượt sau", Color("#3fae4f") if ok else Color("#9b7b5a"))
 
 
+func furthest(c: Node3D) -> Transform3D: return Transform3D(Basis.from_euler(Vector3(-0.12 - g.s.tension * 0.4 - SLIP, c.rotation.y, 0)), c.position)
+
+
 func _process(dt: float) -> void:
 	round_it(dt)
 	for e in (Action.step(g, dt) if started else []):
@@ -141,7 +145,7 @@ func _process(dt: float) -> void:
 	var side := {1: 0, 2: 0}; var hands := {}
 	for p in g.players:
 		var k: int = side[p.team]; side[p.team] += 1; var dir := -1.0 if p.team == 1 else 1.0; var c := person(p); anim(c, "holding-both")
-		var lean := 0.12 + ten * 0.4 + (0.25 if p.brace else 0.0) + (0.6 if p.slip > 0 else 0.0)
+		var lean := 0.12 + ten * 0.4 + (0.25 if p.brace else 0.0) + (SLIP if p.slip > 0 else 0.0)
 		c.position = Vector3(s.rope + dir * (1.7 + k * 1.25), -0.25 if p.slip > 0 else (-0.08 if p.brace else 0.0), 0.0)
 		c.rotation = Vector3(-lean, -PI / 2 * dir, 0) # face the other team, lean away from it
 		if k == 0: hands[p.team] = c.position.x - dir * 0.35

@@ -294,12 +294,12 @@ func whole_people(cam: Camera3D, who: Array, free: Rect2, what: String) -> void:
 func crowd(game: String, side: int) -> void:
 	main.pick.teamSize = side; await enter(game, "Đấu với máy" if side == 1 else "Đấu đội"); name = "%s %d chọi %d" % [game, side, side]; await press("Bắt đầu"); await wait(1.0); var y = main.screen.yard
 	var who: Array = y.get_children().filter(func(c): return c is Node3D and not c.find_children("*", "Skeleton3D", true, false).is_empty()); check(who.size() >= side * 2 + (2 if game == "Nhảy dây" else 0), "chỉ có %d người" % who.size())
-	for k in 16:
+	for k in 480: # every frame of eight seconds: a fall takes a tenth of one
 		if y.g.over: break
 		var free: Rect2 = main.screen.stage.get_global_rect(); var low: Rect2 = y.low.get_global_rect()
 		if low.position.x > free.get_center().x: free.end.x = low.position.x
 		else: free.end.y = low.position.y
-		whole_people(y.cam, who, free, game); await wait(0.5)
+		whole_people(y.cam, who, free, game); await process_frame
 	await press("‹"); main.pick.teamSize = 2
 
 

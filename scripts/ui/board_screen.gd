@@ -18,11 +18,15 @@ func _init(config: Dictionary, player_name: String, on_paper: bool, village: Nod
 	g = Turn.create(config, [{"id": "me", "name": player_name, "team": 1}])
 
 
+func before() -> void:
+	if not flat: board.game = g.game; board.players()
+
+
 func _ready() -> void:
 	if flat:
 		var paper := ColorRect.new(); paper.color = Style.PAPER; add_child(paper); paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		open_hud(); stage.add_child(board)
-	else: board.game = g.game; board.hud = self; add_child(board); open_hud()
+	else: board.hud = self; add_child(board); open_hud()
 	board.moved.connect(func(m): _move = m)
 
 

@@ -98,10 +98,10 @@ static func _label(parent: Node3D, y: float, size: int, width: float) -> Label3D
 
 ## After the camera has moved: what is said goes over whoever says it; a name shows only whole, clear of the window's edges, of
 ## what lies on it (the buttons, the map), of what is said and of the names already there.
-func fit_words(cam: Camera3D, window: Vector2, covered: Array) -> void:
+func fit_words(cam: Camera3D, window: Vector2, covered: Array, words := true) -> void:
 	var taken := covered.duplicate()
 	for key in _said:
-		var w: Dictionary = _said[key]; w.b.visible = false; if t > w.until: continue
+		var w: Dictionary = _said[key]; w.b.visible = false; if t > w.until or not words: continue
 		var who: Node3D = me if key == "me" else w.who; if who and not who.is_visible_in_tree(): continue
 		w.b.over(cam, who.to_global(Vector3(0, 2.75, 0)) if who else w.at, window, covered, w.call); if w.b.visible: taken.append(w.b.get_rect())
 	for e in npcs:

@@ -235,6 +235,7 @@ func r_more() -> void:
 		"doc": [["co-ganh", "lật"], ["keo-co", "bốn"], ["nhay-day", "bốn"], ["caro", "giấy"], ["o-an-quan", "giấy"], ["keo-co", "ghep"], ["keo-co", "xep"], ["keo-co", "nut"]], "ngang": [["caro", "năm"]]}[tag]
 	for e in list:
 		if not mine(): continue
+		print("LÀM ", e)
 		var id: String = e[0]; var how: String = e[1]; var name := ("" if tag == "pc" else tag + " ") + id + " thêm "
 		if how == "bốn": main.pick.merge({"game": id, "style": "team", "pk": "team", "teamSize": 4, "paper": false, "level": 1}, true); main.start(); await run(25)
 		elif how == "giấy" and id == "caro": main.pick.merge({"game": id, "style": "classic", "pk": "solo", "level": 1}, true); main.start(); await run(25)
@@ -254,7 +255,7 @@ func r_more() -> void:
 						if g.s.throws.size() > was: break
 						g.s.ball = {}; await run(1); await press("Ném!")
 						if g.s.throws.size() > was and g.s.throws[-1].hit != t[1]: g.s.throws.pop_back(); g.s.ball = {}; g.s.turn = 0; await run(5)
-					for i in 4: await run(9); await snap(name + "quả còn %s %d" % [t[0], i + 1])
+					for i in 4: await run(9); print(g.s.throws.size()); await snap(name + "quả còn %s %d" % [t[0], i + 1])
 					await run(30)
 			"mắt": await press("Góc nhìn"); await run(20); await snap(name + "góc nhìn thứ nhất")
 			"năm": finish(true); await run(9); await snap(name + "5 quân thắng")

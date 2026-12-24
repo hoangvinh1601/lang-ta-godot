@@ -136,7 +136,7 @@ func _speak(key: String, who: Node3D, at: Vector3, text: String, secs: float, ca
 
 
 ## What can be read just now, by everybody or by one of them.
-func spoken(key := "") -> Array: return _said.keys().filter(func(k): return (key == "" or k == key) and _said[k].b.visible).map(func(k): return _said[k].b.text)
+func spoken(key := "") -> Array: return _said.keys().filter(func(k): return (key == "" or k == key) and _said[k].b.visible).map(func(k): return _said[k].b.words)
 
 
 ## What each villager's body does (same as the web build's npcMove): walk, carry a pole, fish, kneel at the wheel, chat…

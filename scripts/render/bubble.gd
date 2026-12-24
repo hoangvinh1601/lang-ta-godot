@@ -2,7 +2,7 @@ extends Label
 ## What somebody says: a white pill over their head, on the window and not in the village, so it is as easy to read from far off
 ## as from near by. Whoever makes one puts it on a sheet of its own (sheet) and calls over() each frame.
 const Style := preload("res://scripts/render/style.gd")
-const WIDE := 220.0
+const WIDE := 200.0 # of the words, at most
 
 
 ## Lies over the picture and under the buttons, and goes away with whoever it belongs to.
@@ -15,10 +15,15 @@ func _init() -> void:
 	horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; mouse_filter = Control.MOUSE_FILTER_IGNORE; visible = false
 
 
-func tell(words: String) -> void:
-	if text == words: return
-	text = words; var long := get_theme_font("font").get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + get_theme_stylebox("normal").get_minimum_size().x > WIDE
-	autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if long else TextServer.AUTOWRAP_OFF; custom_minimum_size.x = WIDE if long else 0.0; size = Vector2(custom_minimum_size.x, 0)
+var words := ""
+func tell(what: String) -> void:
+	if words == what: return
+	words = what; var font := get_theme_font("font"); var lines := [""] # broken by hand: a label that wraps by itself knows its height only a frame later
+	for w in what.split(" "):
+		var longer: String = w if lines[-1] == "" else lines[-1] + " " + w
+		if font.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x <= WIDE: lines[-1] = longer
+		else: lines.append(w)
+	text = "\n".join(lines); reset_size()
 
 
 ## Over a place in the village, whole: it slides back in at the sides of the window and below what lies at its top (covered).

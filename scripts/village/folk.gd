@@ -2,6 +2,7 @@ extends Node3D
 ## The villagers: who they are, where their day takes them, what they say. And your own body, which the view moves.
 const Avatar := preload("res://scripts/game/avatar.gd")
 const Look := preload("res://scripts/village/people_look.gd")
+const Bubble := preload("res://scripts/render/bubble.gd")
 const Clay := preload("res://scripts/render/clay.gd")
 const World := preload("res://scripts/village/world.gd")
 const Walk := preload("res://scripts/game/walk.gd")
@@ -42,15 +43,10 @@ func tick(now: float, dt: float, pos: Vector3, reach: float, out: bool, away := 
 		if e.n.get("activity") is Dictionary: # a small tag: busy for how long, or free to talk
 			if not e.has("tag"): e.tag = _label(e.body, 2.35, 44, 330) # no wider than the air around a person
 			var far := to_you.length() > 16
-			var bub = e.body.get_meta("bubble") if e.body.has_meta("bubble") else null
-			e.tag_on = tags and out and not far and not (bub and bub.visible)
+			e.tag_on = tags and out and not far and not (_said.has(e.n.id) and t < _said[e.n.id].until)
 			var tag_text: String = ("Đang %s · %ds" % [e.n.activity.name, ceili(act.left)]) if act.busy else "%s rảnh" % e.n.name
 			if e.tag_on and e.tag.text != tag_text: e.tag.text = tag_text # a new text rebuilds the label: only when it changes
 	if _shades: _shades.visible_instance_count = seen
-	for who in _speakers():
-		if who.has_meta("bubble"):
-			var b: Label3D = who.get_meta("bubble")
-			if b.visible and t > float(b.get_meta("until", 0.0)): b.visible = false
 
 
 # --- what somebody does for a moment because of you (moments.gd): a move of the body, or a step out of your way ---
@@ -92,7 +88,6 @@ func _villagers() -> void:
 func activity(n: Dictionary) -> Dictionary: return Walk.activity(n, t)
 
 
-const SPOKEN := 26 # the light edge round what is said: wide enough to be a patch behind the words
 static func _label(parent: Node3D, y: float, size := 46, width := 520) -> Label3D:
 	var l := Label3D.new(); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true
 	l.font = preload("res://scripts/render/style.gd").font(800); l.font_size = size; l.outline_size = 14; l.modulate = Color("#3b2412"); l.outline_modulate = Color("#fff8e1")
@@ -101,31 +96,18 @@ static func _label(parent: Node3D, y: float, size := 46, width := 520) -> Label3
 	return l
 
 
-## After the camera has moved: a name shows only whole, clear of the window's edges, of what lies on it (the buttons, the
-## map) and of the names already there; what somebody says slides back into the window instead.
+## After the camera has moved: what is said goes over whoever says it; a name shows only whole, clear of the window's edges, of
+## what lies on it (the buttons, the map), of what is said and of the names already there.
 func fit_words(cam: Camera3D, window: Vector2, covered: Array) -> void:
 	var taken := covered.duplicate()
-	for who in _speakers():
-		if not who.has_meta("bubble") or not who.get_meta("bubble").visible: continue
-		if who.has_meta("call"): who.position = cam.project_position(Vector2(0.0 if cam.to_local(who.get_meta("call")).x < 0.0 else window.x, window.y * 0.33), 8.0)
-		slide(cam, window, who.get_meta("bubble"), covered); taken.append(_on_screen(cam, window, who.get_meta("bubble"))) # words before names
+	for key in _said:
+		var w: Dictionary = _said[key]; w.b.visible = false; if t > w.until: continue
+		var who: Node3D = me if key == "me" else w.who; if who and not who.is_visible_in_tree(): continue
+		w.b.over(cam, who.to_global(Vector3(0, 2.75, 0)) if who else w.at, window, covered, w.call); if w.b.visible: taken.append(w.b.get_rect())
 	for e in npcs:
 		if not e.has("tag"): continue
 		var r := _on_screen(cam, window, e.tag); e.tag.visible = e.tag_on and r.has_area() and Rect2(Vector2.ZERO, window).encloses(r) and not taken.any(func(c): return c.intersects(r))
 		if e.tag.visible: taken.append(r.grow(20))
-
-
-## What somebody says keeps the size of reading however near or far the camera is, and slides back into the window from its sides
-## and from under what lies on it at the top (covered).
-static func slide(cam: Camera3D, window: Vector2, b: Label3D, covered := []) -> void:
-	var r := _on_screen(cam, window, b); if not r.has_area(): return
-	var k := r.size.x / b.get_aabb().size.x # window pixels to a metre there
-	var least := maxf(15.0, minf(window.y, window.x * 1.2) * 0.028); var fit := clampf(b.font_size * 0.0055 * k, least, maxf(least, window.y * 0.04)) / (b.font_size * k)
-	if absf(fit / b.pixel_size - 1.0) > 0.08: b.pixel_size = fit; return # in place on the next frame, with its new size
-	k *= b.pixel_size; var at := r.position - Vector2(b.offset.x, -b.offset.y) * k; var to := Vector2(clampf(at.x, 8.0, maxf(8.0, window.x - r.size.x - 8.0)), maxf(at.y, 8.0))
-	for c: Rect2 in covered: if c.position.y < window.y * 0.3 and to.x + r.size.x > c.position.x and to.x < c.end.x: to.y = maxf(to.y, c.end.y + 6.0)
-	var push := Vector2(to.x - at.x, at.y - to.y) / k
-	if push.distance_to(b.offset) > 6.0 or (push == Vector2.ZERO and b.offset != Vector2.ZERO): b.offset = push # moving it rebuilds the words: only when it matters
 
 
 ## Where a line of words is in the window; empty when it is behind you.
@@ -135,26 +117,26 @@ static func _on_screen(cam: Camera3D, window: Vector2, l: Label3D) -> Rect2:
 	return Rect2(p.x + a.position.x * k, p.y - a.end.y * k, a.size.x * k, a.size.y * k)
 
 
-func _speakers() -> Array: return [me] + npcs.map(func(x): return x.body) + _voices.values()
-
-
-## Show a line over a villager (by id) or over the player ("me") for some seconds.
+## Show a line over a villager (by id) or over the player ("me") for some seconds. One line at a time for each.
+var _said := {}; var _sheet: CanvasLayer # who speaks: {b: the pill, who or at, until, call}
 func say(id: String, text: String, secs := 4.0) -> void:
-	if id == "me": _speak(me, text, secs, 2.75)
-	for e in npcs: if e.n.id == id: _speak(e.body, text, secs, 2.75)
+	if id == "me": _speak(id, me, Vector3.ZERO, text, secs)
+	for e in npcs: if e.n.id == id: _speak(id, e.body, Vector3.ZERO, text, secs)
 
 
-## Words of somebody you do not see (indoors, an animal, the loudspeaker), at a place. key: whose; it has one line at a time.
-var _voices := {}
-## call: from out of the picture: the words stay at its edge, on that side (fit_words).
-func voice(key: String, at: Vector3, text: String, secs: float, call := false) -> void:
-	if not _voices.has(key): _voices[key] = Node3D.new(); add_child(_voices[key])
-	_voices[key].position = at; _speak(_voices[key], text, secs, 0.0); _voices[key].set_meta("call", at if call else null)
+## Words of somebody you do not see (indoors, an animal, the loudspeaker), at a place. key: whose.
+## call: from out of the picture: the words stay at its edge, on that side.
+func voice(key: String, at: Vector3, text: String, secs: float, call := false) -> void: _speak(key, null, at, text, secs, call)
 
 
-func _speak(who: Node3D, text: String, secs: float, y: float) -> void:
-	if not who.has_meta("bubble"): who.set_meta("bubble", _label(who, y)); who.get_meta("bubble").outline_size = SPOKEN
-	var b: Label3D = who.get_meta("bubble"); b.text = text; b.visible = true; b.set_meta("until", t + secs)
+func _speak(key: String, who: Node3D, at: Vector3, text: String, secs: float, call := false) -> void:
+	if _sheet == null: _sheet = Bubble.sheet(self)
+	if not _said.has(key): var b := Bubble.new(); _sheet.add_child(b); _said[key] = {"b": b}
+	_said[key].b.tell(text); _said[key].merge({"who": who, "at": at, "until": t + secs, "call": call}, true)
+
+
+## What can be read just now, by everybody or by one of them.
+func spoken(key := "") -> Array: return _said.keys().filter(func(k): return (key == "" or k == key) and _said[k].b.visible).map(func(k): return _said[k].b.text)
 
 
 ## What each villager's body does (same as the web build's npcMove): walk, carry a pole, fish, kneel at the wheel, chat…

@@ -153,6 +153,7 @@ func aim(from: Vector3, to: Vector3, more: Array = [], rise := false) -> void:
 	if low and low.visible: # in the corner of a low window, else along the bottom
 		if low.anchor_left == 1.0: free.end.x = minf(free.end.x, low.position.x)
 		else: free.end.y = minf(free.end.y, low.position.y)
+	if g.get("over", false) and stick and stick.visible and size.x > size.y: free = free.grow_side(SIDE_LEFT, minf(0.0, free.position.x - stick.get_global_rect().end.x)) # nobody stands behind the stick you are to take
 	var wide := tall * maxf(0.1, free.size.x / size.y); var high := tall * maxf(0.1, free.size.y / size.y)
 	if not people.is_empty(): more = more + _gather(); from.x += _mid; to.x += _mid
 	var least := from.distance_to(to); var d := (from - to).normalized(); var at := (free.get_center() - size / 2.0) * Vector2(2, -2) * tall / size.y # the middle of what is free

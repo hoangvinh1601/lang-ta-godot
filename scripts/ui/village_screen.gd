@@ -89,7 +89,9 @@ func enter() -> void:
 
 
 func _process(_dt: float) -> void:
-	if intro and _enter.disabled and view.open: _enter.disabled = false; _quick.disabled = false; _enter.text = "Vào làng"
+	if intro and _enter.disabled and view.open: # all in and warm
+		_enter.disabled = false; _quick.disabled = false; _enter.text = "Vào làng"
+		if OS.has_feature("web"): JavaScriptBridge.eval("window.langtaOpen = true") # you can go in: tests play from here
 
 
 func _unhandled_key_input(e: InputEvent) -> void:

@@ -26,6 +26,6 @@ func press(text: String, really := true) -> Array:
 		if not b.is_visible_in_tree() or b.disabled or not b.text.begins_with(text): continue
 		var c: Vector2 = root.get_final_transform() * b.get_global_rect().get_center()
 		if not Rect2(0, 0, 1280, 720).has_point(c): break
-		if really: b.pressed.emit(); for i in 5: await process_frame
+		if really: b.pressed.emit(); for i in 12: await process_frame # a game opens over several frames, and its card finds its place in one more
 		return [roundi(c.x), roundi(c.y)]
 	printerr("ERROR: không thấy nút \"%s\" trong cửa sổ" % text); quit(1); return [0, 0]

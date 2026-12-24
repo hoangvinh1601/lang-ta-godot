@@ -678,7 +678,7 @@ func test_what_you_do_becomes_a_word() -> void:
 	for p in D.PATCHES: # nobody walks on water
 		if not D.SOIL[p.kind].get("water", false): continue
 		for i in 60:
-			var a := i * 2.4; var k := sqrt(i / 60.0) * 0.95; var at := Vector2(p.x, p.z) + (Vector2(cos(a), sin(a)) * p.r * k if p.has("r") else Vector2((fmod(i * 0.618, 1.0) * 1.9 - 0.95) * p.hw, (k * 2.0 - 0.95) * p.hd)); if at.length() > D.RADIUS - 1.0: continue
+			var a := i * 2.4; var k := sqrt(i / 60.0) * 0.95; var at: Vector2 = Vector2(p.x, p.z) + (Vector2(cos(a), sin(a)) * p.r * k if p.has("r") else Vector2((fmod(i * 0.618, 1.0) * 1.9 - 0.95) * p.hw, (k * 2.0 - 0.95) * p.hd)); if at.length() > D.RADIUS - 1.0: continue
 			w.put(at.x, at.y); w.walk(0.0, 0.0, 0.001, 0.0); check(w.me.swim or w.me.wade or w.earth.y(w.me.x, w.me.z) > 0.1 or Vector2(w.me.x, w.me.z).distance_to(at) > 0.01, "you stand on the water at %s" % at)
 
 

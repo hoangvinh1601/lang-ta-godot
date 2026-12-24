@@ -46,7 +46,7 @@ func walk_about(yard: Node3D, sits: bool) -> void:
 	_yard = yard; _stick = Joystick.new(); Style.pin(_stick, self, Control.PRESET_BOTTOM_LEFT, 24); yard.stick = _stick
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); row.mouse_filter = Control.MOUSE_FILTER_IGNORE; Style.pin(row, self, Control.PRESET_BOTTOM_RIGHT, 20)
 	_jump = Style.button("Nhảy", func(): pass); _jump.button_down.connect(func(): yard.jump()); _back = Style.button("Ngồi vào bàn" if sits else "Về chỗ", yard.home, true); for b in [_jump, _back]: b.custom_minimum_size = Vector2(96, 64); row.add_child(b)
-	if sits: _up = Style.button("Dạo quanh sân", func(): yard.up = true); top.add_child(_up)
+	if sits: _up = Style.button("Dạo quanh sân", func(): yard.up = true); _up.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; head.add_child(_up)
 	var show := func() -> void:
 		_stick.visible = (yard.about or yard.loose and not sits) and not (_result and size.y > size.x) # the result lies there
 		for b in [_back, _jump]: b.visible = yard.about and not _result

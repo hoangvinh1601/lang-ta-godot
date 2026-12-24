@@ -33,7 +33,7 @@ var _tag: Label3D
 var oaq := false
 
 
-## The villager across the table, and both pairs of hands.
+## The table, the villager across it and both pairs of hands: made a frame before the game stands (main.gd).
 func players() -> void:
 	oaq = game == "o-an-quan"
 	_across = Look.person({"outfit": "ba-ba", "shirt": 0xeb4b3d, "hat": "la"}, 3.4, Clay.mat()); _across.position = Vector3(0, 0, -_deep() / 2 - 0.75); add_child(_across); Clay.blob(_across); anim(_across, "idle")
@@ -42,14 +42,17 @@ func players() -> void:
 	mine.rest = Vector3(3.5, TOP + 1.0, 3.4) if oaq else Vector3(4.6, TOP + 1.0, 3.0); theirs.rest = Vector3(-1.6, TOP + 0.55, -2.4) if oaq else Vector3(-1.4, TOP + 0.55, -3.2)
 	_own = Look.person(Avatar.load_saved(), 3.0, Clay.mat()); Clay.blob(_own); _own.visible = false; add_child(_own) # you, when you get up for a while
 	for h in [mine, theirs]: add_child(h); h.floor_y = TOP; h.position = h.rest
+	_table()
 
 
 func _deep() -> float: return 5.4 if oaq else 7.9
 
 
-func _ready() -> void:
+func _ready() -> void: scene()
+
+
+func _table() -> void:
 	var wide := 12.0 if oaq else 7.9; var deep := _deep()
-	scene()
 	for i in 5: # the planks of the bed
 		var p := BoxMesh.new(); p.size = Vector3(wide, 0.36, deep / 5 - 0.03); mesh(p, Clay.mat(Color("#a8743f") if i % 2 else Color("#b17c45")), Vector3(0, TOP - 0.18, (i - 2) * deep / 5))
 	for x in [-1, 1]:
@@ -178,7 +181,13 @@ func _ganh_board() -> void:
 
 
 ## Nón lá for your side, gáo dừa for theirs; turned over they become the other.
+var _molds := {} # one of each side, never on the board: the others are copies that share its shapes
 func _piece(team: int) -> Node3D:
+	if not _molds.has(team): _molds[team] = _mold(team); tree_exiting.connect(_molds[team].queue_free)
+	var o: Node3D = _molds[team].duplicate(); add_child(o); return o
+
+
+func _mold(team: int) -> Node3D:
 	var o := Node3D.new(); var c := Clay.mat(Color.hex((SHIRT[team] << 8) | 0xff))
 	if team == 1:
 		var hat := CylinderMesh.new(); hat.top_radius = 0.02; hat.bottom_radius = 0.56; hat.height = 0.44; hat.radial_segments = 20; mesh(hat, c, Vector3(0, 0.22, 0), o)
@@ -187,7 +196,6 @@ func _piece(team: int) -> Node3D:
 		var bowl := SphereMesh.new(); bowl.radius = 0.42; bowl.height = 0.42; bowl.is_hemisphere = true; bowl.radial_segments = 18; bowl.rings = 6; mesh(bowl, c, Vector3(0, 0.4, 0), o).rotation.x = PI
 		var inside := CylinderMesh.new(); inside.top_radius = 0.34; inside.bottom_radius = 0.34; inside.height = 0.02; inside.radial_segments = 18; mesh(inside, Clay.mat(Color("#fff0dc")), Vector3(0, 0.4, 0), o)
 		var stem := CylinderMesh.new(); stem.top_radius = 0.05; stem.bottom_radius = 0.05; stem.height = 0.66; stem.radial_segments = 6; mesh(stem, Clay.mat(Color("#a0703c")), Vector3(0.52, 0.52, 0), o).rotation.z = -1.0
-	add_child(o)
 	return o
 
 

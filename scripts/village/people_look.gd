@@ -34,8 +34,9 @@ static func takes_off(look: Dictionary) -> bool: return not is_female(look) and 
 
 ## swim: in the river hat and sandals stay on the bank; men leave the shirt there too and swim in shorts, women swim dressed.
 static func pieces(look: Dictionary) -> Array:
-	var nu := is_female(look); var wet: bool = look.get("swim", false); var wears: Array = OUTFIT.get(look.get("outfit", "ba-ba"), OUTFIT["ba-ba"])
-	var out := ["dau"] + (["than", "quan-dui"] if wet and takes_off(look) else wears.slice(3) + [wears[0], wears[2] if nu else wears[1]]) + ([] if wet else ["dep"]) + ["toc-" + str(look.get("hairStyle", "bui" if nu else "ngan")),
+	var nu := is_female(look); var wet: bool = look.get("swim", false); var hair := str(look.get("hairStyle", "bui" if nu else "ngan")); var wears: Array = OUTFIT.get(look.get("outfit", "ba-ba"), OUTFIT["ba-ba"])
+	var out := ["dau"] + (["than", "quan-dui"] if wet and takes_off(look) else wears.slice(3) + [wears[0], wears[2] if nu else wears[1]]) + ([] if wet else ["dep"]) + ["toc-" + ("dinh" if hair == "ngan" and look.get("hat") == "khan" and not wet else hair), # under a wound scarf a short cut lies flat: its tuft would stand out of the top
+	
 		"mat-" + str(look.get("eyes", "cuoi" if look.get("old") else "mi" if nu else "tron")), "may-" + str(look.get("brows", "cong")), "mieng-" + str(look.get("mouth", "cuoi"))]
 	if look.get("blush", true): out.append("ma-hong")
 	if look.get("beard"): out.append("rau")

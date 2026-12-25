@@ -180,9 +180,9 @@ def coi(P):  # nón cối: pith helmet
     rr = np.hypot(P[:, 0], P[:, 2] + 0.01); y = 0.872 - 0.10 * np.clip(rr - 0.24, 0, 1)
     brim = smax(rr - 0.335, np.abs(P[:, 1] - y) - 0.010, 0.012)
     return smax(smin(dome, brim, 0.02), -ell(P, V(0, 0.862, -0.01), V(0.238, 0.172, 0.240)), 0.006)
-def khan(P):  # khăn rằn / khăn vấn: a rolled scarf round the head
-    q = P - V(0, 0.888, -0.012); t = q[:, 1] - 0.03 * q[:, 2] / 0.2
-    ring = np.hypot(np.hypot(q[:, 0] / 1.03, q[:, 2]) - 0.206, t * 0.85) - 0.036
+def khan(P):  # khăn rằn / khăn vấn: a scarf rolled twice round the head, the second turn on the first, so that no more than the crown of the hair looks out
+    turn = lambda y, r, w: np.hypot(np.hypot(P[:, 0] / 1.03, P[:, 2] + 0.012) - r, (P[:, 1] - y - 0.15 * (P[:, 2] + 0.012)) * 0.85) - w
+    ring = smin(turn(0.888, 0.206, 0.036), turn(0.936, 0.158, 0.040), 0.014)
     return smin(ring, many(0.01, cone(P, (0.10, 0.862, -0.215), (0.150, 0.775, -0.225), 0.022, 0.030, (1, 1, 0.5)), ell(P, V(0.09, 0.870, -0.212), V(0.032, 0.026, 0.026))), 0.012)
 
 # ---------- meshing ----------
@@ -340,7 +340,7 @@ qt = [(0.0, 0.118), (0.150, 0.118), (0.178, 0.108), (0.192, 0.062), (0.210, 0.05
 straw('non-quai-thao', qt, 28, (0, 0.918, -0.012), -0.10, [(0.39, 0.056), (0.392, 0.018), (0.376, 0.018), (0.372, 0.034), (0.200, 0.028), (0.176, 0.094), (0.0, 0.100)])
 def ribbons(P): return cone(mir(P), (0.232, 0.915, 0.035), (0.226, 0.60, 0.075), 0.012, 0.018, (1, 1, 0.4))
 add('non-quai-thao', 'red', 'braid', sculpt(ribbons, (-0.27, 0.56, 0.0), (0.27, 0.94, 0.11), 120, 0.004))
-add('non-coi', 'coi', 'head', sculpt(coi, (-0.36, 0.83, -0.37), (0.36, 1.10, 0.36), 600)); add('khan', 'scarf', 'head', sculpt(khan, (-0.27, 0.72, -0.31), (0.27, 1.02, 0.26), 420))
+add('non-coi', 'coi', 'head', sculpt(coi, (-0.36, 0.83, -0.37), (0.36, 1.10, 0.36), 600)); add('khan', 'scarf', 'head', sculpt(khan, (-0.27, 0.72, -0.31), (0.27, 1.04, 0.26), 600))
 # faces
 EX, EY = 0.084, 0.768
 def face(piece, slot, shapes, lift):

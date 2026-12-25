@@ -73,12 +73,12 @@ def poly(pts):  # one face from points (closed outline)
         vs = [bm.verts.new(p) for p in pts]; bm.faces.new(vs)
     return b
 
-def sheet(low, high, t):  # one roof slope: points along its lower and upper edge, left to right, thickened along the slope's normal by t. One piece, so no seam shows; the underside is a copy of the top, so it never comes out through it
+def sheet(low, high, t):  # one roof slope, both halves cut alike: points along its lower and upper edge, left to right, thickened along the slope's normal by t. One piece, so no seam shows; the underside is a copy of the top, so it never comes out through it
     def b(bm):
         n = (Vector(low[1]) - Vector(low[0])).cross(Vector(high[0]) - Vector(low[0])).normalized() * t; edge = [*low, *reversed(high)]; m = len(edge)
         top = [bm.verts.new(p) for p in edge]; bot = [bm.verts.new(Vector(p) - n) for p in edge]
         for i in range(len(low) - 1):
-            for k in ((i, i + 1, m - 2 - i), (i, m - 2 - i, m - 1 - i)): bm.faces.new([top[q] for q in k]); bm.faces.new([bot[q] for q in reversed(k)])
+            for k in ((i, i + 1, m - 2 - i), (i, m - 2 - i, m - 1 - i)) if 2 * i < len(low) - 1 else ((i, i + 1, m - 1 - i), (i + 1, m - 2 - i, m - 1 - i)): bm.faces.new([top[q] for q in k]); bm.faces.new([bot[q] for q in reversed(k)])
         for i in range(m): bm.faces.new([top[i], bot[i], bot[(i + 1) % m], top[(i + 1) % m]])
     return b
 def slab(quad, t): return sheet(quad[:2], [quad[3], quad[2]], t)
@@ -91,13 +91,18 @@ def gable_roof(w, d, y_eave, rise, over, thick, curl=0.0):
     front = [(x, yf, y_eave + up) for x, up in eave]; back = [(x, yb, y_eave + up) for x, up in reversed(eave)]; ridge = [(x, 0, z_r) for x, _ in eave]
     return [sheet(front, ridge, thick), sheet(back, ridge[::-1], thick)]
 
-def gable_ends(w, d, y_eave, rise):  # the triangles of wall under the roof at each end
+def under_roof(w, d, y_eave, rise, over, thick, curl=0.0, ends_only=False):
+    """What closes a building between its walls and gable_roof(...): the ends, up along both slopes, and a strip on the long walls.
+    Asked for with the same numbers as the roof, so there is no gap to see the dark through."""
+    deep = d / 2 + over; u = max(0.0, 1 - over / (0.4 * (w / 2 + over))) if curl else 0.0  # how far along the curl the end walls stand: the roof over them has risen by u, less only near the ridge
+    at = lambda y, u: y_eave + rise * (1 - abs(y) / deep) + curl * min(u, abs(y) / deep) - thick * 0.6  # the roof over the wall, a little into its underside
     out = []
     for sx in (-1, 1):
-        x = sx * w / 2
-        pts = [(x, -d / 2, y_eave), (x, d / 2, y_eave), (x, 0, y_eave + rise * (d / 2) / (d / 2 + 0.0001))]
-        out.append(poly(pts if sx > 0 else list(reversed(pts))))
-        out.append(poly(list(reversed(pts)) if sx > 0 else pts))
+        x = sx * w / 2; bend = [u * deep] if 0 < u * deep < d / 2 else []
+        pts = [(x, -d / 2, y_eave), (x, d / 2, y_eave)] + [(x, y, at(y, u)) for y in [d / 2, *bend, 0, *[-b for b in bend], -d / 2]]
+        out += [poly(pts), poly(pts[::-1])]
+    top = at(d / 2, 0.0)
+    if not ends_only: out += [cube((0, sy * (d / 2 - 0.1), (y_eave + top) / 2), (w - 0.02, 0.18, top - y_eave)) for sy in (-1, 1)]
     return out
 
 def walls(w, d, h, t, z0, door=1.6, door_h=2.2, windows=(), back_window=False):
@@ -182,7 +187,10 @@ def house(name, thatch):
     body.append((cube((1.4, D / 2 - 0.55, Z0 + 1.02), (1.7, 0.6, 0.05)), RED, 1.0))
     body.append((cyl((1.4, D / 2 - 0.5, Z0 + 1.14), 0.12, 0.18, 8), GOLD, 1.0))            # bát hương
     for k, x in enumerate((0.9, 1.9)): body.append((cyl((x, D / 2 - 0.5, Z0 + 1.12), 0.1, 0.12, 6), FRUIT[k], 1.0))
-    body.append((cube((1.4, D / 2 - T - 0.08, Z0 + 1.7), (0.9, 0.05, 0.7)), RED, 1.0))        # hoành phi (red board) on the wall
+    wy = D / 2 - T  # over the altar on the back wall: a red lacquer board with a gold rim and the round sign of long life
+    body.append((cube((1.4, wy - 0.05, Z0 + 1.75), (1.1, 0.05, 0.8)), GOLD, 1.0)); body.append((cube((1.4, wy - 0.075, Z0 + 1.75), (0.96, 0.05, 0.66)), RED, 1.0))
+    for r, k, m in ((0.25, 0.105, GOLD), (0.19, 0.11, RED), (0.12, 0.115, GOLD), (0.06, 0.12, RED)): body.append((cyl((1.4, wy - k, Z0 + 1.75), r, 0.02, 16, axis='Y'), m, 1.0))
+    for sx in (-1, 1): body.append((cube((1.4 + sx * 0.36, wy - 0.105, Z0 + 1.75), (0.05, 0.02, 0.4)), GOLD, 1.0))
     body.append((cube((2.2, -0.2, Z0 + 0.35), (0.9, 0.5, 0.7)), WOOD, 1.0))               # rương (chest)
     body.append((cyl((2.4, -D / 2 - 0.9, Z0 + 0.4), 0.32, 0.8, 10, 0.22), JAR, 1.0))       # chum nước
     roof = gable_roof(W, D, Z0 + H, 1.9, 0.9 if not thatch else 1.1, 0.12 if not thatch else 0.35)
@@ -190,7 +198,7 @@ def house(name, thatch):
     roof_parts = [(b, roof_m, 2.0) for b in roof]
     ridge = [(cyl((0, 0, Z0 + H + 1.95), 0.12, W + 2.0, 6, axis='X'), roof_m if thatch else TILE, 1.0)]
     porch = slab([(-W / 2 - 0.9, -D / 2 - 1.5, Z0 + 2.55), (W / 2 + 0.9, -D / 2 - 1.5, Z0 + 2.55), (W / 2 + 0.9, -D / 2 - 0.4, Z0 + H + 0.2), (-W / 2 - 0.9, -D / 2 - 0.4, Z0 + H + 0.2)], 0.1 if not thatch else 0.25)
-    b = new_obj(name, body); r = new_obj('roof', roof_parts + ridge + [(porch, roof_m, 2.0)] + [(g, wall, 2.5) for g in gable_ends(W, D, Z0 + H, 1.9)]); r.parent = b  # the gable ends lift away with the roof
+    b = new_obj(name, body); r = new_obj('roof', roof_parts + ridge + [(porch, roof_m, 2.0)] + [(g, wall, 2.5) for g in under_roof(W, D, Z0 + H, 1.9, 0.9 if not thatch else 1.1, 0.12 if not thatch else 0.35)]); r.parent = b  # the gable ends lift away with the roof
     export(name, [b, r])
 
 house('nha-ngoi', False)
@@ -226,7 +234,7 @@ def dinh():
     roof.append((cyl((0, 0, 6.38), 0.2, w + 3.0, 8, axis='X'), TILE, 1.0))
     for sx in (-1, 1):  # dragons' tails at each end of the ridge, as a simple curl
         roof.append((cyl((sx * (w / 2 + 1.5), 0, 6.65), 0.16, 0.7, 6, 0.06), GOLD, 1.0))
-    roof += [(g, WALL, 2.5) for g in gable_ends(w, d, 3.93, 2.4)]
+    roof += [(g, WALL, 2.5) for g in under_roof(w, d, 3.93, 2.4, 1.6, 0.18, curl=0.7)]
     roof.append((cyl((0, 0, 6.6), 0.3, 0.3, 10, 0.05), GOLD, 1.0))  # the pearl in the middle of the ridge
     r = new_obj('roof', roof); r.parent = body
     export('dinh', [body, r])
@@ -272,15 +280,18 @@ frame = new_obj('xich-du', [(cyl((sx * 1.2, 0, 1.3), 0.08, 2.7, 6, rot=0, axis='
 seat = new_obj('seat', [(cube((0, 0, -1.95), (0.8, 0.35, 0.06)), PLANK, 1.0), (cube((-0.35, 0, -0.98), (0.02, 0.02, 1.95)), DARK, 1.0), (cube((0.35, 0, -0.98), (0.02, 0.02, 1.95)), DARK, 1.0)])
 seat.location = (0, 0, 2.6); seat.parent = frame
 export('xich-du', [frame, seat])
-bell_frame = new_obj('gac-chuong', [(cube((sx * 1.0, sy * 1.0, 1.6), (0.18, 0.18, 3.2)), RED, 1.0) for sx in (-1, 1) for sy in (-1, 1)] +
-    [(cube((0, 0, 0.15), (2.6, 2.6, 0.3)), BRICK, 1.0), (cube((0, 0, 3.15), (2.4, 0.16, 0.16)), RED, 1.0)] + [(b, TILE, 2.0) for b in gable_roof(2.2, 2.2, 3.3, 0.9, 0.4, 0.1, curl=0.25)])
+# the roof lies on the four posts and a short one under each end of the ridge; the beam the bell hangs from lies across the two side beams
+bell_frame = new_obj('gac-chuong', [(cube((sx * 1.0, sy * 1.0, 1.75), (0.18, 0.18, 3.5)), RED, 1.0) for sx in (-1, 1) for sy in (-1, 1)] +
+    [(cube((0, 0, 0.15), (2.6, 2.6, 0.3)), BRICK, 1.0), (cube((0, 0, 3.15), (2.5, 0.16, 0.16)), RED, 1.0)] +
+    [(cube((sx * 1.0, 0, 2.99), (0.14, 2.4, 0.16)), RED, 1.0) for sx in (-1, 1)] + [(cube((0, sy * 1.0, 3.3), (2.4, 0.12, 0.16)), RED, 1.0) for sy in (-1, 1)] + [(cube((sx * 1.0, 0, 3.6), (0.14, 0.14, 1.1)), RED, 1.0) for sx in (-1, 1)] +
+    [(b, TILE, 2.0) for b in gable_roof(2.2, 2.2, 3.3, 0.9, 0.4, 0.1, curl=0.25)])
 bell = new_obj('bell', [(cyl((0, 0, -0.55), 0.38, 0.9, 12, 0.2), GOLD, 1.0), (cyl((0, 0, -0.05), 0.08, 0.2, 6), GOLD, 1.0)])
 bell.location = (0, 0, 3.05); bell.parent = bell_frame
 export('gac-chuong', [bell_frame, bell])
 export('cay-rom', [new_obj('cay-rom', [(cyl((0, 0, 1.0), 1.15, 2.0, 12, 0.9), THATCH, 1.5), (cyl((0, 0, 2.35), 0.9, 0.9, 12, 0.08), THATCH, 1.5), (cyl((0, 0, 2.6), 0.05, 1.4, 5), BAMBOO, 1.0)])])
 fence = [(cube((0, 0, 0.55), (4.0, 0.06, 0.06)), BAMBOO, 1.0), (cube((0, 0, 0.95), (4.0, 0.06, 0.06)), BAMBOO, 1.0)] + [(cyl((-1.9 + k * 0.42, 0, 0.6), 0.04, 1.2, 5), BAMBOO, 1.0) for k in range(10)]
 export('hang-rao', [new_obj('hang-rao', fence)])
-mieu = [(cube((0, 0, 0.3), (3.0, 3.0, 0.6)), BRICK, 1.0)] + [(b, WALL, 2.0) for b in walls(2.2, 2.0, 1.8, 0.15, 0.6, door=0.9, door_h=1.4)] + [(cube((0, 0.6, 1.1), (0.9, 0.4, 0.9)), RED, 1.0), (cyl((0, 0.6, 1.62), 0.1, 0.14, 8), GOLD, 1.0)] + [(b, WALL, 2.0) for b in gable_ends(2.2, 2.0, 2.4, 1.0)]
+mieu = [(cube((0, 0, 0.3), (3.0, 3.0, 0.6)), BRICK, 1.0)] + [(b, WALL, 2.0) for b in walls(2.2, 2.0, 1.8, 0.15, 0.6, door=0.9, door_h=1.4)] + [(cube((0, 0.6, 1.1), (0.9, 0.4, 0.9)), RED, 1.0), (cyl((0, 0.6, 1.62), 0.1, 0.14, 8), GOLD, 1.0)] + [(b, WALL, 2.0) for b in under_roof(2.2, 2.0, 2.4, 1.0, 0.5, 0.12, curl=0.3)]
 mb = new_obj('mieu', mieu); mr = new_obj('roof', [(b, TILE, 2.0) for b in gable_roof(2.2, 2.0, 2.4, 1.0, 0.5, 0.12, curl=0.3)]); mr.parent = mb
 export('mieu', [mb, mr])
 kiln = [(cyl((0, 0, 1.0), 1.8, 2.0, 14, 1.3), BRICK, 1.5), (cyl((0, 0, 2.3), 1.3, 0.6, 14, 0.5), BRICK, 1.5), (cyl((0, 0, 3.0), 0.3, 1.4, 8, 0.25), BRICK, 1.0), (cube((0, -1.55, 0.55), (0.9, 0.5, 1.1)), DARK, 1.0)]
@@ -291,8 +302,12 @@ export('san-khau', [sb, sr])
 sw, sd = 12.0, 5.0
 school = [(cube((0, 0, 0.25), (sw + 1.0, sd + 2.6, 0.5)), FLOOR, 1.2)] + [(b, WALL, 2.5) for b in walls(sw, sd, 3.0, 0.2, 0.5, door=1.8, windows=(-4.2, -2.4, 2.4, 4.2))] + window_bars((-4.2, -2.4, 2.4, 4.2), sd / 2, 0.5, WOOD) + window_glow((-4.2, -2.4, 2.4, 4.2), sd / 2, 0.5)
 school += [(cyl((x, -sd / 2 - 1.1, 1.85), 0.13, 2.7, 8), WOOD, 1.0) for x in (-5.9, -2.9, 0, 2.9, 5.9)]
-school += [(cube((0, sd / 2 - 0.15, 1.9), (3.0, 0.05, 1.2)), mat('bang', None, (0.12, 0.25, 0.18), 0.8), 1.0)] + [(cube((x, y, 0.95), (1.2, 0.5, 0.9)), PLANK, 1.0) for x in (-3, 0, 3) for y in (-0.4, 0.8)]
-scb = new_obj('truong', school); scr = new_obj('roof', [(b, TILE, 2.0) for b in gable_roof(sw, sd, 3.5, 1.8, 1.3, 0.12)] + [(g, WALL, 2.5) for g in gable_ends(sw, sd, 3.5, 1.8)]); scr.parent = scb
+school += [(cube((0, sd / 2 - 0.23, 1.95), (3.2, 0.06, 1.4)), WOOD, 1.0), (cube((0, sd / 2 - 0.27, 1.95), (3.0, 0.05, 1.2)), mat('bang', None, (0.12, 0.25, 0.18), 0.8), 1.0)]  # the blackboard
+for x in (-3, 0, 3):
+    for y in (-0.4, 0.8):  # a desk and its bench, for two
+        school += [(cube((x, y, 1.17), (1.3, 0.5, 0.07)), PLANK, 1.0), (cube((x, y - 0.5, 0.86), (1.2, 0.26, 0.06)), PLANK, 1.0)]
+        for sx in (-1, 1): school += [(cube((x + sx * 0.52, y, 0.82), (0.07, 0.4, 0.64)), WOOD, 1.0), (cube((x + sx * 0.45, y - 0.5, 0.67), (0.07, 0.2, 0.34)), WOOD, 1.0)]
+scb = new_obj('truong', school); scr = new_obj('roof', [(b, TILE, 2.0) for b in gable_roof(sw, sd, 3.5, 1.8, 1.3, 0.12)] + [(g, WALL, 2.5) for g in under_roof(sw, sd, 3.5, 1.8, 1.3, 0.12)]); scr.parent = scb
 export('truong', [scb, scr])
 
 # --- One Pillar Pagoda (chùa Một Cột): a square hall on one stone pillar in the pond, stairs down to the shore --------------

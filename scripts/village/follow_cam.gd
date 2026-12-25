@@ -193,12 +193,12 @@ func _blocked(list: Array[Solid], c: Vector3, p: Vector3) -> bool:
 
 
 ## The angle [o, t, d] judged from here, from where you will be soon, and on the way there. limit: what cannot beat it is not worked out.
-## The tilt it likes best here: in front of a house a lower one, or half the picture is roof; from lower down you see its front.
+## The tilt it likes best here: beside a house, before or behind it, a lower one, or half the picture is roof; from lower down you see its walls.
 func _rest(p: Vector3) -> float:
 	for P in props:
 		var W = walled.get(P.kind)
 		if W == null or absf(p.x - P.x) > 11.0 or absf(p.z - P.z) > 11.0: continue
-		var q := Ground.own(P, p.x, p.z); var out: float = q.y - W.d / 2
+		var q := Ground.own(P, p.x, p.z); var out: float = absf(q.y) - W.d / 2
 		if out > 0.0 and out < 6.0 and absf(q.x) < W.w / 2 - 1.0: return VIEW.tilt - 0.36 * minf(1.0, (6.0 - out) / 4.0)
 	return VIEW.tilt
 

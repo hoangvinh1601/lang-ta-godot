@@ -88,15 +88,16 @@ func _villagers() -> void:
 func activity(n: Dictionary) -> Dictionary: return Walk.activity(n, t)
 
 
+## Words over a head are of one size however near or far they hang, as in the web build: near the lens they would fill the picture.
 static func _label(parent: Node3D, y: float, size: int, width: float) -> Label3D:
 	var l := Label3D.new(); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true
 	l.font = preload("res://scripts/render/style.gd").font(800); l.font_size = size; l.outline_size = 14; l.modulate = Color("#3b2412"); l.outline_modulate = Color("#fff8e1")
-	l.width = width; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.position.y = y; l.pixel_size = 0.0055
+	l.width = width; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.position.y = y; l.fixed_size = true; l.pixel_size = 0.0006
 	parent.add_child(l)
 	return l
 
 
-## After the camera has moved: what is said goes over whoever says it; a name shows only whole, not right before the lens, clear of the window's edges, of
+## After the camera has moved: what is said goes over whoever says it; a name shows only whole, clear of the window's edges, of
 ## what lies on it (the buttons, the map), of what is said and of the names already there.
 func fit_words(cam: Camera3D, window: Vector2, covered: Array, words := true) -> void:
 	var taken := covered.duplicate()
@@ -106,14 +107,14 @@ func fit_words(cam: Camera3D, window: Vector2, covered: Array, words := true) ->
 		w.b.over(cam, who.to_global(Vector3(0, 2.75, 0)) if who else w.at, window, covered, w.call); if w.b.visible: taken.append(w.b.get_rect())
 	for e in npcs:
 		if not e.has("tag"): continue
-		var r := _on_screen(cam, window, e.tag); e.tag.visible = e.tag_on and r.has_area() and e.tag.global_position.distance_to(cam.global_position) > 4.5 and Rect2(Vector2.ZERO, window).encloses(r) and not taken.any(func(c): return c.intersects(r))
+		var r := _on_screen(cam, window, e.tag); e.tag.visible = e.tag_on and r.has_area() and Rect2(Vector2.ZERO, window).encloses(r) and not taken.any(func(c): return c.intersects(r))
 		if e.tag.visible: taken.append(r.grow(20))
 
 
 ## Where a line of words is in the window; empty when it is behind you.
 static func _on_screen(cam: Camera3D, window: Vector2, l: Label3D) -> Rect2:
 	var at := l.global_position; if cam.is_position_behind(at): return Rect2()
-	var a := l.get_aabb(); var k := window.y / (2.0 * tan(deg_to_rad(cam.fov) / 2) * maxf(0.1, -cam.to_local(at).z)); var p := cam.unproject_position(at)
+	var a := l.get_aabb(); var k := window.y / (2.0 * tan(deg_to_rad(cam.fov) / 2)); var p := cam.unproject_position(at)
 	return Rect2(p.x + a.position.x * k, p.y - a.end.y * k, a.size.x * k, a.size.y * k)
 
 

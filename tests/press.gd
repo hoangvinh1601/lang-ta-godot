@@ -203,6 +203,13 @@ func t_múa_quạt_giữa_liền_anh_liền_chị() -> void:
 	for e in v.folk.npcs: if e.has("tag") and e.tag.visible: words.append(v.folk._on_screen(v.cam, window, e.tag))
 	is_so(words.size() >= 2, true, "tên hai người: %s" % [words]); for i in words.size(): for j in i: is_so(words[i].grow(20).intersects(words[j]), false, "hai cái tên chạm nhau: %s" % [words])
 
+func t_chữ_nổi_một_cỡ_dù_sát_ống_kính() -> void: # every line of words that hangs in the village
+	await open(); var v = main.village_node; v.moments._chat = INF; v.pos = Vector3(55, 0, 11.4); v.yaw = PI; await wait(4.0); var window: Vector2 = root.get_visible_rect().size; var n := 0
+	for l: Label3D in v.find_children("*", "Label3D", true, false):
+		if l.text.length() < 4: continue
+		n += 1; is_so(l.fixed_size and l.get_aabb().size.x * window.y / (2.0 * tan(deg_to_rad(v.cam.fov) / 2)) < window.x * 0.2, true, "một cỡ dù gần hay xa, không quá một phần năm màn hình: " + l.text)
+	is_so(n >= 2, true, "có tên để xem: %d" % n)
+
 func t_việc_tiếp_theo_theo_luật() -> void:
 	await open(); is_so(hud().next.is_visible_in_tree() and hud().next.text.contains("Tí Lém"), true, "người mới"); await open({"xu": 5, "played": 1}); is_so(hud().next.text.contains("thuê nhà"), true, "chơi rồi, chưa có nhà: " + hud().next.text)
 

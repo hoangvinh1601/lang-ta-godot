@@ -96,7 +96,7 @@ static func _label(parent: Node3D, y: float, size: int, width: float) -> Label3D
 	return l
 
 
-## After the camera has moved: what is said goes over whoever says it; a name shows only whole, clear of the window's edges, of
+## After the camera has moved: what is said goes over whoever says it; a name shows only whole, not right before the lens, clear of the window's edges, of
 ## what lies on it (the buttons, the map), of what is said and of the names already there.
 func fit_words(cam: Camera3D, window: Vector2, covered: Array, words := true) -> void:
 	var taken := covered.duplicate()
@@ -106,7 +106,7 @@ func fit_words(cam: Camera3D, window: Vector2, covered: Array, words := true) ->
 		w.b.over(cam, who.to_global(Vector3(0, 2.75, 0)) if who else w.at, window, covered, w.call); if w.b.visible: taken.append(w.b.get_rect())
 	for e in npcs:
 		if not e.has("tag"): continue
-		var r := _on_screen(cam, window, e.tag); e.tag.visible = e.tag_on and r.has_area() and Rect2(Vector2.ZERO, window).encloses(r) and not taken.any(func(c): return c.intersects(r))
+		var r := _on_screen(cam, window, e.tag); e.tag.visible = e.tag_on and r.has_area() and e.tag.global_position.distance_to(cam.global_position) > 4.5 and Rect2(Vector2.ZERO, window).encloses(r) and not taken.any(func(c): return c.intersects(r))
 		if e.tag.visible: taken.append(r.grow(20))
 
 

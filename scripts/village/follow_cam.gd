@@ -126,7 +126,7 @@ func _near(p: Vector3) -> Array[Solid]:
 	if room >= 0: return out # in a room there is nothing but the room
 	for S in solids:
 		var x := S.x - p.x; var z := S.z - p.z; var r := S.r + 10.4
-		if x * x + z * z < r * r: out.append(S)
+		if x * x + z * z < r * r and not (S.h.is_empty() and not S.thin and x * x + z * z < S.r * S.r and p.y + 1.0 > S.y0 and p.y + 1.0 < S.y1): out.append(S) # leaves you stand among are no wall
 	return out
 
 

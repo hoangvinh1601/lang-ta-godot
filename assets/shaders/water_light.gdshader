@@ -14,7 +14,7 @@ void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz; }
 void fragment() {
 	vec2 p = at * 0.55 - flow * TIME;
 	float a = noise(p + TIME * vec2(0.35, 0.25)), b = noise(p * 1.7 - TIME * vec2(0.4, -0.3) + 7.1);
-	float line = 1.0 - smoothstep(0.0, 0.05, abs(a - b)); // where the two patterns meet: a thin bright ripple
+	float gap = abs(a - b), line = 1.0 - smoothstep(0.02, 0.02 + 1.5 * fwidth(a - b), gap); // where the two patterns meet: a thin bright ripple, its edge as sharp as the screen
 	vec3 c = RIVER * (0.97 + 0.06 * a) + line * 0.2 * smoothstep(60.0, 15.0, -VERTEX.z);
 	ALBEDO = mix(c, screen(HAZE), smoothstep(HAZE_FROM, HAZE_TO, -VERTEX.z));
 }

@@ -41,8 +41,9 @@ var _smoke := -1
 func _ready() -> void:
 	get_window().size_changed.connect(func(): Fit.apply(get_window())); Fit.apply(get_window())
 	prefs = PrefsScript.new(); add_child(prefs)
-	# smooth edges take memory on the graphics card: not on a machine that ran out of it (the same rule as the web build)
-	if not prefs.light: get_viewport().msaa_3d = Viewport.MSAA_4X
+	# smooth edges take memory on the graphics card: none on a machine that ran out of it, and in the browser two points for each
+	# one, not four (33 MB less at 1920x1080, hardly to be told apart)
+	if not prefs.light: get_viewport().msaa_3d = Viewport.MSAA_2X if OS.has_feature("web") else Viewport.MSAA_4X
 	player_name = Avatar.load_saved().name
 	ui = CanvasLayer.new(); add_child(ui)
 	var args := OS.get_cmdline_user_args()

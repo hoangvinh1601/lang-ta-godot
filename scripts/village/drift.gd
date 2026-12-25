@@ -13,7 +13,8 @@ func _init(world: World, paint: ShaderMaterial) -> void:
 		var g := Node3D.new(); g.add_child(world.piece(int(b.m))); var who := Look.person(b.look, 3.0, paint); who.position = Vector3(0, 0.3, -1.75); g.add_child(who)
 		var oar := world.piece(int(_d.oar)); oar.position = Vector3(0.42, 1.25, -1.35); g.add_child(oar); add_child(g); _boats.append({"b": b, "g": g, "who": who, "oar": oar, "d": float(b.from)}); Look.play(Look.player_of(who), "fish")
 	_ducks = _many(world, _d.ducks, world.clay)
-	var fly := ShaderMaterial.new(); fly.shader = load("res://assets/shaders/egret.gdshader"); fly.set_shader_parameter("full", world.full); _birds = _many(world, _d.egrets, fly)
+	var fly := ShaderMaterial.new(); fly.shader = load("res://assets/shaders/wings.gdshader"); for k in [["pace", 7.0], ["wide", 0.5], ["glide", 1.0], ["full", world.full]]: fly.set_shader_parameter(k[0], k[1])
+	_birds = _many(world, _d.egrets, fly)
 
 
 func _many(world: World, of: Dictionary, mat: Material) -> MultiMeshInstance3D:

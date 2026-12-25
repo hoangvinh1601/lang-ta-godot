@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<title>Làng Ta</title>
+		<style>
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+body {
+	color: white;
+	background-color: black;
+	overflow: hidden;
+	touch-action: none;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+#status, #status-splash, #status-progress {
+	position: absolute;
+	left: 0;
+	right: 0;
+}
+
+#status, #status-splash {
+	top: 0;
+	bottom: 0;
+}
+
+#status {
+	background-color: #242424;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	visibility: hidden;
+}
+
+#status-splash {
+	max-height: 100%;
+	max-width: 100%;
+	margin: auto;
+}
+
+#status-progress, #status-notice {
+	display: none;
+}
+
+#status-progress {
+	bottom: 10%;
+	width: 50%;
+	margin: 0 auto;
+}
+
+#status-notice {
+	background-color: #5b3943;
+	border-radius: 0.5rem;
+	border: 1px solid #9b3943;
+	color: #e0e0e0;
+	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+	line-height: 1.3;
+	margin: 0 2rem;
+	overflow: hidden;
+	padding: 1rem;
+	text-align: center;
+	z-index: 1;
+}
+		</style>
+		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+<style>html,body{background:#8fd8ff}</style><script>(function () {
+  var W = window, D = document, KEY = 'langta.guard', TURN = 'langta.luot', TOP = 3, today = new Date().toDateString(), saved = {};
+  var G = W.langtaGuard = { level: 1, light: false, hold: false, mine: !D.hidden }; // light: kept at the lightest level after lost graphics; hold: a test keeps the level it asked for; mine: this window draws
+  function real(l) { return [0, 1, 2, 3].indexOf(l) >= 0; }
+  function put(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* no storage: this visit only */ } }
+  try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* no storage, or a broken save */ }
+  G.light = saved.light === true;
+  var bad = saved.day === today && real(saved.bad) && saved.bad > 0 ? saved.bad : TOP + 1, now = TOP + 1, trial = null, tried = 0; // the lowest level that failed: today, in this visit
+  function top() { return G.light ? 0 : Math.min(bad, now) - 1; }
+  function keep() { put(KEY, JSON.stringify({ level: G.level, light: G.light, day: today, bad: bad > TOP ? undefined : bad, trial: trial === null ? undefined : trial })); }
+  function to(level) { G.level = trial = level; proven = false; keep(); G.settle(2); }
+  function failed(level) { if (level > 0) { if (proven) now = level; else bad = Math.min(bad, level); if (G.level > top()) to(top()); } }
+  function passed() { if (trial !== null) { trial = null; keep(); } }
+  G.reset = function () { G.light = false; bad = now = TOP + 1; to(G.level); };
+
+  var raf = W.requestAnimationFrame.bind(W), waiting = new Map(), ids = 0, seen = 0, drawn = 0, gaps = [], refresh = 1000 / 60, pace = Infinity, every = 1, lost = false;
+  W.requestAnimationFrame = function (f) { waiting.set(++ids, f); return ids; };
+  W.cancelAnimationFrame = function (id) { waiting.delete(id); };
+  function tick(t) {
+    if (lost) return;
+    raf(tick);
+    if (t - seen > 3) gaps.push(t - seen); seen = t;
+    if (gaps.length > 60) { refresh = gaps.sort(function (a, b) { return a - b; })[5]; pace = Math.min(pace, refresh); every = Math.max(1, Math.floor(1000 / refresh / 60 + 0.1)); gaps = []; } // the screen's own pace: its shortest usual gap (pace: the shortest so far, however slow the game is now)
+    if (!G.mine || t - drawn < (every - 0.8) * refresh) return;
+    judge(t, t - drawn); drawn = t;
+    var due = Array.from(waiting.values()); waiting.clear();
+    due.forEach(function (f) { try { f(t); } catch (e) { setTimeout(function () { throw e; }); } }); // one that fails does not stop the others
+  }
+
+  var from = 0, took = [], good = 0, slow = 0, stuck = 0, proven = false;
+  G.settle = function (s) { from = performance.now() + s * 1000; took = []; tried = 0; }; // opening something: do not judge the next s seconds
+  function judge(t, gap) {
+    if (W.langtaOpen && (tried += Math.min(gap, 1000)) > 1e4) passed();
+    if (G.hold) return;
+    if (gap > 1000) { if (++stuck > 3) { stuck = 0; failed(G.level); } else { from = Math.max(from, t + 200); took = []; } return; } // back from sleep or another tab, unless it goes on like that
+    if (t < from) return;
+    stuck = 0; took.push(gap); if (t - from < 2000) return;
+    var late = took.filter(function (g) { return g > 24; }).length / took.length, few = pace < 18 && took.sort(function (a, b) { return a - b; })[took.length >> 1] > 18.5;
+    from = t; took = []; slow = late > 0.1 || few ? slow + 1 : 0; good = late > 0.02 || slow ? 0 : good + 1; if (good > 4) proven = true;
+    if (slow > 1) { slow = 0; failed(G.level); } else if (good >= 4 && G.level < top()) { good = 0; to(G.level + 1); }
+  }
+
+  var locks = W.navigator && navigator.locks, died = function () { if (real(saved.trial)) failed(saved.trial); };
+  G.level = Math.min(real(saved.level) ? saved.level : 1, top()); trial = G.level; keep(); G.settle(4);
+  if (locks) { var stay = function () { locks.request('langta', { mode: 'shared' }, function () { return new Promise(function () {}); }); }; locks.request('langta', { ifAvailable: true }, function (alone) { if (alone) died(); }).then(stay, stay); } else died();
+  addEventListener('pagehide', passed);
+
+  function words(text, button, run, back) {
+    var card = D.createElement('div'), b = D.createElement('button'), had = D.activeElement; card.className = 'guard'; card.textContent = text;
+    card.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;gap:18px;align-items:center;justify-content:center;text-align:center;padding:24px;color:#3b2a1e;font:600 20px/1.5 Nunito,system-ui,sans-serif;background:' + back;
+    b.textContent = button; b.onclick = run; b.style.cssText = 'font:800 18px Nunito,system-ui,sans-serif;padding:12px 22px;border:3px solid #3b2a1e;border-radius:16px;background:#ffd54a;color:#3b2a1e;cursor:pointer';
+    card.appendChild(b); D.body.appendChild(card); return { remove: function () { card.remove(); if (had) had.focus(); } }; // the keys go to the game again
+  }
+
+  var me = String(Math.random()), wait = null, again = false;
+  function turn(on) {
+    if (on) put(TURN, me); if (on === G.mine) return;
+    G.mine = on; if (wait) wait.remove(); wait = on || D.hidden || lost ? null : words('Bạn đang chơi Làng Ta ở cửa sổ khác, nên cửa sổ này nghỉ cho nhẹ máy.', 'Chơi tiếp ở đây', come, 'rgba(255,248,225,.82)');
+    G.settle(1); W.dispatchEvent(new Event('langta-luot')); // the sound follows
+  }
+  function come() { if (D.hidden || again) return; if (!lost && G.old && G.old()) { again = true; location.reload(); } else turn(true); }
+  if (G.mine) put(TURN, me);
+  addEventListener('storage', function (e) { if (e.key === TURN && e.newValue && e.newValue !== me) turn(false); });
+  addEventListener('focus', come); addEventListener('click', come, true);
+  D.addEventListener('visibilitychange', function () { if (D.hidden) passed(); else come(); });
+  raf(tick);
+
+  addEventListener('webglcontextlost', function (e) {
+    if (lost) return;
+    e.preventDefault(); e.stopImmediatePropagation(); lost = G.light = true; to(0); passed(); // nothing more is drawn
+    words('Card đồ họa vừa ngắt Làng Ta, nên mình đã dừng game để máy bạn không bị nặng thêm. Dữ liệu chơi vẫn còn.', 'Mở lại ở chế độ nhẹ', function () { location.reload(); }, '#8fd8ff');
+  }, true);
+})();</script><script>(function () {
+  var MARK = { '\u0301': 'S', '\u0300': 'F', '\u0309': 'R', '\u0303': 'X', '\u0323': 'J', '\u0306': 'W', '\u031b': 'W' }, held = '', on = null, last = '', timer = 0;
+  function keyOf(ch) {
+    if (/đ/i.test(ch)) return 'KeyD';
+    var p = ch.normalize('NFD'), marks = p.slice(1).split(''), was = last.normalize('NFD'), fresh = marks.filter(function (m) { return was.indexOf(m) < 0; });
+    return 'Key' + (MARK[(fresh.length ? fresh : marks).pop()] || p[0].toUpperCase());
+  }
+  function send(type, key, repeat) { on.dispatchEvent(new KeyboardEvent(type, { code: held, key: key, repeat: repeat, bubbles: true, cancelable: true })); }
+  function release() { clearTimeout(timer); if (held) send('keyup', last); held = ''; }
+  function letter(e) { return e.isTrusted && !e.code && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName); } // a text field of the page keeps the letter
+  function press(e) {
+    if (!letter(e) || !/^[a-zà-ỹđ]$/i.test(e.key)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    var code = keyOf(e.key), again = code === held; if (!again) release();
+    held = code; on = e.target; last = e.key; send('keydown', e.key, again);
+    clearTimeout(timer); timer = setTimeout(release, 700); // held down, the letter comes again and again, the first time after half a second
+  }
+  addEventListener('keydown', function (e) { if (letter(e) && e.key === 'Unidentified') e.stopImmediatePropagation(); else press(e); }, true); // some browsers give the letter only in the keypress that follows
+  addEventListener('keypress', press, true);
+  addEventListener('keyup', function (e) { if (letter(e)) e.stopImmediatePropagation(); else if (e.isTrusted && e.code === held) { clearTimeout(timer); held = ''; } }, true); // letting go of the real key does arrive
+})();</script><script>(function () {
+  function fit() {
+    var c = document.querySelector('canvas'), w = Math.floor(innerWidth * devicePixelRatio), h = Math.floor(innerHeight * devicePixelRatio);
+    if (c.width !== w) c.width = w;
+    if (c.height !== h) c.height = h;
+    c.style.width = innerWidth + 'px'; c.style.height = innerHeight + 'px';
+  }
+  document.addEventListener('DOMContentLoaded', fit); addEventListener('resize', fit);
+})();
+(function () {
+  var G = WebGL2RenderingContext.prototype, get = G.getParameter, on = G.enable, off = G.disable, bind = G.bindFramebuffer, open = HTMLCanvasElement.prototype.getContext;
+  G.enable = function (x) { if (x === 3089) this.ltScissor = true; return on.call(this, x); };
+  G.disable = function (x) { if (x === 3089) this.ltScissor = false; return off.call(this, x); };
+  G.bindFramebuffer = function (t, f) { if (t !== 36008) this.ltTarget = f; return bind.call(this, t, f); };
+  G.getParameter = function (p) { return p === 3089 ? !!this.ltScissor : p === 36006 ? this.ltTarget || null : get.call(this, p); };
+  HTMLCanvasElement.prototype.getContext = function (t, a) { return open.call(this, t, /webgl/.test(t) ? Object.assign({}, a, { powerPreference: 'default', preserveDrawingBuffer: false }) : a); };
+})();
+function langtaQuiet() { return document.hidden || !!window.langtaGuard && langtaGuard.mine === false; }
+(function () {
+  var all = [], make = window.AudioContext; if (!make) return;
+  window.AudioContext = new Proxy(make, { construct: function (T, a) { var c = new T(...a); all.push(c); return c; } });
+  ['visibilitychange', 'langta-luot'].forEach(function (e) { addEventListener(e, function () { all.forEach(function (c) { if (c.state !== 'closed') (langtaQuiet() ? c.suspend() : c.resume()); }); }); });
+})();
+(function () {
+  var a = new Audio(), on = false, song = '', touched = false, ctx, kept = {}; a.loop = true; // a song is not fetched before it may sound: the first visit has enough to load
+  window.langtaSounds = function (files) { // read with the game, so that each is there the moment it is wanted
+    ctx = new AudioContext();
+    files.forEach(function (f) { fetch(f).then(function (r) { return r.arrayBuffer(); }).then(function (b) { return ctx.decodeAudioData(b); }).then(function (b) { kept[f] = b; }, function () {}); });
+  };
+  window.langtaSound = function (file, volume) {
+    if (!kept[file] || ctx.state !== 'running') return;
+    var s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = kept[file]; g.gain.value = volume; s.connect(g).connect(ctx.destination); s.start();
+  };
+  function play(e) { if (e) touched = true; if (!touched || langtaQuiet()) return; if (ctx && ctx.state === 'suspended') ctx.resume(); if (!on) return; if (a.src !== song) a.src = song; if (a.paused) a.play().catch(function () {}); }
+  window.langtaMusic = function (file, volume) {
+    a.volume = volume; on = !!file; if (!on) return a.pause();
+    song = new URL(file, document.baseURI).href; play();
+  };
+  ['pointerdown', 'pointerup', 'keydown'].forEach(function (e) { addEventListener(e, play, true); });
+  ['visibilitychange', 'langta-luot'].forEach(function (e) { addEventListener(e, function () { if (langtaQuiet()) a.pause(); else play(); }); });
+})();
+(function () {
+  var NAME = 'langta-godot.', here = {}, seen = {}; // what this page wrote; what it last found or left on the device
+  function box(f) { try { return f(localStorage); } catch (e) { return null; } }
+  function old() { return !!box(function (s) { return Object.keys(seen).some(function (k) { return s.getItem(NAME + k) !== seen[k]; }); }); }
+  window.langtaGuard.old = old;
+  window.langtaRead = function (k) { return k in here ? here[k] : box(function (s) { return (seen[k] = s.getItem(NAME + k)); }); };
+  window.langtaWrite = function (k, text) { here[k] = text; if (!old()) box(function (s) { s.setItem(NAME + k, text); seen[k] = text; }); };
+  window.langtaWipe = function (k) { delete here[k]; delete seen[k]; box(function (s) { s.removeItem(NAME + k); }); };
+})();</script><script src='camera.js'></script>
+	</head>
+	<body>
+		<canvas id="canvas">
+			Your browser does not support the canvas tag.
+		</canvas>
+
+		<noscript>
+			Your browser does not support JavaScript.
+		</noscript>
+
+		<div id="status">
+			<img id="status-splash" src="index.png" alt="">
+			<progress id="status-progress"></progress>
+			<div id="status-notice"></div>
+		</div>
+
+		<script src="index.js"></script>
+		<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":3822736,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
+const GODOT_THREADS_ENABLED = false;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const statusProgress = document.getElementById('status-progress');
+	const statusNotice = document.getElementById('status-notice');
+
+	let initializing = true;
+	let statusMode = '';
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			statusOverlay.remove();
+			initializing = false;
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		if (err instanceof Error) {
+			setStatusNotice(err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(err);
+		} else {
+			setStatusNotice('An unknown error occured');
+		}
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			// There's a chance that installing the service worker would fix the issue
+			Promise.race([
+				navigator.serviceWorker.getRegistration().then((registration) => {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker already exists.'));
+					}
+					return registration;
+				}).then(() => engine.installServiceWorker()),
+				// For some reason, `getRegistration()` can stall
+				new Promise((resolve) => {
+					setTimeout(() => resolve(), 2000);
+				}),
+			]).catch((err) => {
+				console.error('Error while registering service worker:', err);
+			}).then(() => {
+				window.location.reload();
+			});
+		} else {
+			// Display the message as usual
+			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+			displayFailureNotice(missingMsg + missing.join('\n'));
+		}
+	} else {
+		setStatusMode('progress');
+		engine.startGame({
+			'onProgress': function (current, total) {
+				if (current > 0 && total > 0) {
+					statusProgress.value = current;
+					statusProgress.max = total;
+				} else {
+					statusProgress.removeAttribute('value');
+					statusProgress.removeAttribute('max');
+				}
+			},
+		}).then(() => {
+			setStatusMode('hidden');
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
+</html>
+

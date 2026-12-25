@@ -18,7 +18,7 @@ async function village(level) {
     const P = WebGL2RenderingContext.prototype, n = (window.__n = { draws: 0, tris: 0, shaders: 0 }), link = P.linkProgram;
     const on = (f, tris) => { const o = P[f]; P[f] = function (...a) { n.draws++; n.tris += tris(a); if (!window.__swallow) return o.apply(this, a); }; };
     on('drawElements', (a) => a[1] / 3); on('drawArrays', (a) => a[2] / 3); on('drawElementsInstanced', (a) => a[1] / 3 * a[4]); on('drawArraysInstanced', (a) => a[2] / 3 * a[3]);
-    for (const f of ['clear', 'clearBufferfv']) { const o = P[f]; P[f] = function (...a) { if (!window.__swallow) return o.apply(this, a); }; }
+    for (const f of ['clear', 'clearBufferfv', 'blitFramebuffer']) { const o = P[f]; P[f] = function (...a) { if (!window.__swallow) return o.apply(this, a); }; }
     window.__press = 0; const add = EventTarget.prototype.addEventListener; // the game does its work for a press at once, before the next frame: it is part of that frame's wait
     EventTarget.prototype.addEventListener = function (type, f, ...o) { return add.call(this, type, /^(mouse|pointer|touch)/.test(type) && typeof f === 'function' ? function (e) { const t = __realNow(); try { return f.call(this, e); } finally { __press += __realNow() - t; } } : f, ...o); };
     P.linkProgram = function (...a) { n.shaders++; return link.apply(this, a); };

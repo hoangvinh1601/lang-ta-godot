@@ -174,13 +174,13 @@ func t_hát_đối_trả_lời_một_lần() -> void:
 
 func t_phím_Enter_nói_chuyện_phím_E_làm_việc_tại_chỗ() -> void:
 	var key := func(code: Key) -> void: var e := InputEventKey.new(); e.physical_keycode = code; e.pressed = true; Input.parse_input_event(e); await wait(0.1); e = e.duplicate(); e.pressed = false; Input.parse_input_event(e); await wait(0.1)
-	await open(); await spot("buffalo"); await key.call(KEY_ENTER); is_so(main.village_node.riding, true, "phím Enter khi chỉ có một việc"); await key.call(KEY_E); is_so(main.village_node.riding, false, "phím E xuống trâu")
+	await open(); await spot("buffalo"); await key.call(KEY_ENTER); is_so(main.village_node.riding, true, "phím Enter khi chỉ có một việc"); await key.call(KEY_F); is_so(main.village_node.riding, false, "phím F xuống trâu")
 	await beside("ti-lem"); await key.call(KEY_ENTER); await wait(1.5); is_so(texts().contains("Caro") and main.screen != null, true, "phím Enter nhận lời Tí Lém")
 
 func t_tên_phím_theo_tay_người_chơi() -> void:
 	var tell := func(e: InputEvent) -> void: e.pressed = true; Input.parse_input_event(e); await wait(0.05); e = e.duplicate(); e.pressed = false; Input.parse_input_event(e); await wait(0.05)
 	var finger := InputEventScreenTouch.new(); finger.position = Vector2(640, 700); var key := InputEventKey.new(); key.physical_keycode = KEY_K; var click := InputEventMouseButton.new(); click.button_index = MOUSE_BUTTON_LEFT; click.position = Vector2(640, 700)
-	await open(); await spot("fish-river"); await tell.call(key); is_so(has("Câu cá  (E)"), true, "dùng bàn phím"); await tell.call(click); is_so(has("(E)"), true, "bấm chuột vẫn là máy tính"); await tell.call(finger); is_so([has("Câu cá"), has("(E)")], [true, false], "chạm ngón tay")
+	await open(); await spot("fish-river"); await tell.call(key); is_so(has("Câu cá  (F)"), true, "dùng bàn phím"); await tell.call(click); is_so(has("(F)"), true, "bấm chuột vẫn là máy tính"); await tell.call(finger); is_so([has("Câu cá"), has("(F)")], [true, false], "chạm ngón tay")
 	main.pick.merge({"game": "caro", "style": "team", "teamSize": 2}, true); main.start(); await wait(0.1); is_so([has("Xô"), has("(F)")], [true, false], "sân Caro bằng ngón tay"); await tell.call(key); is_so(has("Xô (F)"), true, "quay lại bàn phím")
 
 func t_mở_trò_khi_đang_ở_trong_nhà() -> void:
@@ -209,6 +209,7 @@ func t_việc_tiếp_theo_theo_luật() -> void:
 func t_quà_và_chợ() -> void:
 	await open({"xu": 9, "bag": {"ca-ro": 1, "banh-bo": 1}}); await beside("ti-lem"); await press("Túi đồ"); await press("Tặng Tí Lém"); await press("Đóng")
 	await beside("co-lan"); await press("Cô Lan"); await wait(0.8); await press("Bán "); is_so(hud().life.xu > 9, true, "bán được"); await press("Mua %d xu" % main.village_node.data.ITEMS["ban-ghe"].price); is_so([saved().friends, saved().bag], [{"ti-lem": 1}, {"ban-ghe": 1}], "bạn và túi")
+	is_so(hud().panel.visible, true, "còn đứng ở chợ"); await beside("ti-lem"); await wait(0.2); is_so(hud().panel.visible, false, "đi xa thì bảng của chợ đóng")
 
 func t_rời_làng_thì_lời_mời_và_câu_cá_hết() -> void:
 	await open({"bag": {}}); await beside("ti-lem"); await press("Tí Lém"); await wait(0.3); await press("Cài đặt"); var on = main.screen; await wait(3.0); is_so(main.screen == on, true, "vẫn ở Cài đặt")

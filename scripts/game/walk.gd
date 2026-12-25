@@ -91,7 +91,7 @@ func _step(dt: float, t: float) -> String:
 	if me.hop and me.air == null and not me.swim and not me.ride: me.air = maxf(0.0, earth.y(me.x, me.z)); me.up = data.JUMP.up * (0.75 if me.wade else 1.0)
 	me.hop = false
 	me.x += (v.x + me.kx) * dt; me.z += (v.y + me.kz) * dt
-	me.kx *= maxf(0.0, 1.0 - dt * 5.0); me.kz *= maxf(0.0, 1.0 - dt * 5.0)
+	var drag := maxf(0.0, 1.0 - dt * (5.0 if me.air == null else 1.0)); me.kx *= drag; me.kz *= drag # feet on the ground stop you, air hardly does
 	_keep_ashore()
 	for c in solids_near(me.x, me.z):
 		if me.swim and c.get("kind") == "rail": continue # it is over your head

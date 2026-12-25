@@ -21,6 +21,7 @@
 {"name":"through the canal","x":-58.9,"z":-3,"sprint":false,"ride":false,"hop":false,"swim":false,"t":0,"mx":1,"mz":0,"frames":36,"dt":0.03333333333333333,"end":{"x":-55.54,"z":-3,"swim":false,"wade":false,"on":"bank","air":null,"hit":0}},
 {"name":"over the canal in a running jump","x":-58.9,"z":-3,"sprint":true,"ride":false,"hop":true,"swim":false,"t":0,"mx":1,"mz":0,"frames":36,"dt":0.03333333333333333,"end":{"x":-52.62,"z":-3,"swim":false,"wade":false,"on":"rice","air":null,"hit":0}},
 {"name":"over the plank","x":-58.9,"z":-6,"sprint":false,"ride":false,"hop":false,"swim":false,"t":0,"mx":1,"mz":0,"frames":36,"dt":0.03333333333333333,"end":{"x":-54.1,"z":-6,"swim":false,"wade":false,"on":"bank","air":null,"hit":0}},
+{"name":"a leap from a palm on the bank","x":45.437,"z":15.8182,"sprint":false,"ride":false,"hop":false,"swim":false,"air":4.7798,"up":3.2,"kx":-5,"t":0,"mx":0,"mz":0,"frames":60,"dt":0.03333333333333333,"end":{"x":41.1,"z":15.82,"swim":true,"wade":false,"on":"deep","air":null,"hit":0}},
 {"name":"among the vegetables","x":-13.6,"z":-5.7,"sprint":false,"ride":false,"hop":false,"swim":false,"t":0,"mx":0,"mz":1,"frames":18,"dt":0.03333333333333333,"end":{"x":-14.32,"z":-3.76,"swim":false,"wade":false,"on":"bed","air":null,"hit":0}},
 {"name":"a jump on the spot","x":0,"z":46,"sprint":false,"ride":false,"hop":true,"swim":false,"t":0,"mx":0,"mz":0,"frames":12,"dt":0.03333333333333333,"end":{"x":0,"z":46,"swim":false,"wade":false,"on":null,"air":0.95,"hit":0}}
 ]

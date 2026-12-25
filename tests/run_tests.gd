@@ -583,7 +583,7 @@ func test_page_carries_its_scripts() -> void:
 func test_walking_is_the_same_as_on_the_web() -> void:
 	var Walk := load("res://scripts/game/walk.gd"); var w = Walk.new(JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/village.json")))
 	for c in JSON.parse_string(FileAccess.get_file_as_string("res://tests/walk_cases.json")):
-		w.put(c.x, c.z); w.me.sprint = c.sprint; w.me.ride = c.ride; w.me.hop = c.hop; w.me.swim = c.swim; var hits := 0
+		w.put(c.x, c.z); w.me.sprint = c.sprint; w.me.ride = c.ride; w.me.hop = c.hop; w.me.swim = c.swim; w.me.merge({"air": c.get("air"), "up": c.get("up", 0.0), "kx": c.get("kx", 0.0)}, true); var hits := 0
 		for i in int(c.frames): if w.walk(c.mx, c.mz, c.dt, c.t + i * c.dt) != "": hits += 1
 		check(Vector2(w.me.x - c.end.x, w.me.z - c.end.z).length() < 0.05 and w.me.swim == c.end.swim and w.me.wade == c.end.wade and w.me.on == str(c.end.on if c.end.on else "") and absf((w.me.air if w.me.air != null else 0.0) - (c.end.air if c.end.air else 0.0)) < 0.02 and hits == int(c.end.hit), "%s: ends at %.2f, %.2f, the web at %.2f, %.2f" % [c.name, w.me.x, w.me.z, c.end.x, c.end.z])
 

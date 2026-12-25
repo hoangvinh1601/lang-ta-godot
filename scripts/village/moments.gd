@@ -110,7 +110,8 @@ func show_you(me: Dictionary, face: float, t: float, dt: float, going: bool, dow
 ## Villagers chat on their own and the loa xã makes announcements, so the village feels alive.
 func chatter(me: Dictionary, t: float) -> void:
 	var you := Vector2(me.x, me.z)
+	if folk.talking(): _chat = maxf(_chat, t + 1.0); _loa = maxf(_loa, t + 1.0); return # one voice at a time
 	if t > _chat:
 		var near: Array = data.NPCS.filter(func(n): return Walk.npc_pos(n, t).distance_to(you) < 30.0); _chat = t + data.REACT.TALK.pause[0] + randf() * data.REACT.TALK.pause[1]
-		if not near.is_empty(): var n: Dictionary = near.pick_random(); var line := react.chat(n, t); if line != "": folk.say(n.id, line, 3.5)
+		if not near.is_empty(): var n: Dictionary = near.pick_random(); var line := react.chat(n, t); if line != "": folk.say(n.id, line, 3.5); return
 	if t > _loa and Vector2(data.LOA.x, data.LOA.z).distance_to(you) < 45.0: folk.voice("loa", Vector3(data.LOA.x, 6.6, data.LOA.z), data.ANNOUNCEMENTS.pick_random(), 6.0); _loa = t + 22.0

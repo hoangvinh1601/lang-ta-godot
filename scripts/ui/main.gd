@@ -103,10 +103,10 @@ func _page(title: String, back: Callable, back_text := "‹ Về") -> VBoxContai
 
 ## All the games.
 func home() -> void:
-	var box := _page("Trò chơi trong làng", village, "‹ Về làng"); var grid := GridContainer.new(); grid.columns = 2; box.add_child(grid)
+	var box := _page("Trò chơi trong làng", village, "‹ Về làng"); var grid := GridContainer.new(); grid.columns = 2 if box.get_viewport_rect().size.aspect() < 1.0 else 3; box.add_child(grid)
 	for k in ["h_separation", "v_separation"]: grid.add_theme_constant_override(k, 12)
 	for id in Modes.GAMES:
-		var b := Style.button(Modes.GAMES[id].name, ways.bind(id)); b.custom_minimum_size.y = 84; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.add_theme_font_size_override("font_size", 24); grid.add_child(b)
+		var b := Style.button(Modes.GAMES[id].name, ways.bind(id)); b.custom_minimum_size.y = 112; b.icon = load("res://assets/icons/%s.svg" % id); b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP; b.add_theme_constant_override("icon_max_width", 56); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.add_theme_font_size_override("font_size", 21); grid.add_child(b)
 
 
 ## The ways to play a game: from the list, or because a villager asked you.

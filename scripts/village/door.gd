@@ -40,10 +40,12 @@ func settle(P: Dictionary) -> void: earth.settle(P)
 
 
 ## How the ground lies under a ring 1.4 m wide: how steeply it rises along x and z, and between them its height, so on a
-## flight of steps the ring lies on them and does not cut into them.
+## flight of steps the ring lies on them and does not cut into them. A slope is half way up at half the way; the edge of a floor is
+## not, and there it stays level.
 func lie(x: float, z: float) -> Vector3:
-	var e := ground(x + 0.7, z); var w := ground(x - 0.7, z); var s := ground(x, z + 0.7); var n := ground(x, z - 0.7); var dx := (e - w) / 1.4; var dz := (s - n) / 1.4
-	return Vector3(dx, maxf(ground(x, z), maxf(e + w, s + n) / 2) + 0.2 * Vector2(dx, dz).length(), dz)
+	var y := ground(x, z); var to := func(a: float, b: float) -> float: var far := ground(x + a, z + b); return far if absf(ground(x + a / 2, z + b / 2) - (y + far) / 2) < 0.12 else y
+	var e: float = to.call(0.7, 0.0); var w: float = to.call(-0.7, 0.0); var s: float = to.call(0.0, 0.7); var n: float = to.call(0.0, -0.7); var dx := (e - w) / 1.4; var dz := (s - n) / 1.4
+	return Vector3(dx, maxf(y, maxf(e + w, s + n) / 2) + 0.2 * Vector2(dx, dz).length(), dz)
 
 
 ## Will you be over a threshold just before it is dark?

@@ -5,6 +5,9 @@ const COL := {"house": "#b5651d", "dinh": "#c0392b", "school": "#e0a030", "chua"
 	"terrace": "#c9b800", "stage": "#9b59b6", "kiln": "#8e5a3a"}
 const LABELS := [["Đình làng", 0, -33], ["Làng Ta", 0, 30], ["Chùa Một Cột", 22, -47], ["Ruộng bậc thang", -78, 4]]
 
+const NUDGE := [Vector2(0, 0), Vector2(26, 0), Vector2(-26, 0), Vector2(0, -18), Vector2(26, -18), Vector2(-26, -18), Vector2(0, 18), Vector2(26, 18), Vector2(-26, 18), Vector2(0, -36), Vector2(26, -36), Vector2(-26, -36), Vector2(0, 36), Vector2(0, -54), Vector2(0, 54)]
+const Modes := preload("res://scripts/core/modes.gd")
+
 var view: Node3D # the village view: data, pos, face, npc bodies
 var big := false
 var land := Control.new()
@@ -53,7 +56,7 @@ func _land() -> void:
 	for p in d.PATCHES: # all the water you can fall into
 		if not d.SOIL[p.kind].get("water", false): continue
 		if p.has("r"): land.draw_circle(Vector2(X.call(p.x), X.call(p.z)), maxf(2, p.r * k), Color("#3fb8e6"))
-		else: var from: float = maxf(-R, p.z - p.hd); land.draw_rect(Rect2(X.call(p.x - p.hw), X.call(from), maxf(1.5, p.hw * 2 * k), (minf(R, p.z + p.hd) - from) * k), Color("#3fb8e6"))
+		else: var half := sqrt(maxf(0.0, R * R - pow(absf(p.x) + p.hw, 2))); var from: float = maxf(-half, p.z - p.hd); land.draw_rect(Rect2(X.call(p.x - p.hw), X.call(from), maxf(1.5, p.hw * 2 * k), (minf(half, p.z + p.hd) - from) * k), Color("#3fb8e6"))
 	for r in d.ROADS:
 		land.draw_line(Vector2(X.call(r[0]), X.call(r[1])), Vector2(X.call(r[2]), X.call(r[3])), Color("#e8c98e"), maxf(2, r[4] * k))
 	for p in d.PROPS:
@@ -73,10 +76,17 @@ func _draw() -> void:
 		draw_circle(Vector2(X.call(q.x), X.call(q.z)), (5.0 if big else 3.5) if game else 2.0, Color("#ffd54a") if game else Color.WHITE)
 	if big:
 		var f := get_theme_default_font()
-		for l in LABELS:
-			var at := Vector2(X.call(l[1]), X.call(l[2])); var w := f.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-			draw_rect(Rect2(at.x - w / 2 - 4, at.y - 12, w + 8, 16), Color(1, 1, 1, 0.85))
-			draw_string(f, Vector2(at.x - w / 2, at.y), l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#3b2412"))
+		var names := LABELS.duplicate(); var taken: Array[Rect2] = []
+		for p in d.PROPS: if p.kind == "sign": names.append([p.text.left(1) + p.text.substr(1).to_lower(), p.x, p.z + 5])
+		for e in view.folk.npcs: if e.n.has("game"): names.append(["%s: %s" % [e.n.name, Modes.GAMES[e.n.game].name], e.body.position.x, e.body.position.z - 4])
+		for l in names: # up, down or aside until it covers no other, and in from the round edge until all of it is on the map
+			var w := f.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 8
+			for by in NUDGE:
+				var y: float = X.call(l[2]) + by.y; var far := absf(y - 4 - n / 2) + 8; var room := sqrt(maxf(0.0, pow(n / 2 - 4, 2) - far * far)) - w / 2
+				if room < 0: continue
+				var box := Rect2(clampf(X.call(l[1]) + by.x, n / 2 - room, n / 2 + room) - w / 2, y - 12, w, 16)
+				if taken.any(func(o: Rect2): return o.intersects(box)): continue
+				taken.append(box); draw_rect(box, Color(1, 1, 1, 0.85)); draw_string(f, Vector2(box.position.x + 4, y), l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#3b2412")); break
 	for m in view.places.sent: # where you are sent: the same gem as over the place
 		var q: Vector2 = view.places.spot(m, view.t); var at := Vector2(X.call(q.x), X.call(q.y)); var r := 9.0 if big else 7.0
 		var gem := PackedVector2Array([at + Vector2(0, -r), at + Vector2(r * 0.75, 0), at + Vector2(0, r), at + Vector2(-r * 0.75, 0)])

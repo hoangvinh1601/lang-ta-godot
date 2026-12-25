@@ -245,6 +245,7 @@ func _process(raw_dt: float) -> void:
 	for k in [[KEY_A, Vector2.LEFT], [KEY_D, Vector2.RIGHT], [KEY_W, Vector2.UP], [KEY_S, Vector2.DOWN]]:
 		if Input.is_physical_key_pressed(k[0]):
 			input += k[1]
+	if awake: _turn_view((float(Input.is_physical_key_pressed(KEY_Q)) - float(Input.is_physical_key_pressed(KEY_E))) * dt * 2.2)
 	if stick and stick.value.length() > 0.1:
 		input = stick.value
 	input = input.limit_length(1.0) if awake else Vector2.ZERO
@@ -302,6 +303,9 @@ func _process(raw_dt: float) -> void:
 		var pace := vel.length(); var want := "jump" if up else "sit" if riding else action_anim if action_anim != "" else "jump" if flying else "swim" if swimming else "idle" if not moving else "sprint" if pace > 5.0 else "run"
 		Folk.Look.play(anim, want, 0.15, clampf(pace / Folk.RUN_CLIP_SPEED, 0.8, 3.0) if want == "run" else clampf(pace / 2.5, 0.8, 3.0) if want == "sprint" else 0.5 + pace * 0.35 if want == "swim" else 1.0) # legs keep pace with the ground, strokes with the water
 	folk.tick(t, dt, pos, _reach(), _room == null)
+	if not awake: # behind the title: slowly round over the village, as in the web build; plants are as fine as if you walked where the eye is
+		var a := t * 0.1; cam.position = Vector3(cos(a) * 46, 26, 10 + sin(a) * 46); cam.look_at(Vector3(0, 0, 4), Vector3.UP)
+		_surround(Vector3(cos(a) * 37, 0, 10 + sin(a) * 37), Vector3(0, 0, 4)); return
 	if first: # eyes at head height, looking where you face; roofs stay on (you may be indoors)
 		_show_world()
 		cam.position = player.position + Vector3(0, 1.1 if swimming else EYE + (0.6 if riding else 0.0), 0) # fixed to the eyes: easing here makes the view swim

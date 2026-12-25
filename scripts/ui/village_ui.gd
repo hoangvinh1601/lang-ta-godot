@@ -1,5 +1,5 @@
 extends Control
-## The village HUD: xu, the action button (E), bag and market, today's goals, talking to villagers.
+## The village HUD: xu, the action button (F), bag and market, today's goals, talking to villagers.
 ## Same rules as the web build's village screen, on the shared life save (scripts/game/life.gd).
 
 const Life := preload("res://scripts/game/life.gd")
@@ -17,12 +17,13 @@ var prefs: Node
 var life := {}
 var xu := Style.chip()
 var next := Style.chip("", 17) ## what to do next, under the buttons at the top
-var act: Button  ## for the place you are at (E)
+var act: Button  ## for the place you are at (F)
 var talk_btn: Button ## for the villager you are near, while your hands are free (space bar; E too when there is nothing else to do)
 var buttons := VBoxContainer.new() ## those two, one over the other
 var panel: Popup_
 var list: VBoxContainer
 var _npc := {}
+var _opened := Vector3.ZERO # where you stood when the panel opened
 var _target := {}
 var _tick := 0.0
 var _due := false # pressed in the middle of a jump: it is done when you have landed
@@ -42,9 +43,9 @@ func _ready() -> void:
 	act = Style.button("", do_act); act.add_theme_stylebox_override("normal", Style._box(Color("#bfe8a8"))); talk_btn = Style.button("", func(): talk(_npc), true)
 	for b in [act, talk_btn]: b.visible = false; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.custom_minimum_size.y = 58; buttons.add_child(b)
 	var moves := HBoxContainer.new(); moves.alignment = BoxContainer.ALIGNMENT_END; moves.add_theme_constant_override("separation", 10); moves.mouse_filter = Control.MOUSE_FILTER_IGNORE; buttons.add_child(moves) # run and jump, under the two
-	_race = Keys.tell(Style.button("", func(): view.race = _race.button_pressed), "Chạy (Shift)"); _race.toggle_mode = true; moves.add_child(_race)
-	var jump: Button = Keys.tell(Style.button("", func(): pass), "Nhảy (phím cách)"); jump.button_down.connect(view.hop); moves.add_child(jump)
-	for b in [_race, jump]: b.custom_minimum_size = Vector2(84, 58)
+	_race = Keys.tell(Style.button("", func(): view.race = _race.button_pressed), "Chạy\n(Shift)"); _race.toggle_mode = true; moves.add_child(_race)
+	var jump: Button = Keys.tell(Style.button("", func(): pass), "Nhảy\n(phím cách)"); jump.button_down.connect(view.hop); moves.add_child(jump)
+	for b in [_race, jump]: b.custom_minimum_size = Vector2(84, 58); b.add_theme_font_size_override("font_size", 17); b.add_theme_constant_override("line_spacing", -4)
 	panel = Popup_.new(560); panel.visible = false; add_child(panel); list = panel.box; panel.z_index = 6
 	resized.connect(_fit); _fit(); refresh()
 	view.act_dropped.connect(func(): view.folk.say("me", "Bỏ dở rồi, quay lại làm tiếp nha.", 2.5))
@@ -84,8 +85,8 @@ func after(name: String, secs: float, what: Callable) -> void: _soon[name] = [se
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not e.pressed or e.echo: return
 	if e.physical_keycode == KEY_SPACE: view.hop()
-	elif e.physical_keycode in [KEY_E, KEY_ENTER]: # E does what the place is for, Enter talks; each does the other when that is all there is
-		if act.visible and (e.physical_keycode == KEY_E or not talk_btn.visible): do_act()
+	elif e.physical_keycode in [KEY_F, KEY_ENTER]: # F does what the place is for, Enter talks; each does the other when that is all there is
+		if act.visible and (e.physical_keycode == KEY_F or not talk_btn.visible): do_act()
 		elif talk_btn.visible: talk(_npc)
 	elif e.physical_keycode == KEY_ESCAPE: panel.visible = false
 
@@ -118,10 +119,11 @@ func _process(dt: float) -> void:
 	for name in _soon.keys():
 		_soon[name][0] -= dt
 		if _soon[name][0] <= 0.0: var what: Callable = _soon[name][1]; _soon.erase(name); what.call()
-	_npc = view.near_npc(); talk_btn.visible = not _npc.is_empty() and view.act.is_empty()
+	_npc = view.near_npc(); if panel.visible and view.pos.distance_to(_opened) > 3.0: panel.visible = false # you walked off: no buying or giving from afar
+	talk_btn.visible = not _npc.is_empty() and view.act.is_empty()
 	if talk_btn.visible: talk_btn.text = _talk_label(_npc)
 	if not view.act.is_empty():
-		act.visible = true; act.text = Keys.words("Tụt xuống  (E)") if view.act.at.has("tree") else "%s… %ds" % [_doing, ceili(view.act.seconds - view.act.t)]; return
+		act.visible = true; act.text = Keys.words("Tụt xuống  (F)") if view.act.at.has("tree") else "%s… %ds" % [_doing, ceili(view.act.seconds - view.act.t)]; return
 	if is_instance_valid(_needle) and panel.visible: _swing = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 260.0); _needle.queue_redraw()
 	_target = _near()
 	act.visible = not _target.is_empty()
@@ -155,7 +157,7 @@ func _send() -> void:
 
 func _talk_label(n: Dictionary) -> String:
 	var a: Dictionary = view.folk.activity(n)
-	if a.busy: return "Đợi %s %s xong · %ds" % [n.name, n.activity.name, ceili(a.left)]
+	if a.busy: return "Đợi %s · %ds" % [n.name, ceili(a.left)]
 	return "Chơi %s với %s" % [Modes.GAMES[n.game].name, n.name] if n.get("game") else "Nói chuyện với %s" % n.name
 
 
@@ -163,34 +165,34 @@ func _label(t: Dictionary) -> String:
 	var D: Dictionary = view.data
 	if t.has("tree"):
 		var f := _fruit(t.tree); var w: float = 0.0 if f.is_empty() else Jobs._wait(life, f.id, Life.now(), 60.0)
-		return "Leo cây  (E)" if f.is_empty() else "Leo cây · xoài chín sau %ds  (E)" % ceili(w) if w > 0 else "Leo cây hái xoài  (E)"
+		return "Leo cây  (F)" if f.is_empty() else "Leo cây · xoài chín sau %ds  (F)" % ceili(w) if w > 0 else "Leo cây hái xoài  (F)"
 	if t.has("house"):
-		return "Giao báo  (E)"
-	if t.has("stand"): return "Đứng dậy  (E)"
-	if t.has("home"): return "Trang trí nhà  (E)"
-	if t.has("dismount"): return "Xuống trâu  (E)"
-	if t.has("use"): return "%s  (E)" % D.REACT.USES[t.use.kind].label
+		return "Giao báo  (F)"
+	if t.has("stand"): return "Đứng dậy  (F)"
+	if t.has("home"): return "Trang trí nhà  (F)"
+	if t.has("dismount"): return "Xuống trâu  (F)"
+	if t.has("use"): return "%s  (F)" % D.REACT.USES[t.use.kind].label
 	var sp: Dictionary = t.spot; var now := Life.now()
 	match sp.kind:
 		"plot":
 			var st := Life.plot_state(view.data, life, sp.id, now)
-			return {"empty": "Trồng rau", "growing": "Rau đang lớn · %ds" % ceili(st.get("left", 0)), "ripe": "Thu hoạch"}[st.stage] + "  (E)"
-		"fish": return "Câu cá  (E)"
+			return {"empty": "Trồng rau", "growing": "Rau đang lớn · %ds" % ceili(st.get("left", 0)), "ripe": "Thu hoạch"}[st.stage] + "  (F)"
+		"fish": return "Câu cá  (F)"
 		"pile", "big":
 			var w := Life.stone_wait(life, sp, now)
-			return ("Đã nhặt hòn này" if w == INF else "Sỏi mọc lại sau %ds" % ceili(w)) if w > 0 else ("Nhặt đá quan  (E)" if sp.kind == "big" else "Nhặt sỏi  (E)")
+			return ("Đã nhặt hòn này" if w == INF else "Sỏi mọc lại sau %ds" % ceili(w)) if w > 0 else ("Nhặt đá quan  (F)" if sp.kind == "big" else "Nhặt sỏi  (F)")
 		"plough", "transplant", "dance":
 			var w := Jobs.work_wait(D, life, sp, now)
-			return "Nghỉ tay · %ds" % ceili(w) if w > 0 else "%s · %d xu  (E)" % [D.WORK[sp.kind].name, D.WORK[sp.kind].xu]
-		"ride": return "Cưỡi trâu  (E)"
-		"paper": return ("Còn báo chưa giao" if life.route else "Nhận báo đi giao") + "  (E)"
-		"catch": return "Bắt cá bằng tay  (E)"
+			return "Nghỉ tay · %ds" % ceili(w) if w > 0 else "%s · %d xu  (F)" % [D.WORK[sp.kind].name, D.WORK[sp.kind].xu]
+		"ride": return "Cưỡi trâu  (F)"
+		"paper": return ("Còn báo chưa giao" if life.route else "Nhận báo đi giao") + "  (F)"
+		"catch": return "Bắt cá bằng tay  (F)"
 		"rent", "build":
 			match Jobs.house_at(D, life, sp.kind, now):
-				"yours": return "Nhà của bạn  (E)"
+				"yours": return "Nhà của bạn  (F)"
 				"building": return "Nhà đang xây · %ds" % ceili(Jobs.build_left(D, life, now))
 				"other": return "Bạn đã có nhà"
-			return ("Thuê nhà · %d xu" % D.RENT if sp.kind == "rent" else "Xây nhà · %d xu" % D.BUILD) + "  (E)"
+			return ("Thuê nhà · %d xu" % D.RENT if sp.kind == "rent" else "Xây nhà · %d xu" % D.BUILD) + "  (F)"
 	return str(D.SPOT_NAME.get(sp.kind, sp.kind))
 
 
@@ -310,7 +312,7 @@ func talk(n: Dictionary) -> void:
 
 # --- panels --------------------------------------------------------------------------------------
 func _open(title: String) -> void:
-	panel.clear(); list.add_child(Style.label(title, 24)); panel.visible = true
+	_opened = view.pos; panel.clear(); list.add_child(Style.label(title, 24)); panel.visible = true
 
 
 func _row(text: String, button := "", on := Callable()) -> void:
@@ -323,7 +325,7 @@ func _close_button() -> void:
 	panel.foot.add_child(Style.button("Đóng", func(): panel.visible = false, true))
 
 
-## The bag, opened beside someone (or no one): it stays with them, wherever you walk meanwhile.
+## The bag, opened beside someone (or no one). Walk off and it closes, as every panel here.
 func bag(near := {}) -> void:
 	var D: Dictionary = view.data
 	var market: bool = near.get("shop", false); var friend: Dictionary = near if not near.is_empty() and not market and not view.folk.activity(near).busy else {}
@@ -352,11 +354,14 @@ func bag(near := {}) -> void:
 func jobs() -> void:
 	_open("Việc hôm nay")
 	for g in Life.goals(view.data, life):
-		_row("%s%s · %d/%d" % ["✓ " if g.have >= g.need else "", g.text, g.have, g.need])
+		_line("%s%s" % ["✓ " if g.have >= g.need else "", g.text], "%d/%d · %d xu" % [g.have, g.need, view.data.GOAL_XU])
 	_row("Xong cả ba được thêm %d xu. Mai có việc mới." % view.data.GOAL_XU)
 	list.add_child(Style.label("Việc làng", 24))
-	for row in Todo.list(view.data): list.add_child(Style.label(row[0], 19)); var where := Style.label(row[1], 17); where.modulate.a = 0.75; list.add_child(where)
+	for row in Todo.list(view.data): _line(row[0], row[1])
 	_close_button()
+
+
+func _line(what: String, more: String) -> void: list.add_child(Style.label(what, 19)); var l := Style.label(more, 17); l.modulate.a = 0.75; list.add_child(l)
 
 
 func quiz(q: Dictionary, title: String, intro: String) -> void:

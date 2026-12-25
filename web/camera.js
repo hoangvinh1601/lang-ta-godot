@@ -209,10 +209,10 @@ const soilAt = (x, z, swim = false) => (swim || !floorAt(x, z) ? patchAt(x, z) :
 const level = (p) => (p ? p.y ?? SOIL[p.kind].y : 0);
 const groundY = (x, z, swim = false) => { const f = floorAt(x, z); return f && !swim ? f.y : level(patchAt(x, z)) - (f ? 0.75 : 0); }; // how high your feet are, everywhere; lower down when you dive under a floor
 // How the ground lies under a ring 1.4 m wide: its middle height and how steeply it rises along x and z, so on a flight of
-// steps the ring lies on them and does not cut into them
+// steps the ring lies on them and does not cut into them. A slope is half way up at half the way; the edge of a floor is not, and there it stays level.
 function groundLie(x, z) {
-  const R = 0.7, [e, w, s, n] = [groundY(x + R, z), groundY(x - R, z), groundY(x, z + R), groundY(x, z - R)], dx = (e - w) / (2 * R), dz = (s - n) / (2 * R);
-  return { y: Math.max(groundY(x, z), (e + w) / 2, (s + n) / 2) + 0.2 * Math.hypot(dx, dz), dx, dz };
+  const R = 0.7, y = groundY(x, z), to = (a, b) => { const far = groundY(x + a * R, z + b * R); return Math.abs(groundY(x + a * R / 2, z + b * R / 2) - (y + far) / 2) < 0.12 ? far : y; }, [e, w, s, n] = [to(1, 0), to(-1, 0), to(0, 1), to(0, -1)], dx = (e - w) / (2 * R), dz = (s - n) / (2 * R);
+  return { y: Math.max(y, (e + w) / 2, (s + n) / 2) + 0.2 * Math.hypot(dx, dz), dx, dz };
 }
 // the walled building the point is inside, if any (a little inside the walls)
 function insideOf(x, z) {
@@ -444,7 +444,7 @@ function stepPlayer(p, mx, mz, dt, t = 0) {
   const speed = topSpeed(p), into = (o) => { if (len > 0.3) q.hit = o; };
   if (p.hop && p.air == null && !p.swim && !p.ride) { q.air = Math.max(0, groundY(p.x, p.z)); q.up = JUMP.up * (p.wade ? 0.75 : 1); }
   q.x += (mx * speed + (q.kx || 0)) * dt; q.z += (mz * speed + (q.kz || 0)) * dt;
-  q.kx = (q.kx || 0) * Math.max(0, 1 - dt * 5); q.kz = (q.kz || 0) * Math.max(0, 1 - dt * 5);
+  const drag = Math.max(0, 1 - dt * (q.air == null ? 5 : 1)); q.kx = (q.kx || 0) * drag; q.kz = (q.kz || 0) * drag; // feet on the ground stop you, air hardly does
   const d0 = Math.hypot(q.x, q.z);
   if (d0 > RADIUS) { q.x *= RADIUS / d0; q.z *= RADIUS / d0; } // the shore first, so the bamboo ring can still push you off it
   for (const o of solidNear(q.x, q.z)) if (!(p.swim && o.kind === 'rail') && pushOut(q, o.x, o.z, o.r + (o.thin ? WALL_GAP : HAT))) into(o); // hat brim is ~1 wide, keep it clear of trunks; walls with doors only push the body

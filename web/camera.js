@@ -637,7 +637,7 @@ function spring(s, k, to, time, top, dt) {
 // out it starts afresh, in the dark. cast: those who perform with you, where their feet are; wide: the window's width by its height.
 function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9, room = null, cast = null, wide = 1.78 } = {}) {
   const first = c.d === undefined || c.room !== room; c.room = room;
-  if (first) Object.assign(c, { x: undefined, last: undefined, offV: 0, tiltV: 0, dV: 0, rush: 0, look: undefined, off: 0, tilt: VIEW.tilt, d: VIEW.d, real: VIEW.d, aim: [0, room ? ROOM.tilt : rest(doorway(p)), VIEW.d], score: 0, since: 0, sweep: 0, best: null, up: p.y, side: 0, sideFor: 9 });
+  if (first) Object.assign(c, { x: undefined, last: undefined, offV: 0, tiltV: 0, dV: 0, rush: 0, look: undefined, off: 0, tilt: VIEW.tilt, d: VIEW.d, real: VIEW.d, aim: [0, room ? ROOM.tilt : rest(doorway(p)), VIEW.d], score: 0, like: rest(doorway(p)), moved: false, since: 0, sweep: 0, best: null, up: p.y, side: 0, sideFor: 9 });
   c.up += (p.y - c.up) * Math.min(1, dt * 8); // a step up onto a floor is not a jump
   const here = { x: p.x, y: c.up, z: p.z }, at = c.at = c.room ? here : doorway(here), list = nearBy(at, c.room); c.look ??= VIEW.tilt;
   if (c.room) { c.aim = [0, ROOM.tilt, ROOM.d]; c.best = null; c.sweep = 0; c.score = 0; } else {
@@ -645,7 +645,8 @@ function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9, room = null, ca
     const go = Math.hypot(vel.x, vel.y || 0, vel.z) > 0.5 ? vel : { x: Math.sin(yaw) * 1.6, z: Math.cos(yaw) * 1.6 }, chest = { x: at.x, y: at.y + 1, z: at.z };
     const soon = [0.6, 1.2].map((t) => doorway({ x: at.x + go.x * t, y: at.y + (vel.y || 0) * t, z: at.z + go.z * t })).filter((q) => !list.some((S) => !S.thin && between(S, chest, { x: q.x, y: at.y + 1, z: q.z }, 0.25))); c.since += dt; c.sideFor += dt;
     const then = (k) => ({ x: at.x + vel.x * k * 0.8, y: at.y, z: at.z + vel.z * k * 0.8 }); // where you are when that much of a swing is done
-    const best = rest(at), judge = ([o, t, d], limit = Infinity) => { // limit: the best so far; what cannot beat it is not worked out. Starting afresh there is no way to go and nothing to pass
+    const best = rest(at); if (Math.abs(best - c.like) > 0.1) { c.like = best; c.moved = true; } // beside a house, or away from it again: the angle of before has no claim here
+    const judge = ([o, t, d], limit = Infinity) => { // limit: the best so far; what cannot beat it is not worked out. Starting afresh there is no way to go and nothing to pass
       const move = first ? 0 : Math.abs(o - c.aim[0]) * 0.22 + (Math.abs(o - c.aim[0]) > 0.7 ? 0.2 : 0) + (o * c.side < 0 ? (c.sideFor < 2.5 ? 1 : 0.3) : 0) + Math.abs(t - c.aim[1]) * 0.15, least = move + Math.abs(o) * 0.95 + Math.abs(t - best) * 0.9 + (1 - d / VIEW.d) * 0.9; if (least >= limit) return least;
       const now = cost(list, at, yaw + o, t, d, yaw, best) + (cast ? missing(list, cast, at, yaw + o, t, d, wide) : 0); if (now > 9) return now + 3; if (now + move >= limit) return now + move;
       let next = now; for (const q of soon) next = Math.max(next, cost(list, q, yaw + o, t, d, yaw, best)); if (next > 9) return next; // it would be lost in a moment: time to go before that happens
@@ -662,8 +663,8 @@ function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9, room = null, ca
       const k = judge(A, c.best?.[0]); if (!c.best || k < c.best[0]) c.best = [k, A];
     }
     if (c.sweep >= ANGLES.length) { // round done: change only for something clearly better, and not twice in a moment unless you are hidden
-      if (c.best && (first ? c.best[0] < c.score : c.score >= 10 ? c.best[0] < 9 || (c.best[0] < c.score - 1.5 && c.since > 0.7) : c.best[0] < c.score - 0.16 && c.since > 0.8)) { c.aim = c.best[1]; c.since = 0; const side = Math.sign(c.aim[0]); if (side && side !== c.side) { c.side = side; c.sideFor = 0; } }
-      c.sweep = 0;
+      if (c.best && (first ? c.best[0] < c.score : c.score >= 10 ? c.best[0] < 9 || (c.best[0] < c.score - 1.5 && c.since > 0.7) : c.best[0] < c.score - (c.moved ? 0.04 : 0.16) && c.since > 0.8)) { c.aim = c.best[1]; c.since = 0; const side = Math.sign(c.aim[0]); if (side && side !== c.side) { c.side = side; c.sideFor = 0; } }
+      c.sweep = 0; if (!hand && c.since > 0.8) c.moved = false;
     }
   }
   if (c.score >= 10 || c.close) c.rush = 0.6; else c.rush = Math.max(0, (c.rush || 0) - dt);

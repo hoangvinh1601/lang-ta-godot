@@ -76,17 +76,17 @@ func _draw() -> void:
 		draw_circle(Vector2(X.call(q.x), X.call(q.z)), (5.0 if big else 3.5) if game else 2.0, Color("#ffd54a") if game else Color.WHITE)
 	if big:
 		var f := get_theme_default_font()
-		var names := LABELS.duplicate(); var taken: Array[Rect2] = []
+		var em := clampi(int(n / 32), 12, 17); var names := LABELS.duplicate(); var taken: Array[Rect2] = []
 		for p in d.PROPS: if p.kind == "sign": names.append([p.text.left(1) + p.text.substr(1).to_lower(), p.x, p.z + 5])
 		for e in view.folk.npcs: if e.n.has("game"): names.append(["%s: %s" % [e.n.name, Modes.GAMES[e.n.game].name], e.body.position.x, e.body.position.z - 4])
 		for l in names: # up, down or aside until it covers no other, and in from the round edge until all of it is on the map
-			var w := f.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 8
+			var w := f.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, em).x + 8
 			for by in NUDGE:
-				var y: float = X.call(l[2]) + by.y; var far := absf(y - 4 - n / 2) + 8; var room := sqrt(maxf(0.0, pow(n / 2 - 4, 2) - far * far)) - w / 2
+				var y: float = X.call(l[2]) + by.y; var far := absf(y - 4 - n / 2) + em * 0.62; var room := sqrt(maxf(0.0, pow(n / 2 - 4, 2) - far * far)) - w / 2
 				if room < 0: continue
-				var box := Rect2(clampf(X.call(l[1]) + by.x, n / 2 - room, n / 2 + room) - w / 2, y - 12, w, 16)
+				var box := Rect2(clampf(X.call(l[1]) + by.x, n / 2 - room, n / 2 + room) - w / 2, y - em + 1, w, em + 3)
 				if taken.any(func(o: Rect2): return o.intersects(box)): continue
-				taken.append(box); draw_rect(box, Color(1, 1, 1, 0.85)); draw_string(f, Vector2(box.position.x + 4, y), l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#3b2412")); break
+				taken.append(box); draw_rect(box, Color(1, 1, 1, 0.85)); draw_string(f, Vector2(box.position.x + 4, y), l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, em, Color("#3b2412")); break
 	for m in view.places.sent: # where you are sent: the same gem as over the place
 		var q: Vector2 = view.places.spot(m, view.t); var at := Vector2(X.call(q.x), X.call(q.y)); var r := 9.0 if big else 7.0
 		var gem := PackedVector2Array([at + Vector2(0, -r), at + Vector2(r * 0.75, 0), at + Vector2(0, r), at + Vector2(-r * 0.75, 0)])

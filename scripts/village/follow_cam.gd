@@ -24,6 +24,7 @@ var spot := Vector3.ZERO      # where the camera stands
 var look := Vector3.ZERO      # what it looks at
 var off := 0.0                # how far it has turned from the direction you chose
 var _like := 0.6 # the tilt it likes best where you are
+var _was := 0.6; var _moved := false # and where it last settled; beside a house, or away from it again: the angle of before has no claim here
 var cast: Array = []         # where those stand who perform with you (ACTS in village.json)
 var wide := 1.78              # the window's width by its height
 var close := false            # right at your head: do not draw you
@@ -245,7 +246,7 @@ func follow(p: Vector3, yaw: float, dt: float, vel := Vector3.ZERO, held := 9.0,
 	if room != into: reset(); room = into
 	var first := _d < 0.0; _hits = 0
 	if first:
-		off = 0.0; _tilt = VIEW.tilt; _d = VIEW.d; _real = VIEW.d; _aim = [0.0, ROOM.tilt if into >= 0 else _rest(_doorway(p)), VIEW.d]; _score = 0.0; _since = 0.0; _sweep = 0; _best = null; _up = p.y; _side = 0.0; _side_for = 9.0
+		off = 0.0; _tilt = VIEW.tilt; _d = VIEW.d; _real = VIEW.d; _aim = [0.0, ROOM.tilt if into >= 0 else _rest(_doorway(p)), VIEW.d]; _score = 0.0; _was = _rest(_doorway(p)); _moved = false; _since = 0.0; _sweep = 0; _best = null; _up = p.y; _side = 0.0; _side_for = 9.0
 		spot = Vector3(NAN, NAN, NAN)
 	_up += (p.y - _up) * minf(1.0, dt * 8.0)
 	var at := _doorway(Vector3(p.x, _up, p.z)) if room < 0 else Vector3(p.x, _up, p.z); var list := _near(at)
@@ -258,6 +259,7 @@ func follow(p: Vector3, yaw: float, dt: float, vel := Vector3.ZERO, held := 9.0,
 				if not S.thin and _between(S, at + Vector3.UP, Vector3(q.x, at.y + 1.0, q.z), 0.25): free = false; break
 			if free: soon.append(q)
 		_since += dt; _side_for += dt; _like = _rest(at)
+		if absf(_like - _was) > 0.1: _was = _like; _moved = true
 		var turned := _last != INF and absf(yaw - _last) > 1e-4; var hand := turned or held < (0.25 if _score >= 10.0 else 0.9); _last = yaw
 		if hand: off *= exp(-dt * 5.0); _aim = [0.0, _aim[1], _aim[2]]; _best = null; _sweep = 0
 		var n := _angles.size() if first else (26 if _score >= 10.0 else 13)
@@ -268,10 +270,10 @@ func follow(p: Vector3, yaw: float, dt: float, vel := Vector3.ZERO, held := 9.0,
 			var k := _judge(A, _best[0] if _best else INF, list, at, soon, yaw, vel, first)
 			if _best == null or k < _best[0]: _best = [k, A]
 		if _sweep >= _angles.size():
-			if _best and (_best[0] < _score if first else (_best[0] < 9.0 or (_best[0] < _score - 1.5 and _since > 0.7)) if _score >= 10.0 else _best[0] < _score - 0.16 and _since > 0.8):
+			if _best and (_best[0] < _score if first else (_best[0] < 9.0 or (_best[0] < _score - 1.5 and _since > 0.7)) if _score >= 10.0 else _best[0] < _score - (0.04 if _moved else 0.16) and _since > 0.8):
 				_aim = _best[1]; _since = 0.0; var s := signf(_aim[0])
 				if s != 0.0 and s != _side: _side = s; _side_for = 0.0
-			_sweep = 0
+			_sweep = 0; if not hand and _since > 0.8: _moved = false
 	_rush = 0.6 if _score >= 10.0 or close else maxf(0.0, _rush - dt)
 	var hurry := 0.26 if _rush > 0.0 else 0.55
 	if first: off = _aim[0]; _tilt = _aim[1]; _d = _aim[2]

@@ -601,7 +601,7 @@ const through = (yaw, tilt, a, b) => { // the direction in which the camera sees
 // How much of the picture is taken by solid things right in front of the lens, 0 to 1
 function crowded(c, p, list = nearBy(p, c.room), far = 4, part = 0.7) {
   let n = 0; for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) { const r = through(c.yaw, c.look, i / 6 - 0.5, j / 6 - 0.5); if (list.some((S) => hit(S, c, r, 0) < Math.min(far, c.real * part))) n++; } return n / 49; }
-function cost(list, p, yaw, tilt, d, base, best = rest(p)) {
+function cost(list, p, yaw, tilt, d, base, best = rest(p), post = 1) { // post: what a thin trunk before you counts for, less where you only may get to
   const c = spot(p, yaw, tilt, d), side = { x: Math.cos(yaw), z: -Math.sin(yaw) };
   let hidden = 0, crossed = 0;
   for (const [y, w] of BODY) { const o = { x: p.x + side.x * w, y: p.y + y, z: p.z + side.z * w }; let solid = false; for (const S of list) if (!(S.thin ? crossed > 2 : solid) && between(S, o, c, S.thin ? 0.2 : 0.12)) { if (S.thin) crossed++; else solid = true; } if (solid) hidden++; }
@@ -611,7 +611,7 @@ function cost(list, p, yaw, tilt, d, base, best = rest(p)) {
   for (const [a, b] of RAYS) { const r = through(yaw, tilt, a, b); const flat = r.x * r.x + r.z * r.z; let t = Infinity; for (const S of list) { const side = r.x * (S.z - c.z) - r.z * (S.x - c.x); if (side * side > S.r * S.r * flat) continue; t = Math.min(t, hit(S, c, r, 0)); if (t < 4) break; } if (t < d - 0.8) full += (b < 0 ? 0.6 : 1) * (t < 4 ? 4 : 1); } // right under the lens is worst
   let trunk = 0; // a trunk right by the lens looks like a wall (it counts by how wide it looks), worst in the middle of the picture
   for (const S of list) if (S.thin && c.y < S.y1) { const x = S.x - c.x, z = S.z - c.z, n = Math.hypot(x, z), mid = (x * Math.sin(yaw) + z * Math.cos(yaw)) / n; if (n < 4.5 && mid > 0.6) trunk += Math.min(2, 2.4 / n - 0.53) * (mid > 0.88 ? 1.3 : 0.6); }
-  return trunk + full * 0.4 + crossed + Math.abs(yaw - base) * 0.95 + Math.abs(tilt - best) * 0.9 + (1 - d / VIEW.d) * 0.9;
+  return trunk + full * 0.4 + crossed * post + Math.abs(yaw - base) * 0.95 + Math.abs(tilt - best) * 0.9 + (1 - d / VIEW.d) * 0.9;
 }
 // How much of the others who perform with you is missing: behind a roof, behind you, or past the side of the picture.
 const TALL = 1.75, HALF = 0.7; // a head, and half a hat with its room
@@ -653,7 +653,7 @@ function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9, room = null, ca
     const judge = ([o, t, d], limit = Infinity) => { // limit: the best so far; what cannot beat it is not worked out. Starting afresh there is no way to go and nothing to pass
       const turn = Math.abs(nearest(o, c.aim[0]) - c.aim[0]), move = first ? 0 : turn * 0.22 + (turn > 0.7 ? 0.2 : 0) + (o * c.side < 0 ? (c.sideFor < 2.5 ? 1 : 0.3) : 0) + Math.abs(t - c.aim[1]) * 0.15, least = move + Math.abs(o) * 0.95 + Math.abs(t - best) * 0.9 + (1 - d / VIEW.d) * 0.9; if (least >= limit) return least;
       const now = cost(list, at, yaw + o, t, d, yaw, best) + (cast ? missing(list, cast, at, yaw + o, t, d, wide) : 0); if (now > 9) return now + 3; if (now + move >= limit) return now + move;
-      let next = now; for (const [q, near] of soon) next = Math.max(next, cost(near, q, yaw + o, t, d, yaw, best)); if (next > 9) return next; // it would be lost in a moment: time to go before that happens
+      let next = now; for (const [q, near] of soon) next = Math.max(next, cost(near, q, yaw + o, t, d, yaw, best, 0.4)); if (next > 9) return next; // it would be lost in a moment: time to go before that happens
       const way = first || o === c.aim[0] ? 0 : [0.35, 0.7].reduce((n, k) => n + (blocked(list, spot(then(k), yaw + c.off + (nearest(o, c.off) - c.off) * k, c.tilt + (t - c.tilt) * Math.min(1, k * 1.8), Math.max(2.5, c.d + (d - c.d) * k)), then(k)) ? 0.6 : 0), 0); // on the way there, while you walk on, it would run into something
       const to = spot(at, yaw + o, t, d), ex = to.x - c.x, ez = to.z - c.z, e2 = ex * ex + ez * ez; let brush = 0; // and it does not pass through a trunk to get there
       if (!first && e2 > 0.3) for (const S of list) if (S.thin) { const k = Math.max(0, Math.min(1, ((S.x - c.x) * ex + (S.z - c.z) * ez) / e2)); if (Math.hypot(c.x + ex * k - S.x, c.z + ez * k - S.z) < 0.6) brush = 0.8; }

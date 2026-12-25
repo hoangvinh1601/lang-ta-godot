@@ -160,7 +160,7 @@ func _doorway(p: Vector3) -> Vector3:
 
 
 ## How bad the view from this angle is. 0: the usual place with nothing near; 10 or more: you are hidden or the camera is in something.
-func cost(near: Array[Solid], p: Vector3, yaw: float, tilt: float, d: float, base: float, best: float) -> float:
+func cost(near: Array[Solid], p: Vector3, yaw: float, tilt: float, d: float, base: float, best: float, post := 1.0) -> float: # post: what a thin trunk before you counts for, less where you only may get to
 	var c := _spot(p, yaw, tilt, d); var sx := cos(yaw); var sz := -sin(yaw); var hidden := 0; var crossed := 0
 	var list: Array[Solid] = [] # only what can stand in the picture nearer than you: one short sum each, in place of fifteen long ones
 	for S in near:
@@ -190,7 +190,7 @@ func cost(near: Array[Solid], p: Vector3, yaw: float, tilt: float, d: float, bas
 		if S.thin and c.y < S.y1:
 			var x := S.x - c.x; var z := S.z - c.z; var n := sqrt(x * x + z * z); var mid := (x * sin(yaw) + z * cos(yaw)) / n
 			if n < 4.5 and mid > 0.6: trunk += minf(2.0, 2.4 / n - 0.53) * (1.3 if mid > 0.88 else 0.6)
-	return trunk + full * 0.4 + crossed + absf(yaw - base) * 0.95 + absf(tilt - best) * 0.9 + (1.0 - d / VIEW.d) * 0.9
+	return trunk + full * 0.4 + crossed * post + absf(yaw - base) * 0.95 + absf(tilt - best) * 0.9 + (1.0 - d / VIEW.d) * 0.9
 
 
 ## How much of the others who perform with you is missing: behind a roof, behind you, or past the side of the picture.
@@ -234,7 +234,7 @@ func _judge(A: Array, limit: float, list: Array[Solid], at: Vector3, soon: Array
 	if now > 9.0: return now + 3.0
 	if now + move >= limit: return now + move
 	var next := now
-	for q in soon: next = maxf(next, cost(q[1], q[0], yaw + o, t, d, yaw, _like))
+	for q in soon: next = maxf(next, cost(q[1], q[0], yaw + o, t, d, yaw, _like, 0.4))
 	if next > 9.0: return next
 	var way := 0.0
 	if o != _aim[0] and not first:

@@ -1,8 +1,6 @@
 // What the clay shaders share: the wind and the light.
 const vec3 SUN = vec3(0.4867, 0.8111, 0.3244);            // towards the sun
-// linear light, divided by pi as three.js does: the web build's sky 2.15, ground and sun 2.0
-const vec3 SKY = vec3(0.6844, 0.6191, 0.5205), GROUND = vec3(0.5205, 0.4270, 0.2275), SUNLIGHT = vec3(0.6366, 0.5137, 0.3514);
-const vec3 HAZE = vec3(0.8796, 0.8228, 0.6308);
+#include "res://assets/shaders/palette.gdshaderinc"
 uniform vec4 shade_x; uniform vec4 shade_y; uniform vec4 shade_z; // a place in the world -> its place in the shade picture
 
 // COLOR.a: how far the wind moves it (0 to 0.49), and from a half on the same for what is low and soft (tools/export-world.mjs).

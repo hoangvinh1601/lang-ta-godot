@@ -190,7 +190,7 @@ const field = (() => { // paddies between earth banks (bờ ruộng), ripe gold 
   return out;
 })();
 const PATCHES = [
-  ...field, ...[-1, 1].map((k) => ({ kind: 'bank', x: (RIVER.x0 + RIVER.x1) / 2 + k * 3.4, z: 0, hw: 0.45, hd: LAND, y: 0.11, c: 0xd9c08a })),
+  ...field, ...[-1, 1].map((k) => ({ kind: 'bank', x: (RIVER.x0 + RIVER.x1) / 2 + k * 3.4, z: 0, hw: 0.45, hd: LAND, y: 0.11, c: 0xf3dfae })),
   { kind: 'deep', x: (RIVER.x0 + RIVER.x1) / 2, z: 0, hw: (RIVER.x1 - RIVER.x0) / 2, hd: LAND },
   ...PROPS.filter((p) => p.water).map((p) => ({ kind: 'shallow', x: p.x, z: p.z, r: p.water, rim: 0.8 })), ...PROPS.filter((p) => p.kind === 'chua').map((p) => ({ kind: 'shallow', x: p.x, z: p.z, r: 4.6, rim: 0.9 })),
   ...PROPS.filter((p) => p.kind === 'house').map((p) => ({ kind: 'bed', ...world(p, bedSide(p) * 4.8, 4.9), hw: 1.15, hd: 1.6, rot: p.rot, c: 0x8f6242, of: PROPS.indexOf(p) })),

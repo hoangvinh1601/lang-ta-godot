@@ -23,7 +23,7 @@ func _waters() -> void:
 		if not data.SOIL[p.kind].get("water", false): continue
 		if p.has("r"): _water(Vector2.ONE * p.r * 2.0, Vector3(p.x, 0.06, p.z), Vector2.ZERO, true)
 		else: _water(Vector2(p.hw, p.hd) * 2.0, Vector3(p.x, 0.05, p.z), Vector2(0, 0.3 if p.kind == "deep" else 0.25))
-	var sea := PlaneMesh.new(); sea.size = Vector2(600, 600); var s := world.group([[world.shape(sea, "#2fa8dc"), Transform3D(Basis(), Vector3(0, -0.7, 0))]]); s.material_override = world.land; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(s)
+	var sea := PlaneMesh.new(); sea.size = Vector2(600, 600); var s := world.group([[world.shape(sea, "#35addd"), Transform3D(Basis(), Vector3(0, -0.7, 0))]]); s.material_override = world.land; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(s)
 
 
 var _water_mats := {}

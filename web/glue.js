@@ -3,10 +3,10 @@
 // and it made the canvas and every full-screen picture again, twice in every frame. (Later Godot versions round it.)
 (function () {
   function fit() {
-    var c = document.querySelector('canvas'), w = Math.floor(innerWidth * devicePixelRatio), h = Math.floor(innerHeight * devicePixelRatio);
+    var c = document.querySelector('canvas'), w = Math.ceil(innerWidth * devicePixelRatio), h = Math.ceil(innerHeight * devicePixelRatio);
     if (c.width !== w) c.width = w;
     if (c.height !== h) c.height = h;
-    c.style.width = innerWidth + 'px'; c.style.height = innerHeight + 'px';
+    c.style.width = w / devicePixelRatio + 'px'; c.style.height = h / devicePixelRatio + 'px'; // whole pixels of the screen, or at 125% each is a mix of two of ours
   }
   document.addEventListener('DOMContentLoaded', fit); addEventListener('resize', fit);
 })();

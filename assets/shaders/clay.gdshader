@@ -39,5 +39,5 @@ void fragment() {
 	vec3 light = mix(GROUND, SKY, n.y * 0.5 + 0.5) + SUNLIGHT * sun;
 	float turn = 1.0 - max(dot(n, normalize(CAMERA_POSITION_WORLD - world)), 0.0);
 	vec3 c = paint * (light + rim * (0.05 + 0.2 * turn * turn * turn));
-	ALBEDO = screen(mix(c, HAZE, clamp((-VERTEX.z - 55.0) / 95.0, 0.0, 1.0)));
+	ALBEDO = screen(mix(c, HAZE, smoothstep(HAZE_FROM, HAZE_TO, -VERTEX.z)));
 }

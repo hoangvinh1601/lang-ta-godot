@@ -21,9 +21,9 @@ static func pose(A: Dictionary, at: Dictionary, t: float) -> Dictionary:
 	return {"x": at.x + s * f[0] + c * f[1], "z": at.z + c * f[0] - s * f[1], "face": at.rot + f[2], "up": up}
 
 
-## How fast it takes you along just now, for the camera, in m/s.
+## How far it takes you in the next second, for the camera, which looks ahead.
 static func pace(A: Dictionary, at: Dictionary, t: float) -> Vector3:
-	var a := pose(A, at, t); var b := pose(A, at, t + 0.2); return Vector3(b.x - a.x, b.up - a.up, b.z - a.z) * 5.0
+	var a := pose(A, at, t); var b := pose(A, at, t + 1.0); return Vector3(b.x - a.x, b.up - a.up, b.z - a.z)
 
 
 ## A place d metres along the furrows: straight, a half circle to the left, straight back, and round again.

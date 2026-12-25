@@ -29,10 +29,10 @@ func tell(what: String) -> void:
 ## Over a place in the village, whole: it slides back in at the sides of the window and below what lies at its top (covered).
 ## call: from out of the picture: it stays at the edge on that side.
 func over(cam: Camera3D, at: Vector3, window: Vector2, covered: Array, call := false) -> void:
-	var p := cam.unproject_position(at)
-	if call: p = Vector2(0.0 if cam.to_local(at).x < 0.0 else window.x, window.y * 0.33)
-	visible = call or not cam.is_position_behind(at) and p.x > -window.x * 0.05 and p.x < window.x * 1.05 and p.y < window.y
+	var p := cam.unproject_position(at); var seen := not cam.is_position_behind(at) and p.x > -window.x * 0.05 and p.x < window.x * 1.05 and p.y < window.y
+	visible = seen or call
 	if not visible: return
+	if not seen: p = Vector2(0.0 if cam.to_local(at).x < 0.0 else window.x, window.y * 0.33)
 	var to := Vector2(clampf(p.x - size.x / 2.0, 8.0, maxf(8.0, window.x - size.x - 8.0)), maxf(8.0, p.y - size.y))
 	for c: Rect2 in covered: if c.position.y < window.y * 0.3 and to.x + size.x > c.position.x and to.x < c.end.x: to.y = maxf(to.y, c.end.y + 6.0)
 	position = to

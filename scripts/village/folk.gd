@@ -129,7 +129,7 @@ func talking() -> bool: return _said.values().any(func(w): return t <= w.until)
 
 
 ## Words of somebody you do not see (indoors, an animal, the loudspeaker), at a place. key: whose.
-## call: from out of the picture: the words stay at its edge, on that side.
+## call: while that place is out of the picture the words stay at its edge, on that side.
 func voice(key: String, at: Vector3, text: String, secs: float, call := false) -> void: _speak(key, null, at, text, secs, call)
 
 

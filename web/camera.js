@@ -583,16 +583,19 @@ const between = (S, a, b, m) => { const x = b.x - a.x, y = b.y - a.y, z = b.z - 
 const inside = (S, c, m) => (S.h ? S.h.every(([x, y, z, k]) => x * c.x + y * c.y + z * c.z - k < m) : Math.hypot(c.x - S.x, c.z - S.z) < S.r + m && c.y > S.y0 - m && c.y < S.y1 + m);
 const BODY = [[1.75, 0], [0.95, 0.38], [0.95, -0.38], [0.2, 0]]; // what must be seen of you: [height, to the side] of hat, both arms, feet
 const spot = (p, yaw, tilt, d) => ({ x: p.x - Math.sin(yaw) * Math.cos(tilt) * d, y: p.y + VIEW.eye + Math.sin(tilt) * d, z: p.z - Math.cos(yaw) * Math.cos(tilt) * d });
-const nearBy = (p, room) => (room ? [] : SOLIDS.filter((S) => (S.x - p.x) ** 2 + (S.z - p.z) ** 2 < (VIEW.d + S.r + 2) ** 2 && !(S.y1 && !S.thin && Math.hypot(S.x - p.x, S.z - p.z) < S.r && p.y + 1 > S.y0 && p.y + 1 < S.y1))); // in a room there is nothing but the room; leaves you stand among are no wall
+const within = (p, room) => (room ? [] : SOLIDS.filter((S) => (S.x - p.x) ** 2 + (S.z - p.z) ** 2 < (VIEW.d + S.r + 2) ** 2)); // near enough to matter; in a room there is nothing but the room
+// Of a clump you stand among only its heart is a wall, as far as you are from it: the camera stays on your side of it.
+const among = (list, p) => list.map((S) => { if (!S.y1 || S.thin || p.y + 1 < S.y0 || p.y + 1 > S.y1) return S; const n = Math.hypot(S.x - p.x, S.z - p.z); return n < S.r + 0.1 ? { ...S, r: Math.max(0.1, n - 0.3) } : S; });
+const nearBy = (p, room) => among(within(p, room), p);
 // In a doorway you are seen through it, though the camera's simple house has none: it takes you as standing just in front.
 const doorway = (p) => { for (const P of PROPS) { const W = WALLED[P.kind]; if (!W || Math.abs(p.x - P.x) > 7 || Math.abs(p.z - P.z) > 7) continue; const c = Math.cos(P.rot || 0), s = Math.sin(P.rot || 0), dx = p.x - P.x, dz = p.z - P.z, z = dx * s + dz * c, over = W.d / 2 + 0.32 - z; if (over > 0 && over < W.d && Math.abs(dx * c - dz * s) < W.door / 2 + 0.3) return { x: p.x + s * over, y: p.y, z: p.z + c * over }; } return p; };
 
-// The tilt it likes best here: beside a house, before or behind it, a lower one, or half the picture is roof; from lower down you see its walls.
-const rest = (p) => { for (const P of PROPS) { const W = WALLED[P.kind]; if (!W || Math.abs(p.x - P.x) > 11 || Math.abs(p.z - P.z) > 11) continue; const c = Math.cos(P.rot || 0), s = Math.sin(P.rot || 0), dx = p.x - P.x, dz = p.z - P.z, z = Math.abs(dx * s + dz * c) - W.d / 2; if (z > 0 && z < 6 && Math.abs(dx * c - dz * s) < W.w / 2 - 1) return VIEW.tilt - 0.36 * Math.min(1, (6 - z) / 4); } return VIEW.tilt; };
+// The tilt it likes best here: round a house, on any side of it, a lower one, or half the picture is roof; from lower down you see its walls.
+const rest = (p) => { for (const P of PROPS) { const W = WALLED[P.kind]; if (!W || Math.abs(p.x - P.x) > 11 || Math.abs(p.z - P.z) > 11) continue; const c = Math.cos(P.rot || 0), s = Math.sin(P.rot || 0), dx = p.x - P.x, dz = p.z - P.z, off = Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - W.w / 2), Math.max(0, Math.abs(dx * s + dz * c) - W.d / 2)); if (off > 0 && off < 6) return VIEW.tilt - 0.36 * Math.min(1, (6 - off) / 4); } return VIEW.tilt; };
 
 // How bad the view from this angle is. 0: the usual place with nothing near; 10 or more: you are hidden or the camera is in something.
 const RAYS = []; // across the picture, for "something large hangs in front": [to the side, up] at the edges and corners
-for (const x of [-0.45, 0, 0.45]) for (const y of [-0.49, -0.3, 0, 0.38]) if (x || y) RAYS.push([x, y]);
+for (const x of [-0.45, -0.25, 0, 0.25, 0.45]) for (const y of [-0.49, -0.3, 0, 0.38]) if (x || y) RAYS.push([x, y]);
 const through = (yaw, tilt, a, b) => { // the direction in which the camera sees the point (a, b) of the picture, -0.5 to 0.5 from its middle
   const k = 0.932, sy = Math.sin(yaw), cy = Math.cos(yaw), st = Math.sin(tilt), ct = Math.cos(tilt), x = sy * ct - cy * a * k * 1.78 + sy * st * b * k, y = -st + ct * b * k, z = cy * ct + sy * a * k * 1.78 + cy * st * b * k, n = Math.hypot(x, y, z); return { x: x / n, y: y / n, z: z / n }; };
 // How much of the picture is taken by solid things right in front of the lens, 0 to 1
@@ -608,7 +611,7 @@ function cost(list, p, yaw, tilt, d, base, best = rest(p)) {
   for (const [a, b] of RAYS) { const r = through(yaw, tilt, a, b); let t = Infinity; for (const S of list) t = Math.min(t, hit(S, c, r, 0)); if (t < d - 0.8) full += (b < 0 ? 0.6 : 1) * (t < 4 ? 4 : 1); } // right under the lens is worst
   let trunk = 0; // a trunk right by the lens looks like a wall (it counts by how wide it looks), worst in the middle of the picture
   for (const S of list) if (S.thin && c.y < S.y1) { const x = S.x - c.x, z = S.z - c.z, n = Math.hypot(x, z), mid = (x * Math.sin(yaw) + z * Math.cos(yaw)) / n; if (n < 4.5 && mid > 0.6) trunk += Math.min(2, 2.4 / n - 0.53) * (mid > 0.88 ? 1.3 : 0.6); }
-  return trunk + full * 0.22 + crossed * 0.4 + Math.abs(yaw - base) * 0.95 + Math.abs(tilt - best) * 0.9 + (1 - d / VIEW.d) * 0.9;
+  return trunk + full * 0.4 + crossed * 0.4 + Math.abs(yaw - base) * 0.95 + Math.abs(tilt - best) * 0.9 + (1 - d / VIEW.d) * 0.9;
 }
 // How much of the others who perform with you is missing: behind a roof, behind you, or past the side of the picture.
 const TALL = 1.75, HALF = 0.7; // a head, and half a hat with its room
@@ -625,6 +628,7 @@ const far = ([o, t, d]) => Math.abs(o) * 0.95 + Math.abs(t - VIEW.tilt) * 0.9 + 
 const TURNS = [0, 0.3, -0.3, 0.62, -0.62, 1, -1, 1.45, -1.45, 2.1, -2.1, 2.7, -2.7], POSES = [[0, 1], [0.12, 1], [0, 0.72], [0.12, 0.76], [0.1, 0.5], [-0.3, 0.82], [-0.24, 0.55], [-0.44, 0.42], [-0.36, 0.96]];
 const ANGLES = TURNS.flatMap((t) => POSES.map(([a, k]) => [t, VIEW.tilt + a, VIEW.d * k])).sort((a, b) => far(a) - far(b)); // every angle it may choose from, the usual ones first
 
+const nearest = (o, off) => o + 2 * Math.PI * Math.round((off - o) / (2 * Math.PI)); // the same angle, by the short way round from where it is
 // a spring without overshoot: v is its speed, kept in s[k + 'V']
 function spring(s, k, to, time, top, dt) {
   const w = 2 / time, x = w * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), most = top * time, off = Math.max(-most, Math.min(most, s[k] - to)), v = s[k + 'V'] || 0, q = (v + w * off) * dt;
@@ -639,23 +643,23 @@ function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9, room = null, ca
   const first = c.d === undefined || c.room !== room; c.room = room;
   if (first) Object.assign(c, { x: undefined, last: undefined, offV: 0, tiltV: 0, dV: 0, rush: 0, look: undefined, off: 0, tilt: VIEW.tilt, d: VIEW.d, real: VIEW.d, aim: [0, room ? ROOM.tilt : rest(doorway(p)), VIEW.d], score: 0, like: rest(doorway(p)), moved: false, since: 0, sweep: 0, best: null, up: p.y, side: 0, sideFor: 9 });
   c.up += (p.y - c.up) * Math.min(1, dt * 8); // a step up onto a floor is not a jump
-  const here = { x: p.x, y: c.up, z: p.z }, at = c.at = c.room ? here : doorway(here), list = nearBy(at, c.room); c.look ??= VIEW.tilt;
+  const here = { x: p.x, y: c.up, z: p.z }, at = c.at = c.room ? here : doorway(here), all = within(at, c.room), list = among(all, at); c.look ??= VIEW.tilt;
   if (c.room) { c.aim = [0, ROOM.tilt, ROOM.d]; c.best = null; c.sweep = 0; c.score = 0; } else {
     // where you will be in 0.6 and 1.2 seconds; standing still, where you would get to by setting off. Not through a wall.
     const go = Math.hypot(vel.x, vel.y || 0, vel.z) > 0.5 ? vel : { x: Math.sin(yaw) * 1.6, z: Math.cos(yaw) * 1.6 }, chest = { x: at.x, y: at.y + 1, z: at.z };
-    const soon = [0.6, 1.2].map((t) => doorway({ x: at.x + go.x * t, y: at.y + (vel.y || 0) * t, z: at.z + go.z * t })).filter((q) => !list.some((S) => !S.thin && between(S, chest, { x: q.x, y: at.y + 1, z: q.z }, 0.25))); c.since += dt; c.sideFor += dt;
+    const soon = [0.6, 1.2].map((t) => doorway({ x: at.x + go.x * t, y: at.y + (vel.y || 0) * t, z: at.z + go.z * t })).filter((q) => !list.some((S) => !S.thin && between(S, chest, { x: q.x, y: at.y + 1, z: q.z }, 0.25))).map((q) => [q, among(all, q)]); c.since += dt; c.sideFor += dt;
     const then = (k) => ({ x: at.x + vel.x * k * 0.8, y: at.y, z: at.z + vel.z * k * 0.8 }); // where you are when that much of a swing is done
     const best = rest(at); if (Math.abs(best - c.like) > 0.1) { c.like = best; c.moved = true; } // beside a house, or away from it again: the angle of before has no claim here
     const judge = ([o, t, d], limit = Infinity) => { // limit: the best so far; what cannot beat it is not worked out. Starting afresh there is no way to go and nothing to pass
-      const move = first ? 0 : Math.abs(o - c.aim[0]) * 0.22 + (Math.abs(o - c.aim[0]) > 0.7 ? 0.2 : 0) + (o * c.side < 0 ? (c.sideFor < 2.5 ? 1 : 0.3) : 0) + Math.abs(t - c.aim[1]) * 0.15, least = move + Math.abs(o) * 0.95 + Math.abs(t - best) * 0.9 + (1 - d / VIEW.d) * 0.9; if (least >= limit) return least;
+      const turn = Math.abs(nearest(o, c.aim[0]) - c.aim[0]), move = first ? 0 : turn * 0.22 + (turn > 0.7 ? 0.2 : 0) + (o * c.side < 0 ? (c.sideFor < 2.5 ? 1 : 0.3) : 0) + Math.abs(t - c.aim[1]) * 0.15, least = move + Math.abs(o) * 0.95 + Math.abs(t - best) * 0.9 + (1 - d / VIEW.d) * 0.9; if (least >= limit) return least;
       const now = cost(list, at, yaw + o, t, d, yaw, best) + (cast ? missing(list, cast, at, yaw + o, t, d, wide) : 0); if (now > 9) return now + 3; if (now + move >= limit) return now + move;
-      let next = now; for (const q of soon) next = Math.max(next, cost(list, q, yaw + o, t, d, yaw, best)); if (next > 9) return next; // it would be lost in a moment: time to go before that happens
-      const way = first || o === c.aim[0] ? 0 : [0.35, 0.7].reduce((n, k) => n + (blocked(list, spot(then(k), yaw + c.off + (o - c.off) * k, c.tilt + (t - c.tilt) * Math.min(1, k * 1.8), Math.max(2.5, c.d + (d - c.d) * k)), then(k)) ? 0.6 : 0), 0); // on the way there, while you walk on, it would run into something
+      let next = now; for (const [q, near] of soon) next = Math.max(next, cost(near, q, yaw + o, t, d, yaw, best)); if (next > 9) return next; // it would be lost in a moment: time to go before that happens
+      const way = first || o === c.aim[0] ? 0 : [0.35, 0.7].reduce((n, k) => n + (blocked(list, spot(then(k), yaw + c.off + (nearest(o, c.off) - c.off) * k, c.tilt + (t - c.tilt) * Math.min(1, k * 1.8), Math.max(2.5, c.d + (d - c.d) * k)), then(k)) ? 0.6 : 0), 0); // on the way there, while you walk on, it would run into something
       const to = spot(at, yaw + o, t, d), ex = to.x - c.x, ez = to.z - c.z, e2 = ex * ex + ez * ez; let brush = 0; // and it does not pass through a trunk to get there
       if (!first && e2 > 0.3) for (const S of list) if (S.thin) { const k = Math.max(0, Math.min(1, ((S.x - c.x) * ex + (S.z - c.z) * ez) / e2)); if (Math.hypot(c.x + ex * k - S.x, c.z + ez * k - S.z) < 0.6) brush = 0.8; }
       return next + way + brush + move; };
     const turn = Math.abs(yaw - (c.last ?? yaw)) > 1e-4, hand = turn || held < (c.score >= 10 ? 0.25 : 0.9); c.last = yaw;
-    if (hand) { c.off *= Math.exp(-dt * 5); c.aim = [0, c.aim[1], c.aim[2]]; c.best = null; c.sweep = 0; } // your hand on the view: no swinging of its own, only closer or higher
+    if (hand) { c.off = nearest(c.off, 0) * Math.exp(-dt * 5); c.aim = [0, c.aim[1], c.aim[2]]; c.best = null; c.sweep = 0; } // your hand on the view: no swinging of its own, only closer or higher
     const n = first ? ANGLES.length : c.score >= 10 ? 26 : 13; // a few angles a frame: the whole round takes an eighth of a second, half that when you are hidden
     if (c.sweep === 0) { c.best = null; c.score = judge(c.aim); }
     for (let i = 0; i < n && c.sweep < ANGLES.length; i++, c.sweep++) {
@@ -669,7 +673,7 @@ function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9, room = null, ca
   }
   if (c.score >= 10 || c.close) c.rush = 0.6; else c.rush = Math.max(0, (c.rush || 0) - dt);
   const hurry = c.rush ? 0.26 : 0.55;
-  if (first) { c.off = c.aim[0]; c.tilt = c.aim[1]; c.d = c.aim[2]; } else { spring(c, 'off', c.aim[0], hurry, c.rush ? 4 : 2.2, dt); spring(c, 'tilt', c.aim[1], hurry * 0.6, c.rush ? 3 : 1.2, dt); spring(c, 'd', c.aim[2], hurry, 9, dt); }
+  if (first) { c.off = c.aim[0]; c.tilt = c.aim[1]; c.d = c.aim[2]; } else { spring(c, 'off', nearest(c.aim[0], c.off), hurry, c.rush ? 4 : 2.2, dt); spring(c, 'tilt', c.aim[1], hurry * 0.6, c.rush ? 3 : 1.2, dt); spring(c, 'd', c.aim[2], hurry, 9, dt); }
   c.yaw = yaw + c.off;
   // the promise: whatever the springs do, the camera is on your side of everything
   const to = spot(at, c.yaw, c.tilt, 1), o = { x: at.x, y: at.y + VIEW.eye, z: at.z }, dir = { x: to.x - o.x, y: to.y - o.y, z: to.z - o.z };

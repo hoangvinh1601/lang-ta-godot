@@ -18,11 +18,12 @@ func _init() -> void:
 	while v == null or not v.open:
 		await process_frame; v = main.village_node
 		if main.prefs: main.prefs.set_process(false)
+	v.awake = true # not the flight behind the title: this looks where the player does
 	for l in main.find_children("*", "CanvasLayer", true, false): l.visible = false
 	var env: Environment = v.find_children("*", "WorldEnvironment", true, false)[0].environment
 	var spots := []; var seen := []; var i := -1
-	for h in v.data.HOUSES: for a_b in budget.around: for turn in [-90, 0, 90]: # around: places in a house's own frame where a player can stand; nobody gets into the closed garden behind the hedge
-		var off := Vector2(a_b[0], a_b[1]).rotated(-h.rot); spots.append([Vector2(h.x, h.z) + off, rad_to_deg(atan2(off.x, off.y)) + turn])
+	for h in v.data.HOUSES: for a_b in budget.around + budget.garden: for turn in [-90, 0, 90]: # around: places in a house's own frame where a player can stand; garden: between the wall, the hedge and the bananas, where a jump takes you and the wall is a metre away
+		var off := Vector2(a_b[0], a_b[1]).rotated(-h.rot); spots.append([Vector2(h.x, h.z) + off, rad_to_deg(atan2(off.x, off.y)) + turn, budget.garden_front if a_b in budget.garden else most])
 	for p in v.data.PROPS: if float(p.get("r", 0)) > 0 and not v.data.WALLED.has(p.kind): for turn in [0, 90, 180, 270]:
 		var at: Vector2 = Vector2(p.x, p.z) + Vector2(sin(deg_to_rad(turn)), cos(deg_to_rad(turn))) * (p.r + 1.3)
 		v.walk.put(at.x, at.y); v.walk.walk(0, 0, 0.01, 40.0); var me: Dictionary = v.walk.me # where somebody can stand
@@ -44,9 +45,9 @@ func _init() -> void:
 			if mine.has_point(at): on += 1; hid += int(near)
 			if near and cam.project_position(at, cam.far * 0.99).y > 0.3: n += 1 # not the ground at your feet
 		cam.far = far; env.background_mode = mode; env.fog_enabled = fog; paused = false
-		seen.append([float(n) / (W * H), float(hid) / maxi(1, on), spot[0], spot[1]])
+		seen.append([float(n) / (W * H), float(hid) / on if on > 20 else 1.0, spot[0], spot[1], spot[2] if spot.size() > 2 else most])
 	seen.sort_custom(func(p, q): return p[0] > q[0])
-	var over := seen.filter(func(s): return s[0] > most or s[1] > budget.hidden)
+	var over := seen.filter(func(s): return s[0] > s[4] or s[1] > budget.hidden)
 	for s in over.slice(0, 3): await _go(v, s[2], s[3]); await process_frame; root.get_texture().get_image().save_png("%s/che-%s-%d.png" % [out, part[0], over.find(s)])
 	var why := ["%d/%d chỗ quanh nhà bị mái, tường hay lá phía trước che quá %d%% màn hình hoặc quá %d%% người chơi" % [over.size(), seen.size(), most * 100, budget.hidden * 100]] if over.size() > 0 else []
 	var f := FileAccess.open("%s/scan%s.json" % [out, part[0]], FileAccess.WRITE); f.store_string(JSON.stringify({"why": why, "worst": seen.slice(0, 8).map(func(s): return [s[0], s[1], s[2].x, s[2].y, s[3]])}, " ")); f.close()

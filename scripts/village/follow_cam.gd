@@ -43,7 +43,7 @@ func _init(data: Dictionary, page := true) -> void:
 	if _js: _js.reset(); return
 	_mind(data.CAMERA.SOLIDS)
 	_angles = data.CAMERA.ANGLES
-	for x in [-0.45, 0.0, 0.45]: for y in [-0.49, -0.3, 0.0, 0.38]:
+	for x in [-0.45, -0.25, 0.0, 0.25, 0.45]: for y in [-0.49, -0.3, 0.0, 0.38]:
 		if x != 0.0 or y != 0.0: _rays.append(Vector2(x, y))
 
 
@@ -121,13 +121,26 @@ static func _spot(p: Vector3, yaw: float, tilt: float, d: float) -> Vector3:
 	return Vector3(p.x - sin(yaw) * cos(tilt) * d, p.y + 1.3 + sin(tilt) * d, p.z - cos(yaw) * cos(tilt) * d)
 
 
-func _near(p: Vector3) -> Array[Solid]:
+func _within(p: Vector3) -> Array[Solid]: # near enough to matter; in a room there is nothing but the room
 	var out: Array[Solid] = []
-	if room >= 0: return out # in a room there is nothing but the room
-	for S in solids:
+	for S in solids if room < 0 else out:
 		var x := S.x - p.x; var z := S.z - p.z; var r := S.r + 10.4
-		if x * x + z * z < r * r and not (S.h.is_empty() and not S.thin and x * x + z * z < S.r * S.r and p.y + 1.0 > S.y0 and p.y + 1.0 < S.y1): out.append(S) # leaves you stand among are no wall
+		if x * x + z * z < r * r: out.append(S)
 	return out
+
+
+## Of a clump you stand among only its heart is a wall, as far as you are from it: the camera stays on your side of it.
+static func _among(list: Array[Solid], p: Vector3) -> Array[Solid]:
+	var out: Array[Solid] = []
+	for S in list:
+		var n := Vector2(S.x - p.x, S.z - p.z).length() if S.h.is_empty() and not S.thin and p.y + 1.0 >= S.y0 and p.y + 1.0 <= S.y1 else INF
+		if n < S.r + 0.1:
+			var heart := Solid.new(); heart.x = S.x; heart.z = S.z; heart.r = maxf(0.1, n - 0.3); heart.id = S.id; heart.y0 = S.y0; heart.y1 = S.y1; out.append(heart)
+		else: out.append(S)
+	return out
+
+
+func _near(p: Vector3) -> Array[Solid]: return _among(_within(p), p)
 
 
 ## The direction in which the camera sees a point of the picture, -0.5 to 0.5 from its middle.
@@ -173,7 +186,7 @@ func cost(near: Array[Solid], p: Vector3, yaw: float, tilt: float, d: float, bas
 		if S.thin and c.y < S.y1:
 			var x := S.x - c.x; var z := S.z - c.z; var n := sqrt(x * x + z * z); var mid := (x * sin(yaw) + z * cos(yaw)) / n
 			if n < 4.5 and mid > 0.6: trunk += minf(2.0, 2.4 / n - 0.53) * (1.3 if mid > 0.88 else 0.6)
-	return trunk + full * 0.22 + crossed * 0.4 + absf(yaw - base) * 0.95 + absf(tilt - best) * 0.9 + (1.0 - d / VIEW.d) * 0.9
+	return trunk + full * 0.4 + crossed * 0.4 + absf(yaw - base) * 0.95 + absf(tilt - best) * 0.9 + (1.0 - d / VIEW.d) * 0.9
 
 
 ## How much of the others who perform with you is missing: behind a roof, behind you, or past the side of the picture.
@@ -193,19 +206,23 @@ func _blocked(list: Array[Solid], c: Vector3, p: Vector3) -> bool:
 	return false
 
 
+## The same angle, by the short way round from where it is.
+static func _nearest(o: float, from: float) -> float: return o + TAU * roundf((from - o) / TAU)
+
+
 ## The angle [o, t, d] judged from here, from where you will be soon, and on the way there. limit: what cannot beat it is not worked out.
 ## The tilt it likes best here: beside a house, before or behind it, a lower one, or half the picture is roof; from lower down you see its walls.
 func _rest(p: Vector3) -> float:
 	for P in props:
 		var W = walled.get(P.kind)
 		if W == null or absf(p.x - P.x) > 11.0 or absf(p.z - P.z) > 11.0: continue
-		var q := Ground.own(P, p.x, p.z); var out: float = absf(q.y) - W.d / 2
-		if out > 0.0 and out < 6.0 and absf(q.x) < W.w / 2 - 1.0: return VIEW.tilt - 0.36 * minf(1.0, (6.0 - out) / 4.0)
+		var q := Ground.own(P, p.x, p.z); var out := Vector2(maxf(0.0, absf(q.x) - W.w / 2), maxf(0.0, absf(q.y) - W.d / 2)).length()
+		if out > 0.0 and out < 6.0: return VIEW.tilt - 0.36 * minf(1.0, (6.0 - out) / 4.0)
 	return VIEW.tilt
 
 
 func _judge(A: Array, limit: float, list: Array[Solid], at: Vector3, soon: Array, yaw: float, vel: Vector3, first: bool) -> float: # first: starting afresh there is no way to go and nothing to pass
-	var o: float = A[0]; var t: float = A[1]; var d: float = A[2]; var turn := absf(o - _aim[0])
+	var o: float = A[0]; var t: float = A[1]; var d: float = A[2]; var turn := absf(_nearest(o, _aim[0]) - _aim[0])
 	var move: float = 0.0 if first else turn * 0.22 + (0.2 if turn > 0.7 else 0.0) + ((1.0 if _side_for < 2.5 else 0.3) if o * _side < 0.0 else 0.0) + absf(t - _aim[1]) * 0.15
 	var least: float = move + absf(o) * 0.95 + absf(t - _like) * 0.9 + (1.0 - d / VIEW.d) * 0.9
 	if least >= limit: return least
@@ -213,13 +230,13 @@ func _judge(A: Array, limit: float, list: Array[Solid], at: Vector3, soon: Array
 	if now > 9.0: return now + 3.0
 	if now + move >= limit: return now + move
 	var next := now
-	for q in soon: next = maxf(next, cost(list, q, yaw + o, t, d, yaw, _like))
+	for q in soon: next = maxf(next, cost(q[1], q[0], yaw + o, t, d, yaw, _like))
 	if next > 9.0: return next
 	var way := 0.0
 	if o != _aim[0] and not first:
 		for k: float in [0.35, 0.7]:
 			var then := at + Vector3(vel.x, 0, vel.z) * k * 0.8 # where you are when that much of the swing is done
-			if _blocked(list, _spot(then, yaw + off + (o - off) * k, _tilt + (t - _tilt) * minf(1.0, k * 1.8), maxf(2.5, _d + (d - _d) * k)), then): way += 0.6
+			if _blocked(list, _spot(then, yaw + off + (_nearest(o, off) - off) * k, _tilt + (t - _tilt) * minf(1.0, k * 1.8), maxf(2.5, _d + (d - _d) * k)), then): way += 0.6
 	var to := _spot(at, yaw + o, t, d); var ex := to.x - spot.x; var ez := to.z - spot.z; var e2 := ex * ex + ez * ez; var brush := 0.0
 	if e2 > 0.3 and not first:
 		for S in list:
@@ -249,7 +266,7 @@ func follow(p: Vector3, yaw: float, dt: float, vel := Vector3.ZERO, held := 9.0,
 		off = 0.0; _tilt = VIEW.tilt; _d = VIEW.d; _real = VIEW.d; _aim = [0.0, ROOM.tilt if into >= 0 else _rest(_doorway(p)), VIEW.d]; _score = 0.0; _was = _rest(_doorway(p)); _moved = false; _since = 0.0; _sweep = 0; _best = null; _up = p.y; _side = 0.0; _side_for = 9.0
 		spot = Vector3(NAN, NAN, NAN)
 	_up += (p.y - _up) * minf(1.0, dt * 8.0)
-	var at := _doorway(Vector3(p.x, _up, p.z)) if room < 0 else Vector3(p.x, _up, p.z); var list := _near(at)
+	var at := _doorway(Vector3(p.x, _up, p.z)) if room < 0 else Vector3(p.x, _up, p.z); var all := _within(at); var list := _among(all, at)
 	if room >= 0: _aim = [0.0, ROOM.tilt, ROOM.d]; _best = null; _sweep = 0; _score = 0.0
 	else:
 		var go := vel if vel.length() > 0.5 else Vector3(sin(yaw) * 1.6, 0, cos(yaw) * 1.6); var soon := []
@@ -257,11 +274,11 @@ func follow(p: Vector3, yaw: float, dt: float, vel := Vector3.ZERO, held := 9.0,
 			var q := _doorway(Vector3(at.x + go.x * t, at.y + vel.y * t, at.z + go.z * t)); var free := true
 			for S in list:
 				if not S.thin and _between(S, at + Vector3.UP, Vector3(q.x, at.y + 1.0, q.z), 0.25): free = false; break
-			if free: soon.append(q)
+			if free: soon.append([q, _among(all, q)])
 		_since += dt; _side_for += dt; _like = _rest(at)
 		if absf(_like - _was) > 0.1: _was = _like; _moved = true
 		var turned := _last != INF and absf(yaw - _last) > 1e-4; var hand := turned or held < (0.25 if _score >= 10.0 else 0.9); _last = yaw
-		if hand: off *= exp(-dt * 5.0); _aim = [0.0, _aim[1], _aim[2]]; _best = null; _sweep = 0
+		if hand: off = _nearest(off, 0.0) * exp(-dt * 5.0); _aim = [0.0, _aim[1], _aim[2]]; _best = null; _sweep = 0
 		var n := _angles.size() if first else (26 if _score >= 10.0 else 13)
 		if _sweep == 0: _best = null; _score = _judge(_aim, INF, list, at, soon, yaw, vel, first)
 		while n > 0 and _sweep < _angles.size() and (first or _hits < most_hits):
@@ -277,7 +294,7 @@ func follow(p: Vector3, yaw: float, dt: float, vel := Vector3.ZERO, held := 9.0,
 	_rush = 0.6 if _score >= 10.0 or close else maxf(0.0, _rush - dt)
 	var hurry := 0.26 if _rush > 0.0 else 0.55
 	if first: off = _aim[0]; _tilt = _aim[1]; _d = _aim[2]
-	else: off = _spring(off, 0, _aim[0], hurry, 4.0 if _rush > 0.0 else 2.2, dt); _tilt = _spring(_tilt, 1, _aim[1], hurry * 0.6, 3.0 if _rush > 0.0 else 1.2, dt); _d = _spring(_d, 2, _aim[2], hurry, 9.0, dt)
+	else: off = _spring(off, 0, _nearest(_aim[0], off), hurry, 4.0 if _rush > 0.0 else 2.2, dt); _tilt = _spring(_tilt, 1, _aim[1], hurry * 0.6, 3.0 if _rush > 0.0 else 1.2, dt); _d = _spring(_d, 2, _aim[2], hurry, 9.0, dt)
 	_yaw = yaw + off
 	var o := at + Vector3(0, VIEW.eye, 0); var dir := _spot(at, _yaw, _tilt, 1.0) - o; var reach := INF
 	for S in list:

@@ -52,7 +52,7 @@ func happen(what: String, me: Dictionary, t: float, more := -1, only := "") -> v
 		else: var P: Dictionary = data.PROPS[a.house]; var r: float = P.get("rot", 0.0); at = Vector3(P.x + sin(r) * 2.5, 2.6, P.z + cos(r) * 2.5)
 		if not _in_view(at): folk.voice("goi", at, "%s: %s" % [who, a.say], 3.0, true) # somebody behind you is heard all the same, and named
 		elif a.has("id"): folk.say(a.id, a.say, 3.0)
-		else: folk.voice("nha", at, a.say, 3.0)
+		else: folk.voice("nha", at, a.say, 3.0, true)
 
 
 func _in_view(at: Vector3) -> bool:

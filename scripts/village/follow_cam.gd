@@ -178,8 +178,12 @@ func cost(near: Array[Solid], p: Vector3, yaw: float, tilt: float, d: float, bas
 	if hidden: return 9.0 + hidden + absf(yaw - base) * 0.1 + d * 0.03
 	var full := 0.0
 	for e: Vector2 in _rays:
-		var r := _through(yaw, tilt, e.x, e.y); var t := INF
-		for S in list: t = minf(t, hit(S, c, r, 0.0))
+		var r := _through(yaw, tilt, e.x, e.y); var t := INF; var flat := r.x * r.x + r.z * r.z
+		for S in list:
+			var side := r.x * (S.z - c.z) - r.z * (S.x - c.x)
+			if side * side > S.r * S.r * flat: continue # past it, seen from above: no need to work it out
+			t = minf(t, hit(S, c, r, 0.0))
+			if t < 4.0: break # nothing counts for more
 		if t < d - 0.8: full += (0.6 if e.y < 0.0 else 1.0) * (4.0 if t < 4.0 else 1.0)
 	var trunk := 0.0
 	for S in list:

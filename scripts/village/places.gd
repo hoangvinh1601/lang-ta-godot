@@ -20,10 +20,10 @@ var _gems: Array[Node3D] = []
 func _init(village: World, doors: Door, d: Dictionary, paint: ShaderMaterial) -> void: world = village; door = doors; data = d; _paint = paint; _things(); _spots()
 
 
-func tick(t: float, you: Vector3) -> void:
+func tick(t: float, you: Vector3, lens: Vector3) -> void:
 	for i in _gems.size():
 		if i >= sent.size(): _gems[i].visible = false; continue
-		var q := spot(sent[i], t); _gems[i].position = Vector3(q.x, sent[i].y, q.y); _gems[i].visible = Vector2(q.x - you.x, q.y - you.z).length() > data.TALK_RANGE + 1.5 # there: it would only be in the way
+		var q := spot(sent[i], t); _gems[i].position = Vector3(q.x, sent[i].y, q.y); _gems[i].visible = Vector2(q.x - you.x, q.y - you.z).length() > data.TALK_RANGE + 1.5 and lens.distance_to(_gems[i].position) > 4.0 # there, or right before the lens: it would only be in the way
 	for e in _marks_over: e[0].rotation.y = t * 2.0; e[0].position.y = e[1] + sin(t * 3.0) * 0.12
 
 

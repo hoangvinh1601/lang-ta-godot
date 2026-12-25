@@ -549,7 +549,7 @@ const SOLIDS = [ // id: its place in PROPS, for buildings
   ...NATURE.filter((n) => UPRIGHT[n.kind]).flatMap((n) => upright(n.kind, n.x, n.z, n.scale)),
   ...TREES.filter((t) => t.kind === 'dua').flatMap((t) => [[0.3, 0, 2], [0.3, 2, 4], [0.3, 4, 6.1], [2.3, 6.1, 8.6]].map(([r, y0, y1]) => ({ ...trunkAt(t, (y0 + y1) / 2 * t.k), r: y1 > 7 ? r * t.k : r, y0: y0 * t.k, y1: y1 * t.k }))), // a coconut palm leans: length by length
 ];
-// Thin things (porch posts, areca trunks, poles): you stay visible past them, so they are only a small reason to look elsewhere.
+// Thin things (porch posts, areca trunks, poles): you stay visible past them, so they are a reason to look elsewhere, never a wall.
 const POSTS = { house: [[-3.2, -1, 1, 3.2], 3.3], home: [[-3.2, -1, 1, 3.2], 3.3], dinh: [[-5.8, -3.48, -1.16, 1.16, 3.48, 5.8], 4.4], school: [[-5.9, -2.9, 0, 2.9, 5.9], 3.6] };
 const posts = (P, id) => { const [xs, z] = POSTS[P.kind] || [[]]; return xs.map((x) => ({ x: local(P, x, z)[0], z: local(P, x, z)[1], r: 0.14, y0: 0, y1: 3.2, id })); }, known = (S) => { S.id ??= -1; S.thin = !S.h && S.r < 0.2; };
 SOLIDS.push(...PROPS.flatMap(posts)); SOLIDS.forEach(known);
@@ -604,14 +604,14 @@ function crowded(c, p, list = nearBy(p, c.room), far = 4, part = 0.7) {
 function cost(list, p, yaw, tilt, d, base, best = rest(p)) {
   const c = spot(p, yaw, tilt, d), side = { x: Math.cos(yaw), z: -Math.sin(yaw) };
   let hidden = 0, crossed = 0;
-  for (const [y, w] of BODY) { const o = { x: p.x + side.x * w, y: p.y + y, z: p.z + side.z * w }; let solid = false; for (const S of list) if (!(S.thin ? crossed > 2 : solid) && between(S, o, c, S.thin ? 0.05 : 0.12)) { if (S.thin) crossed++; else solid = true; } if (solid) hidden++; }
+  for (const [y, w] of BODY) { const o = { x: p.x + side.x * w, y: p.y + y, z: p.z + side.z * w }; let solid = false; for (const S of list) if (!(S.thin ? crossed > 2 : solid) && between(S, o, c, S.thin ? 0.2 : 0.12)) { if (S.thin) crossed++; else solid = true; } if (solid) hidden++; }
   if (list.some((S) => !S.thin && inside(S, c, VIEW.near))) hidden += 3; // the lens itself is in something, or scrapes along it
   if (hidden) return 9 + hidden + Math.abs(yaw - base) * 0.1 + d * 0.03; // nothing is clear: the least bad, rather close
   let full = 0; // how much of the picture is taken by things nearer than you
   for (const [a, b] of RAYS) { const r = through(yaw, tilt, a, b); const flat = r.x * r.x + r.z * r.z; let t = Infinity; for (const S of list) { const side = r.x * (S.z - c.z) - r.z * (S.x - c.x); if (side * side > S.r * S.r * flat) continue; t = Math.min(t, hit(S, c, r, 0)); if (t < 4) break; } if (t < d - 0.8) full += (b < 0 ? 0.6 : 1) * (t < 4 ? 4 : 1); } // right under the lens is worst
   let trunk = 0; // a trunk right by the lens looks like a wall (it counts by how wide it looks), worst in the middle of the picture
   for (const S of list) if (S.thin && c.y < S.y1) { const x = S.x - c.x, z = S.z - c.z, n = Math.hypot(x, z), mid = (x * Math.sin(yaw) + z * Math.cos(yaw)) / n; if (n < 4.5 && mid > 0.6) trunk += Math.min(2, 2.4 / n - 0.53) * (mid > 0.88 ? 1.3 : 0.6); }
-  return trunk + full * 0.4 + crossed * 0.4 + Math.abs(yaw - base) * 0.95 + Math.abs(tilt - best) * 0.9 + (1 - d / VIEW.d) * 0.9;
+  return trunk + full * 0.4 + crossed + Math.abs(yaw - base) * 0.95 + Math.abs(tilt - best) * 0.9 + (1 - d / VIEW.d) * 0.9;
 }
 // How much of the others who perform with you is missing: behind a roof, behind you, or past the side of the picture.
 const TALL = 1.75, HALF = 0.7; // a head, and half a hat with its room

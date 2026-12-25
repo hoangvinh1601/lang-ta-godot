@@ -169,7 +169,7 @@ func cost(near: Array[Solid], p: Vector3, yaw: float, tilt: float, d: float, bas
 	for e in BODY:
 		var o := Vector3(p.x + sx * e[1], p.y + e[0], p.z + sz * e[1]); var solid := false
 		for S in list:
-			if (crossed > 2 if S.thin else solid) or not _between(S, o, c, 0.05 if S.thin else 0.12): continue
+			if (crossed > 2 if S.thin else solid) or not _between(S, o, c, 0.2 if S.thin else 0.12): continue
 			if S.thin: crossed += 1
 			else: solid = true
 		if solid: hidden += 1
@@ -190,7 +190,7 @@ func cost(near: Array[Solid], p: Vector3, yaw: float, tilt: float, d: float, bas
 		if S.thin and c.y < S.y1:
 			var x := S.x - c.x; var z := S.z - c.z; var n := sqrt(x * x + z * z); var mid := (x * sin(yaw) + z * cos(yaw)) / n
 			if n < 4.5 and mid > 0.6: trunk += minf(2.0, 2.4 / n - 0.53) * (1.3 if mid > 0.88 else 0.6)
-	return trunk + full * 0.4 + crossed * 0.4 + absf(yaw - base) * 0.95 + absf(tilt - best) * 0.9 + (1.0 - d / VIEW.d) * 0.9
+	return trunk + full * 0.4 + crossed + absf(yaw - base) * 0.95 + absf(tilt - best) * 0.9 + (1.0 - d / VIEW.d) * 0.9
 
 
 ## How much of the others who perform with you is missing: behind a roof, behind you, or past the side of the picture.

@@ -117,7 +117,7 @@ func lend(on: bool) -> void:
 ## Each frame from the game, whose middle is at `at`. eye: its camera; away: the villagers who have come over to cheer.
 func around(at: Vector3, dt: float, eye: Camera3D, away: Array) -> void:
 	t += dt; air.tick(dt, at + Vector3(0, 0, -10)); # the butterflies stay off it
-	places.tick(t, at); folk.tick(t, dt, at, _reach(), true, away); beasts.tick(t, dt, at, _reach(), false, true); folk.fit_words(eye, get_viewport().get_visible_rect().size, [], false) # while a game is on, those who watch it have the word
+	places.tick(t, at, eye.global_position); folk.tick(t, dt, at, _reach(), true, away); beasts.tick(t, dt, at, _reach(), false, true); folk.fit_words(eye, get_viewport().get_visible_rect().size, [], false) # while a game is on, those who watch it have the word
 	var free := eye.global_position.distance_to(at) - 1.0; for e in folk.npcs: if e.body.position.distance_to(eye.global_position) < free: e.body.visible = false # nobody between you and the game
 	_surround(at, at)
 
@@ -293,7 +293,7 @@ func _process(raw_dt: float) -> void:
 	mark.basis = Basis(Quaternion(Vector3.UP, Vector3(-lie.x, 1, -lie.z).normalized().rotated(Vector3.UP, -player.rotation.y)))
 	_use_things(dt)
 	air.tick(dt, pos)
-	places.tick(t, pos)
+	places.tick(t, pos, cam.global_position)
 	if _room == null:
 		for e in beasts.tick(t, dt, pos, _reach(), me.sprint and moving, swimming or seat_y > 0.0): moments.heard(e[0], e[1])
 		moments.show_you(me, face, t, dt, moving, seated == "" and seat_y == 0.0)

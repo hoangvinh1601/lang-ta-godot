@@ -7,6 +7,7 @@ const Fit := preload("res://scripts/ui/fit.gd")
 const Modes := preload("res://scripts/core/modes.gd")
 const Keys := preload("res://scripts/render/keys.gd")
 const Joystick := preload("res://scripts/ui/joystick.gd")
+const Verdict := preload("res://scripts/game/verdict.gd")
 const HowTo := preload("res://scripts/ui/howto.gd")
 const LOOK := 1.4 # seconds to see how it ended before the result comes up
 
@@ -20,6 +21,7 @@ var head := HBoxContainer.new() ## the row at the top: the lines, and what a gam
 var top := HFlowContainer.new()
 var status := Style.chip()
 var hint := Style.chip("", 16)
+var note := Style.chip("", 16) ## what has just happened, for a moment (say)
 var _result: PanelContainer
 
 
@@ -27,7 +29,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE; for c in [stage, head, top]: c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; head.add_child(top)
 	top.add_theme_constant_override("h_separation", 10); top.add_theme_constant_override("v_separation", 8)
-	var out := Style.button("‹", left.emit); out.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; top.add_child(out); top.add_child(status); top.add_child(hint)
+	var out := Style.button("‹", left.emit); out.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; top.add_child(out); top.add_child(status); top.add_child(hint); top.add_child(note); note.visible = false
 
 
 ## What can be made before the game is shown.
@@ -46,16 +48,15 @@ func walk_about(yard: Node3D, sits: bool) -> void:
 	_walks = yard; _stick = Joystick.new(); Style.pin(_stick, self, Control.PRESET_BOTTOM_LEFT, 24); yard.stick = _stick; _stick.pivot_offset = Vector2(0, _stick.size.y); _stick.scale = Vector2.ONE * 0.75
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); row.mouse_filter = Control.MOUSE_FILTER_IGNORE; Style.pin(row, self, Control.PRESET_BOTTOM_RIGHT, 20)
 	_jump = Style.button("Nhảy", func(): pass); _jump.button_down.connect(func(): yard.jump()); _back = Style.button("Ngồi vào bàn" if sits else "Về chỗ", yard.home, true); for b in [_jump, _back]: b.custom_minimum_size = Vector2(96, 64); row.add_child(b)
-	if sits: _up = Style.button("Dạo quanh sân", func(): yard.up = true); _up.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; head.add_child(_up)
+	if sits: _up = Style.button("Dạo quanh sân", func(): yard.up = true); top.add_child(_up); top.move_child(_up, note.get_index())
 	var show := func() -> void:
 		_stick.visible = (yard.about or yard.loose and not sits) and not (_result and size.y > size.x) # the result lies there
 		for b in [_back, _jump]: b.visible = yard.about and not _result
 		if sits: _up.visible = yard.loose and not yard.about
-		if yard.low and yard.started: yard.low.visible = not yard.about and not _result
+		if yard.low and yard.started: yard.low.visible = not yard.about and not yard.g.over
 		_stick.modulate.a = 1.0 if yard.about else 0.55 # somebody may stand behind it until you set off
 		if not _stick.visible: _stick.let_go()
 	yard.strolling.connect(show); show.call()
-	_fit() # the button in the corner takes its room
 
 
 ## What to do, in one line: walking about it is another one.
@@ -64,34 +65,48 @@ func tip(usual: String) -> String:
 	return Keys.words(HowTo.ABOUT.on if _walks.about else HowTo.ABOUT.off if _up == null else usual if usual != "" else HowTo.ABOUT.seat)
 
 
+## What the rules did by themselves, or somebody else did: said in words for a moment, or a turn seems to vanish.
+var _said := 0
+func say(text: String, seconds := 3.5) -> void:
+	note.text = text; note.visible = true; _said += 1; var now := _said; _fit(); await get_tree().create_timer(seconds).timeout
+	if now == _said: note.visible = false
+
+
 func _fit() -> void:
 	var room := size.x - 24
 	for c in head.get_children(): if c != top: room -= c.get_combined_minimum_size().x + 4
-	Fit.wrap(hint, room); Fit.wrap(status, room - 58) # beside the way out
+	for c in [hint, note]: Fit.wrap(c, room)
+	Fit.wrap(status, room - 58) # beside the way out
 	stage.offset_top = head.position.y + top.size.y + 6
 	var beside := _result != null and size.x > size.y; stage.offset_right = -_result.size.x - 20 if beside else 0.0
 	stage.offset_bottom = -_result.size.y - 20 if _result and not beside else 0.0
 
 
-## players: [{name, team, bot, points}], note: what a player's points are. won: you get the reward.
-func over(winner: int, won: bool, players: Array, unit := "điểm") -> void:
-	finished.emit(won)
+## s: how the match stands (winner, and what verdict.gd reads). players: [{name, team, bot, points}], unit: what a player's points are.
+## won: you get the reward. The winners stand first, whatever each one's own points are.
+func over(s: Dictionary, won: bool, players: Array, unit := "điểm") -> void:
+	finished.emit(won); hint.visible = false; ended()
 	await get_tree().create_timer(LOOK).timeout
 	if not is_inside_tree(): return # left before it came up
-	_result = PanelContainer.new(); _result.name = "result"; _result.custom_minimum_size.x = minf(340.0, size.x - 24)
-	var box := VBoxContainer.new(); box.add_theme_constant_override("separation", 8); _result.add_child(box)
-	box.add_child(Style.label("Hòa rồi!" if winner == 0 else ("Đội bạn thắng!" if won else "Đội %s thắng" % Modes.TEAM_NAMES[winner]), 28))
-	if won: box.add_child(Style.label("Bạn được thưởng 5 xu!"))
-	var list := players.duplicate(); list.sort_custom(func(a, b): return a.points > b.points)
-	for p in list:
-		var row := HBoxContainer.new(); var name := Style.label("%s%s" % [p.name, " (máy)" if p.bot else ""], 18, false); name.add_theme_color_override("font_color", Modes.TEAM_COLORS[int(p.team)]); name.clip_text = true
-		var pts := Style.label("%d %s" % [p.points, unit], 18, false); pts.size_flags_horizontal = Control.SIZE_SHRINK_END; row.add_child(name); row.add_child(pts); box.add_child(row)
-	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); box.add_child(row)
+	var low := size.y < 520; var many := players.size() > 4; var small := 15 if low else 18; var W := int(s.winner) # a phone on its side: smaller words, and a side beside the other where they are many
+	_result = PanelContainer.new(); _result.name = "result"; _result.custom_minimum_size.x = minf(420.0 if many else 340.0, size.x - 24)
+	var box := VBoxContainer.new(); box.add_theme_constant_override("separation", 4 if low else 8); _result.add_child(box)
+	var words := [["Hòa rồi!" if W == 0 else ("Đội bạn thắng!" if won else "Đội %s thắng" % Modes.TEAM_NAMES[W]), 22 if low else 28], [Verdict.of(s), small - 1]]
+	if won: words.insert(1, ["Bạn được thưởng 5 xu!", small])
+	for w in words: var l := Style.label(w[0], w[1]); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; box.add_child(l)
+	var sides := HBoxContainer.new(); sides.add_theme_constant_override("separation", 18); box.add_child(sides); var list: VBoxContainer
+	for team in [2, 1] if W == 2 else [1, 2]:
+		if list == null or many: list = VBoxContainer.new(); list.size_flags_horizontal = Control.SIZE_EXPAND_FILL; list.add_theme_constant_override("separation", 2 if low else 6); sides.add_child(list)
+		var mates := players.filter(func(p): return int(p.team) == team); mates.sort_custom(func(a, b): return a.points > b.points)
+		for p in mates:
+			var row := HBoxContainer.new(); var name := Style.label("%s%s" % [p.name, " (máy)" if p.bot else ""], small, false); name.add_theme_color_override("font_color", Modes.TEAM_COLORS[team]); name.clip_text = true
+			var pts := Style.label("%d %s" % [p.points, unit], small, false); pts.size_flags_horizontal = Control.SIZE_SHRINK_END; row.add_child(name); row.add_child(pts); list.add_child(row)
+	var row := HBoxContainer.new(); row.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_theme_constant_override("separation", 10); box.add_child(row)
 	if can_repeat(): row.add_child(Style.button("Chơi lại", again.emit, true))
 	row.add_child(Style.button("Về làng", left.emit))
-	Style.pin(_result, self, Control.PRESET_CENTER_RIGHT if size.x > size.y else Control.PRESET_CENTER_BOTTOM); _result.resized.connect(_fit); ended(); _fit()
+	Style.pin(_result, self, Control.PRESET_CENTER_RIGHT if size.x > size.y else Control.PRESET_CENTER_BOTTOM); _result.resized.connect(_fit); _fit()
 	if _walks: _walks.strolling.emit()
 
 
 func can_repeat() -> bool: return true ## not in an online room
-func ended() -> void: pass ## the result is up: put away what covers it
+func ended() -> void: pass ## it is over: put away what you played with

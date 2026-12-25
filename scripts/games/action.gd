@@ -9,6 +9,7 @@ const JUMP := 0.55 # seconds in the air, for the rules and for the picture
 const THROWS := 3
 const D := 7.0 # the còn pole is 7 m away
 const H := 6.0 # and the ring 6 m up
+const FLIGHT := 1.1 # seconds to the ring; the throw counts when it gets there, not when it leaves the hand
 const HIT := 0.9 # the paper inside the ring is big: powers 0.47-0.62 go through
 
 
@@ -48,9 +49,8 @@ static func act(g: Dictionary, p: Dictionary, move: Dictionary) -> String:
 		"nem-con":
 			if not s.ball.is_empty() or p.id != current(g).id or not move.has("power"):
 				return ""
-			var power := clampf(move.power, 0, 1); var y := throw_height(power); var hit := absf(y - H) < HIT
-			s.ball = {"player": p.id, "power": power, "y": y, "hit": hit, "t": 0.0}; s.throws.append({"team": p.team, "hit": hit})
-			if hit: p.points += 1
+			var power := clampf(move.power, 0, 1); var y := throw_height(power)
+			s.ball = {"player": p.id, "power": power, "y": y, "hit": absf(y - H) < HIT, "t": 0.0}
 		"nhay-day":
 			if move.get("tap") and not s.out.get(p.id, false) and not float(s.air.get(p.id, 0.0)) > 0:
 				s.air[p.id] = JUMP
@@ -89,7 +89,10 @@ static func step(g: Dictionary, dt: float) -> Array:
 			w = Tug.winner(g) # also ends on time: 45 s of pulling, mini game pauses not counted
 		"nem-con":
 			if not s.ball.is_empty():
-				s.ball.t += dt
+				var b: Dictionary = s.ball; var air: bool = b.t < FLIGHT; b.t += dt
+				if air and b.t >= FLIGHT:
+					var p: Dictionary = g.players.filter(func(q): return q.id == b.player)[0]; s.throws.append({"team": p.team, "hit": b.hit})
+					if b.hit: p.points += 1
 				if s.ball.t > 1.6: s.ball = {}; s.turn += 1
 			if s.turn >= g.players.size() * THROWS and s.ball.is_empty():
 				var h1: int = s.throws.filter(func(x): return x.team == 1 and x.hit).size(); var h2: int = s.throws.filter(func(x): return x.team == 2 and x.hit).size()

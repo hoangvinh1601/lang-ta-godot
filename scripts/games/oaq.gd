@@ -90,6 +90,7 @@ static func finish(g: Dictionary) -> int:
 	return 0 if g.score[1] == g.score[2] else (1 if g.score[1] > g.score[2] else 2)
 
 
+const LUCK := {1: 30.0, 2: 0.5} # how much of the choice is chance: at 30 a beginner wins about every other game although going first is a drawback here
 static func ai_move(g: Dictionary, team: int, level := 1) -> Dictionary:
 	return _search(g, team, 3 if level == 2 else 1, level).move
 
@@ -100,7 +101,7 @@ static func _search(s: Dictionary, t: int, depth: int, level: int) -> Dictionary
 		var h := clone(s); var v := float(sow(h, t, m))
 		if depth > 1 and not is_over(h) and refill(h, 3 - t):
 			v -= 0.9 * _search(h, 3 - t, depth - 1, level).v
-		v += randf() * (0.5 if level == 2 else 6.0)
+		v += randf() * LUCK.get(level, LUCK[1])
 		if v > best:
 			best = v; move = m
 	return {"v": best if not move.is_empty() else 0.0, "move": move}

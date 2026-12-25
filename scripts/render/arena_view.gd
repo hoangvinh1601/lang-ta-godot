@@ -139,9 +139,9 @@ func _world() -> void:
 	add_child(tiles)
 
 
-## Tripo3D models (CC BY 4.0, see assets/models/tripo/ASSETS.md) for four of the pieces.
+## Tripo3D models (CC BY 4.0, see assets/models/tripo/ASSETS.md) for three of the pieces.
 ## Read with the game itself: from the disk in the middle of a match each would hold up a frame.
-const TRIPO := {"non-la": preload("res://assets/models/tripo/langta-non-la.glb"), "am-tra": preload("res://assets/models/tripo/langta-am-tra.glb"), "gao-dua": preload("res://assets/models/tripo/langta-gao-dua.glb"), "doi-guoc": preload("res://assets/models/tripo/langta-doi-guoc.glb")}
+const TRIPO := {"non-la": preload("res://assets/models/tripo/langta-non-la.glb"), "am-tra": preload("res://assets/models/tripo/langta-am-tra.glb"), "gao-dua": preload("res://assets/models/tripo/langta-gao-dua.glb")}
 
 
 ## Village items in team colour. Same set for both teams; colour tells them apart.
@@ -159,24 +159,17 @@ func item_mesh(kind: String, team: int) -> Node3D:
 		_add(g, _cyl(0.32, 0.32, 0.02, 20), col, 0.01) # a ring in team colour under it
 		return g
 	match kind:
-		"non-la":
-			_add(g, _cyl(0.01, 0.38, 0.3, 16), col, 0.05)
-		"gao-dua":
-			_add(g, _sphere(0.25), col, 0.1, Vector3(1, 0.6, 1))
-			_add(g, _cyl(0.03, 0.03, 0.45), Color("#a0703c"), 0.25).rotation.z = 1
 		"trai-buoi":
 			_add(g, _sphere(0.25), col, 0.05)
 			_add(g, _sphere(0.09), Color("#3fae4f"), 0.3, Vector3(1.4, 0.4, 0.8))
 		"con-dieu":
 			_add(g, _box(Vector3(0.4, 0.4, 0.06)), col, 0.15).rotation.z = PI / 4
-		"am-tra":
-			_add(g, _sphere(0.22), col, 0.02, Vector3(1, 0.85, 1))
-			_add(g, _cyl(0.03, 0.05, 0.25), col, 0.05).rotation.z = -0.9
-			_add(g, _sphere(0.06), Color.WHITE, 0.22)
-		_:
-			for x in [0.0, 0.2]:
-				var shoe := _add(g, _box(Vector3(0.14, 0.08, 0.36)), col, 0.0)
-				shoe.position.x = x
+		_: # a pair of wooden clogs side by side: a sole with round ends on two blocks, and a strap over the toes
+			var strap := TorusMesh.new(); strap.inner_radius = 0.09; strap.outer_radius = 0.125; strap.rings = 20; strap.ring_segments = 8
+			for x in [-0.15, 0.15]:
+				var sole := _add(g, _cyl(0.12, 0.12, 0.07, 20), col, 0.14, Vector3(1, 1, 2.0)); sole.position.x = x
+				for z in [-0.11, 0.13]: var block := _add(g, _box(Vector3(0.17, 0.11, 0.09)), Color("#a0703c"), 0.055); block.position.x = x; block.position.z = z
+				var band := _add(g, strap, Color("#fff3d0"), 0.16, Vector3(1, 2.4, 1)); band.position.x = x; band.position.z = -0.08; band.rotation.x = PI / 2
 	return g
 
 

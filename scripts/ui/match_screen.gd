@@ -60,13 +60,14 @@ func _process(dt: float) -> void:
 		if p.id == session.me: me = p
 	if arena:
 		if first and not me.is_empty(): arena.yaw = PI if int(me.team) == 1 else 0.0
-		_steer(dt); arena.under = stage.offset_top / size.y
+		_steer(dt); arena.under = (stage.offset_top + stage.offset_bottom) / size.y
 		arena.draw(s, session.me, dt)
 	board.show_state(s, session.me)
 	_chips(s)
-	session.events()
+	for e in session.events():
+		if e.type == "timeout": say("Hết giờ, %s mất lượt" % ("bạn" if int(e.team) == int(me.get("team", 0)) else "đội " + Modes.TEAM_NAMES[int(e.team)]))
 	if s.over and not _finished:
-		_finished = true; over(int(s.winner), not me.is_empty() and int(me.team) == int(s.winner), s.players)
+		_finished = true; over(s, not me.is_empty() and int(me.team) == int(s.winner), s.players)
 
 
 func _steer(dt: float) -> void:
@@ -98,4 +99,4 @@ func _chips(s: Dictionary) -> void:
 
 
 func can_repeat() -> bool: return not session.online()
-func ended() -> void: if _doing: _doing.visible = false
+func ended() -> void: if arena: for c in [_doing, stick, board]: c.visible = false

@@ -33,12 +33,14 @@ func _process(dt: float) -> void:
 	dt = minf(dt, 0.1)
 	if not board.busy(): Turn.step(g, dt, _move); _move = {} # the computer waits until your move has been shown
 	board.show_state(g, 1, dt)
-	var mine: bool = g.turn == 1; var busy: bool = board.busy(); var counted := [Turn.points(g, 1), Turn.points(g, 2)]
-	status.text = "" if g.over else "Lượt %s · %d và %d %s" % ["của bạn" if mine else "của máy", counted[0], counted[1], unit()]
-	status.visible = not g.over; status.add_theme_color_override("font_color", Modes.TEAM_COLORS[g.turn])
-	hint.text = HowTo.HINT[g.game] if flat else tip("Chạm để xem nhanh" if busy else board.tip if board.tip != "" else HowTo.HINT_3D[g.game] if mine else "")
-	hint.visible = not g.over
-	if g.over and not busy and not _ended: _ended = true; over(g.winner, g.winner == 1, g.players, unit())
+	for e in g.events: if e.type == "refill": say("Hàng của %s hết sỏi: lấy 5 điểm rải lại mỗi ô 1 viên" % ("bạn" if e.team == 1 else "máy"))
+	g.events.clear()
+	var busy: bool = board.busy(); var who: int = g.last.team if busy else g.turn; var mine := who == 1; var lies: Dictionary = board.shown() # the board as you see it: the rules are ahead of the hands
+	status.text = "%s · %d và %d %s" % [("Bạn đang %s" if mine else "Máy đang %s") % ("rải sỏi" if g.game == "o-an-quan" else "đi") if busy else "Lượt của bạn" if mine else "Lượt của máy", Turn.points(g.game, lies, 1), Turn.points(g.game, lies, 2), unit()]
+	status.visible = busy or not g.over; status.add_theme_color_override("font_color", Modes.TEAM_COLORS[who])
+	hint.text = "Chạm để xem nhanh" if busy else HowTo.HINT[g.game] if flat else tip( board.tip if board.tip != "" else HowTo.HINT_3D[g.game] if mine else "")
+	if not _ended: hint.visible = busy or not g.over
+	if g.over and not busy and not _ended: _ended = true; over(g, g.winner == 1, g.players, unit())
 
 
 func unit() -> String: return "điểm" if g.game == "o-an-quan" else "quân"

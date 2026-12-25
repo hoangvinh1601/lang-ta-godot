@@ -22,7 +22,7 @@ const Fit := preload("res://scripts/ui/fit.gd")
 const PrefsScript := preload("res://scripts/ui/prefs.gd")
 const Life := preload("res://scripts/game/life.gd")
 const Store := preload("res://scripts/game/store.gd")
-const CREDITS := "Mô hình: nhà cửa, cây cối, dân làng tự làm; trâu và chó của Quaternius (CC0); nón lá, ấm trà, gáo dừa, guốc: Tripo AI (tripo3d.ai, CC BY 4.0, đã sửa màu). Nhạc: Pixabay. Âm thanh: Kenney (CC0). Chữ: Nunito (OFL). Godot Engine (MIT, godotengine.org/license)."
+const CREDITS := "Mô hình: nhà cửa, cây cối, dân làng tự làm; trâu và chó của Quaternius (CC0); nón lá, ấm trà, gáo dừa: Tripo AI (tripo3d.ai, CC BY 4.0, đã sửa màu). Nhạc: Pixabay. Âm thanh: Kenney (CC0). Chữ: Nunito (OFL). Godot Engine (MIT, godotengine.org/license)."
 
 ## Playing online is for testing only: it shows when a server is named (LANGTA_SERVER, or ?server= in the address).
 var server_url := OS.get_environment("LANGTA_SERVER") if not OS.has_feature("web") else str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('server') || ''"))

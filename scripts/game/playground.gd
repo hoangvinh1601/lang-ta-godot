@@ -14,7 +14,7 @@ static func watch(w: Dictionary, s: Dictionary) -> Array:
 		"keo-co":
 			if S.pause <= 0.0 or not w.has("beat"): w.beat = floori(S.beat)
 			w.rope = int(S.rope); w.slip = s.players.filter(func(p): return p.get("slip", 0.0) > 0.0).map(func(p): return int(p.team))
-		"nem-con": w.landed = S.throws.size() - (1 if not S.ball.is_empty() and S.ball.t < 1.1 else 0)
+		"nem-con": w.landed = S.throws.size()
 		"nhay-day": w.out = s.players.filter(func(p): return S.out.has(p.id)).size(); w.jumps = int(S.jumps)
 		"o-an-quan": w.score = [0, int(S.score[1]), int(S.score[2])]
 		"co-ganh": w.score = [0, S.b.count(1), S.b.count(2)]

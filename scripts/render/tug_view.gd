@@ -16,7 +16,6 @@ var ring: Control
 var breath: Control
 var role: Label
 var pop: Label
-var feed: Label
 var pull_btn: Button
 var brace_btn: Button
 var panel: PanelContainer
@@ -40,16 +39,15 @@ func _ready() -> void:
 func _hud() -> void:
 	meter = Control.new(); meter.custom_minimum_size = Vector2(300, 32); meter.draw.connect(_draw_meter); meter.size_flags_vertical = Control.SIZE_SHRINK_CENTER; hud.top.add_child(meter)
 	hud.hint.text = HowTo.HINT[game]
-	feed = Style.chip("", 16); feed.visible = false; hud.top.add_child(feed)
 	buttons(); var line := HFlowContainer.new(); line.alignment = FlowContainer.ALIGNMENT_CENTER; line.mouse_filter = Control.MOUSE_FILTER_IGNORE; low.add_child(line)
 	role = Style.chip("%s · thắng mini game: %s" % [Tug.ROLE_NAME[me.role], Tug.BOOST[me.role]], 16); line.add_child(role)
 	breath = Control.new(); breath.custom_minimum_size = Vector2(190, 34); breath.draw.connect(_draw_breath); line.add_child(breath)
 	var row := HBoxContainer.new(); row.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_theme_constant_override("separation", 10); row.mouse_filter = Control.MOUSE_FILTER_IGNORE; low.add_child(row)
-	brace_btn = Style.button("Ghì", func(): pass); brace_btn.custom_minimum_size = Vector2(88, 76); row.add_child(brace_btn)
+	brace_btn = Style.button("Ghì", func(): pass); brace_btn.custom_minimum_size = Vector2(88, 76); brace_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(brace_btn)
 	brace_btn.button_down.connect(func(): Action.act(g, me, {"brace": true}))
 	brace_btn.button_up.connect(func(): Action.act(g, me, {"brace": false}))
-	pull_btn = Style.button(HowTo.BUTTON[game], _pull, true); pull_btn.custom_minimum_size = Vector2(156, 76); row.add_child(pull_btn)
-	ring = Control.new(); ring.custom_minimum_size = Vector2(76, 76); ring.draw.connect(_draw_ring); ring.mouse_filter = Control.MOUSE_FILTER_IGNORE; row.add_child(ring)
+	pull_btn = Style.button(HowTo.BUTTON[game], _pull, true); pull_btn.custom_minimum_size = Vector2(156, 76); pull_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(pull_btn)
+	ring = Control.new(); ring.custom_minimum_size = Vector2(102, 102); ring.draw.connect(_draw_ring); ring.mouse_filter = Control.MOUSE_FILTER_IGNORE; row.add_child(ring)
 	pop = Label.new(); pop.add_theme_font_size_override("font_size", 34); pop.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; pop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pop.add_theme_color_override("font_outline_color", Color.WHITE); pop.add_theme_constant_override("outline_size", 10); Style.pin(pop, hud, Control.PRESET_CENTER)
 	panel = MiniPanel.new(); panel.visible = false; hud.add_child(panel)
@@ -72,10 +70,10 @@ func _draw_meter() -> void:
 
 func _draw_ring() -> void:
 	var c := ring.size / 2.0; var ph: float = fmod(g.s.beat, 1.0); var wide: bool = Tug.quality(g, 1) > 0 and Tug._team_buff(g, 1, "ho")
-	ring.draw_circle(c, 26, Color("#3fae4f") if ph < 0.1 or ph > 0.9 else Color(1, 1, 1, 0.8))
-	ring.draw_arc(c, 26 + (1.0 - ph) * 30.0, 0, TAU, 40, Color("#ffd54a") if not wide else Color("#3fae4f"), 5.0)
-	ring.draw_arc(c, 26, 0, TAU, 40, Style.INK, 3.0)
-	ring.draw_string(Style.font(800), c + Vector2(-15, 7), "Dô!", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Style.INK)
+	ring.draw_circle(c, 22, Color("#3fae4f") if ph < 0.1 or ph > 0.9 else Color(1, 1, 1, 0.8))
+	ring.draw_arc(c, 22 + (1.0 - ph) * 26.0, 0, TAU, 40, Color("#ffd54a") if not wide else Color("#3fae4f"), 5.0)
+	ring.draw_arc(c, 22, 0, TAU, 40, Style.INK, 3.0)
+	ring.draw_string(Style.font(800), c + Vector2(-13, 6), "Dô!", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Style.INK)
 
 
 func _pull() -> void:
@@ -112,10 +110,19 @@ func _open_mini(kind: String) -> void:
 	var old := panel; panel = MiniPanel.new(); old.get_parent().add_child(panel); old.queue_free()
 	panel.start(kind); panel.finished.connect(_mini_done)
 	_say(Minis.NAME[kind] + "!", Color("#8e5aa8")); _sfx("page", 0.6)
+	for i in 2: await get_tree().process_frame # until its lines have found their width the card is no size to go by
+	if panel.visible: _busy_hands(true)
+
+
+## While you are at a mini game its card has the room of what you pull with.
+func _busy_hands(on: bool) -> void: panel.visible = on; low.visible = not on; hud.hint.visible = not on
+
+
+func at_hand() -> Control: return low if low.visible else panel
 
 
 func _mini_done(ok: bool) -> void:
-	panel.visible = false
+	_busy_hands(false)
 	Action.act(g, me, {"mini": ok})
 	_say("Xong! Chờ mọi người làm xong" if ok else "Chưa được, chờ lượt sau", Color("#3fae4f") if ok else Color("#9b7b5a"))
 
@@ -130,16 +137,15 @@ func _process(dt: float) -> void:
 		var bits: PackedStringArray = e.split(":")
 		if bits[0] == "mini" and bits[1] == "me": _open_mini(bits[2])
 		elif e == "freeze":
-			feed.text = "Cả hai đội dừng kéo, giữ chặt dây: ai cũng làm mini game!"; feed.visible = true
+			hud.say("Cả hai đội dừng kéo, giữ chặt dây: ai cũng làm mini game!")
 		elif e == "resume":
-			if panel.visible: panel.visible = false # time is up for the cards still open
-			feed.text = "Kéo tiếp!"; get_tree().create_timer(1.5).timeout.connect(func(): feed.visible = false)
+			if panel.visible: _busy_hands(false) # time is up for the cards still open
+			hud.say("Kéo tiếp!", 1.5)
 		elif bits[0] == "boost" and bits[1] == "me":
 			_say("Thêm sức! " + Tug.BOOST[me.role], Color("#3fae4f")); _sfx("coin", 0.6)
 		elif bits[0] == "boost" and bits[1] != "me":
 			var p: Dictionary = g.players.filter(func(o): return o.id == bits[1])[0]
-			feed.text = ("Bạn cùng đội" if p.team == 1 else "Đội kia") + " thắng mini game: " + Tug.BOOST[p.role]; feed.visible = true
-			get_tree().create_timer(2.5).timeout.connect(func(): feed.visible = false)
+			hud.say(("Bạn cùng đội" if p.team == 1 else "Đội kia") + " thắng mini game: " + Tug.BOOST[p.role], 2.5)
 		elif e == "beat" and me.mini == "": _sfx("step", 0.15)
 	var s: Dictionary = g.s; var ten: float = s.tension
 	# people: leaning back harder as the rope tightens; digging in crouches, a slip sits you down
@@ -174,5 +180,5 @@ func _process(dt: float) -> void:
 		var buff := " · đang được tăng sức" if Tug._team_buff(g, 1, "keo") or Tug._team_buff(g, 1, "tru") or Tug._team_buff(g, 1, "ho") else ""
 		hud.status.text = ("Mini game · còn %ds" % maxi(0, ceili(g.s.pause))) if Tug.paused(g) else "Còn %ds · dây căng %d%%%s" % [ceili(Tug.left(g)), roundi(ten * 100), buff]
 	elif just_ended():
-		panel.visible = false
+		panel.visible = false; meter.visible = false
 		_say("Đội bạn thắng!" if g.winner == 1 else "Đội kia thắng" if g.winner == 2 else "Hòa", Color("#3fae4f") if g.winner == 1 else Color("#eb4b3d"))

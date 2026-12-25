@@ -40,7 +40,7 @@ func players() -> void:
 	_bones = _across.find_children("*", "Skeleton3D", true, false)[0]
 	mine = Hand.new(Color("#ffdcc0"), Color("#5b86c9")); theirs = Hand.new(Color("#e8b894"), RED); theirs.rotation.y = PI
 	mine.rest = Vector3(3.5, TOP + 1.0, 3.4) if oaq else Vector3(4.6, TOP + 1.0, 3.0); theirs.rest = Vector3(-1.6, TOP + 0.55, -2.4) if oaq else Vector3(-1.4, TOP + 0.55, -3.2)
-	_own = Look.person(Avatar.load_saved(), 3.0, Clay.mat()); Clay.blob(_own); _own.visible = false; add_child(_own) # you, when you get up for a while
+	_own = Look.person(Avatar.load_saved(), 3.0, Clay.mat()); Clay.blob(_own); ringed(_own); _own.visible = false; add_child(_own) # you, when you get up for a while
 	for h in [mine, theirs]: add_child(h); h.floor_y = TOP; h.position = h.rest
 	_table()
 
@@ -134,6 +134,7 @@ func _my_hand(up: float, grip: float, dt: float) -> void:
 	else: mine.steer(mine.rest, grip, dt)
 
 
+func shown() -> Dictionary: return _shown
 func busy() -> bool: return not _steps.is_empty() if oaq else not _go.is_empty()
 
 

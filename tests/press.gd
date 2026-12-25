@@ -226,7 +226,7 @@ func t_xuống_trâu_ở_bất_cứ_đâu() -> void:
 
 func t_bảng_kết_quả_không_che_bàn() -> void:
 	await open(); main.pick.game = "caro"; main.start(); await wait(0.2); var m = main.screen
-	m.over(1, true, main.session.state().players); await wait(m.LOOK + 0.2); var p: Control = m._result; var b: Rect2 = m.board.get_global_rect(); var side := minf(b.size.x, b.size.y); var grid := Rect2(b.get_center() - Vector2.ONE * side / 2, Vector2.ONE * side)
+	m.over(main.session.state().merged({"winner": 1}, true), true, main.session.state().players); await wait(m.LOOK + 0.2); var p: Control = m._result; var b: Rect2 = m.board.get_global_rect(); var side := minf(b.size.x, b.size.y); var grid := Rect2(b.get_center() - Vector2.ONE * side / 2, Vector2.ONE * side)
 	is_so(p.get_global_rect().intersection(grid).get_area() / grid.get_area() < 0.1, true, "bảng %s, bàn %s" % [p.get_global_rect(), grid]); is_so(m.get_global_rect().encloses(p.get_global_rect()), true, "bảng nằm trong màn")
 
 # --- settings --------------------------------------------------------------------------------------

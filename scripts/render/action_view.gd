@@ -21,8 +21,10 @@ func _ready() -> void:
 			var ring := TorusMesh.new(); ring.inner_radius = 0.5; ring.outer_radius = 0.6
 			var rgm := mesh(ring, Clay.mat(Color("#eb4b3d")), Vector3(0, Action.H, -Action.D + 0.15)); rgm.rotation.x = PI / 2
 			var paper := CylinderMesh.new(); paper.top_radius = 0.48; paper.bottom_radius = 0.48; paper.height = 0.02
-			target = mesh(paper, Clay.mat(Color("#ffd54a")), Vector3(0, Action.H, -Action.D + 0.12)); target.rotation.x = PI / 2
-			var b := SphereMesh.new(); b.radius = 0.2; b.height = 0.4; ball = mesh(b, Clay.mat(Color("#eb4b3d")), Vector3.ZERO); shade = Clay.under(ball, self, SAND); ball.visible = false
+			target = mesh(paper, Clay.mat(Color("#fff3d0")), Vector3(0, Action.H, -Action.D + 0.12)); target.rotation.x = PI / 2
+			var b := SphereMesh.new(); b.radius = 0.3; b.height = 0.6; ball = mesh(b, Clay.mat(Color("#ffe14a")), Vector3.ZERO) # yellow, with a long tail: against the red roof behind it and against the sky
+			for i in 5: var a := i * TAU / 5; var tail := BoxMesh.new(); tail.size = Vector3(0.1, 1.1, 0.03); mesh(tail, Clay.mat([Color.WHITE, Color("#3fae4f"), Color("#2f80ed"), Color("#ff8fb1"), Color.WHITE][i]), Vector3(cos(a) * 0.12, -0.75, sin(a) * 0.12), ball).rotation = Vector3(sin(a) * -0.15, 0, cos(a) * 0.15)
+			shade = Clay.under(ball, self, SAND); ball.visible = false
 		"nhay-day":
 			for side in [-1.0, 1.0]:
 				var h := Look.person({"outfit": "ba-ba", "shirt": 0x8e5aa8, "hat": "la"}, 3.0, Clay.mat()); Clay.blob(h); h.position.x = side * _reach(); h.rotation.y = -side * PI / 2; add_child(h); people["day%d" % side] = h
@@ -87,14 +89,15 @@ func _process(dt: float) -> void:
 				put(c, Vector3(0 if turn else x, 0, 0 if turn else 1.5), PI, "interact-right" if turn and not s.ball.is_empty() else "idle")
 			ball.visible = not s.ball.is_empty()
 			if ball.visible:
-				var b: Dictionary = s.ball; var v: float = 6 + b.power * 10; var f := minf(1.0, b.t / 1.1); var dz: float = Action.D * f * (1.0 if b.hit else 1.08); var tt := dz / (v * cos(1.0))
-				ball.position = Vector3(0, maxf(0.2, 1.5 + v * sin(1.0) * tt - 4.9 * tt * tt), -dz)
-				target.material_override = Clay.mat(Color("#3fae4f") if b.hit and f >= 1.0 else Color("#ffd54a"))
+				var b: Dictionary = s.ball; var v: float = 6 + b.power * 10; var f := minf(1.0, b.t / Action.FLIGHT); var dz: float = Action.D * f * (1.0 if b.hit else 1.08); var tt := dz / (v * cos(1.0))
+				ball.position = Vector3(0, maxf(0.2, 1.5 + v * sin(1.0) * tt - 4.9 * tt * tt), -dz); ball.rotation.x = atan2(v * sin(1.0) - 9.8 * tt, v * cos(1.0)) - PI / 2
+			target.material_override = Clay.mat(Color("#3fae4f") if ball.visible and s.ball.hit and s.ball.t >= Action.FLIGHT else Color("#fff3d0"))
 			if not g.over:
 				var hits := func(t): return s.throws.filter(func(x): return x.team == t and x.hit).size()
-				var mine: bool = cur.get("id") == "me"
-				hud.status.text = "%s · lần %d/3 · trúng: đội bạn %d, đội kia %d" % ["Lượt của BẠN" if mine else ("Đội kia đang ném" if cur.get("team") == 2 else "Bạn cùng đội đang ném"), s.turn / g.players.size() + 1, hits.call(1), hits.call(2)]
+				var mine: bool = cur.get("id") == "me" and s.ball.is_empty()
+				hud.status.text = "%s · lần %d/3 · trúng: Xanh %d, Đỏ %d" % ["Lượt của BẠN" if mine else "Bạn vừa ném" if cur.id == "me" else "Đội kia đang ném" if cur.team == 2 else "Bạn cùng đội đang ném", s.turn / g.players.size() + 1, hits.call(1), hits.call(2)]
 				hud.status.add_theme_color_override("font_color", Color("#2f80ed") if mine else Style.INK)
+				if not about: hud.hint.visible = mine or loose
 				power_bar.modulate.a = 1.0 if mine else 0.35; button.disabled = not mine
 		"nhay-day":
 			arc.rotation.x = fmod(s.phase, 1.0) * TAU + PI
@@ -107,7 +110,7 @@ func _process(dt: float) -> void:
 				put(c, Vector3((i - (live.size() - 1) / 2.0) * 1.2, sin(air / Action.JUMP * PI) * 0.9 if air > 0 else 0.0, 0), 0.0, "jump" if air > 0 else "idle")
 			if not g.over and not s.out.get("me", false): hud.status.text = "Còn %ds · đã nhảy %d lượt" % [maxi(0, ceili(Action.SECONDS - g.time)), s.jumps]
 	if shade: shade.transform = (arc if arc else ball).transform; shade.visible = arc != null or ball.visible
-	if game == "nhay-day": button.modulate = Color("#b6ff8f") if fmod(s.phase, 1.0) > 0.7 else Color.WHITE # now
+	if game == "nhay-day": button.visible = not s.out.has("me"); button.modulate = Color("#b6ff8f") if fmod(s.phase, 1.0) > 0.7 else Color.WHITE # now
 	if arc: aim(Vector3(0, 5, 11), Vector3(0, 1, -2))
 	else: aim(Vector3(0, 5.5, 10), Vector3(0, 2.5, -3), [Vector3(0, Action.H + 0.8, -Action.D)])
 	just_ended()

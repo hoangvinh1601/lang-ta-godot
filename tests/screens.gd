@@ -313,7 +313,7 @@ func action(game: String, whole: bool) -> void:
 	var tag: String = {"Ném còn": "nem-con", "Nhảy dây": "nhay-day", "Kéo co": "keo-co"}[game]; await enter(game, "Đấu đội"); await look(tag + "-huong-dan"); await press("Bắt đầu"); await wait(1.0); await look(tag); var y = main.screen.yard; in_the_village(y.cam, y.people.values().map(func(p): return p.global_position + Vector3.UP)); var t := 0; var drawn := {}
 	if tag == "keo-co": # every kind of mini game fits
 		for kind in ["ghep", "xep", "nut"]: y._open_mini(kind); await look("keo-co-" + kind)
-		y.panel.visible = false
+		y._busy_hands(false)
 	while whole and not y.g.over and t < 60 * 120:
 		t += 1; await process_frame; var s: Dictionary = y.g.s
 		match tag:

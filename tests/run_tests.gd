@@ -18,6 +18,7 @@ const Jobs := preload("res://scripts/game/jobs.gd")
 const Door := preload("res://scripts/village/door.gd")
 const Follow := preload("res://scripts/village/follow_cam.gd")
 const Look := preload("res://scripts/village/people_look.gd")
+const Verdict := preload("res://scripts/game/verdict.gd")
 
 var _fails := 0
 var _count := 0
@@ -186,7 +187,7 @@ func test_board_games_finish() -> void:
 		for level in [1, 2]:
 			var g := Turn.create(Modes.make_config({"game": game, "level": level}), []); var n := 0
 			while not g.over and n < 4000: Turn.step(g, 0.5, {"pit": 99, "from": 99}); n += 1
-			check(g.over, "%s, level %d, comes to an end" % [game, level]); check(g.players.map(func(p): return p.points) == [Turn.points(g, 1), Turn.points(g, 2)], "%s: points at the end" % game)
+			check(g.over, "%s, level %d, comes to an end" % [game, level]); check(g.players.map(func(p): return p.points) == [Turn.points(game, g.s, 1), Turn.points(game, g.s, 2)], "%s: points at the end" % game)
 			if game == "o-an-quan": check(g.players[0].points + g.players[1].points == 70, "ô ăn quan: 50 stones and two big ones, all counted")
 	var g := Turn.create(Modes.make_config({"game": "co-ganh"}), [{"id": "me", "name": "Me", "team": 1}]); Turn.step(g, 0.1, {"from": 0, "to": 24}); check(g.move_no == 0, "a move the rules do not allow is not played")
 
@@ -226,6 +227,10 @@ func test_rules_same_as_web() -> void:
 	hits.append(Minis.tap(k)); k.zone = 0.8
 	for i in 3: hits.append(Minis.tap(k))
 	_same({"hits": hits, "x": k.x, "speed": k.speed, "done": k.done, "ok": k.ok}, W.knot, "thắt nút")
+	for c in W.ends:
+		if c.get("s") is Dictionary and c.s.has("score"): c.s.score = {1: int(c.s.score["1"]), 2: int(c.s.score["2"])}
+		if c.get("s") is Dictionary and c.s.has("b"): c.s.b = c.s.b.map(func(v): return int(v))
+		_same(Verdict.of(c), c.says, "why it ended")
 	var l := Life.new_life()
 	_same(W.day.acts.map(func(a): return _act(D, l, a)), W.day.did, "a day in the village, act by act")
 	_same({"xu": l.xu, "bag": l.bag, "friends": l.friends, "decor": l.home.decor, "home": l.home.kind}, W.day.after, "and what you have at the end of it")

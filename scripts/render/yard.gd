@@ -150,9 +150,10 @@ func _gather() -> Array:
 func aim(from: Vector3, to: Vector3, more: Array = [], rise := false) -> void:
 	if about: return # it follows you
 	var size := get_viewport().get_visible_rect().size; var tall := tan(deg_to_rad(cam.fov) / 2.0) * 0.96; var free: Rect2 = hud.stage.get_rect()
-	if low and low.visible: # in the corner of a low window, else along the bottom
-		if low.anchor_left == 1.0: free.end.x = minf(free.end.x, low.position.x)
-		else: free.end.y = minf(free.end.y, low.position.y)
+	var hands := at_hand()
+	if hands and hands.visible: # in the corner of a low window, else along the bottom
+		if hands.anchor_left == 1.0: free.end.x = minf(free.end.x, hands.position.x)
+		else: free.end.y = minf(free.end.y, hands.position.y)
 	if g.get("over", false) and stick and stick.visible and size.x > size.y: free = free.grow_side(SIDE_LEFT, minf(0.0, free.position.x - stick.get_global_rect().end.x)) # nobody stands behind the stick you are to take
 	var wide := tall * maxf(0.1, free.size.x / size.y); var high := tall * maxf(0.1, free.size.y / size.y)
 	if not people.is_empty(): more = more + _gather(); from.x += _mid; to.x += _mid
@@ -160,6 +161,9 @@ func aim(from: Vector3, to: Vector3, more: Array = [], rise := false) -> void:
 	var far := _back(d, to, more, wide, high, at, least)
 	if rise and wide < high and far > least: d.y *= far / least; d = d.normalized(); far = _back(d, to, more, wide, high, at, least)
 	cam.position = to + d * far; cam.basis = Basis.looking_at(-d); cam.h_offset = -at.x * far; cam.v_offset = -at.y * far
+
+
+func at_hand() -> Control: return low ## what you play with just now: nobody stands behind it
 
 
 func _back(d: Vector3, to: Vector3, points: Array, wide: float, high: float, at: Vector2, least: float) -> float:
@@ -199,9 +203,12 @@ func person(p: Dictionary) -> Node3D:
 		var look := Avatar.load_saved() if p.id == "me" else {"outfit": "ba-ba", "shirt": SHIRT[p.team], "hat": "none", "variant": p.id.hash()}
 		look.merge({"shirt": SHIRT[p.team], "team": true}, true)
 		var c := Look.person(look, 3.0, Clay.mat()); add_child(c); Clay.blob(c); people[p.id] = c
-		if p.id == "me":
-			var r := TorusMesh.new(); r.inner_radius = 0.62; r.outer_radius = 0.8; mesh(r, Clay.mat(Color("#ffd54a")), Vector3(0, 0.04, 0), c).scale.y = 0.1
+		if p.id == "me": ringed(c)
 	return people[p.id]
+
+
+## You, among all the others, stand on a yellow ring.
+func ringed(c: Node3D) -> void: var r := TorusMesh.new(); r.inner_radius = 0.62; r.outer_radius = 0.8; mesh(r, Clay.mat(Color("#ffd54a")), Vector3(0, 0.04, 0), c).scale.y = 0.1
 
 
 func anim(c: Node3D, want: String) -> void:

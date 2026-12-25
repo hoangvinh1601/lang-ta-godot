@@ -25,6 +25,7 @@ func _ready() -> void:
 	Style.pin(_ways, self, Control.PRESET_CENTER_BOTTOM); _ways.visible = false
 
 
+func shown() -> Dictionary: return _steps[0].s if busy() else g.s
 func busy() -> bool: return not _steps.is_empty()
 
 
@@ -50,11 +51,12 @@ func _mine() -> bool: return not g.is_empty() and not g.over and g.turn == team 
 func _play(move: Dictionary) -> void: sel = -1; moved.emit(move)
 
 
-## The square the board is drawn in: Ô ăn quan is a long strip and fits the width, with room for the two buttons under it.
+## Where the board is drawn: Cờ gánh in a square; Ô ăn quan is a strip across the window, with room for the points and the two buttons under it.
 func _at() -> Rect2:
 	var long: bool = g.game == "o-an-quan"
 	var w := minf(minf(size.x - 28, 900.0), (size.y - 120) / 0.46) if long else minf(size.x - 28, size.y - 16)
-	return Rect2((size.x - w) / 2, (size.y - w) / 2 - (30 if long else 0), w, w)
+	if not long: return Rect2((size.x - w) / 2, (size.y - w) / 2, w, w)
+	var h := clampf(size.y - 220, w * 0.314, w * 0.63); return Rect2((size.x - w) / 2, (size.y - h) / 2 - 30, w, h) # taller squares on a phone held upright
 
 
 func _gui_input(e: InputEvent) -> void:

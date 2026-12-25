@@ -26,7 +26,7 @@ func start(kind: String) -> void:
 	_info = Style.label("", 18); words.add_child(_info)
 	_body = VBoxContainer.new(); box.add_child(_body)
 	_redraw()
-	Style.pin(self, get_parent(), Control.PRESET_CENTER_RIGHT if view.x > view.y else Control.PRESET_CENTER)
+	Style.pin(self, get_parent(), Control.PRESET_CENTER_RIGHT if view.x > view.y else Control.PRESET_CENTER_BOTTOM)
 
 
 func _cell(text: String, bg: Color, on: Callable, size := 50) -> Button:

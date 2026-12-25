@@ -36,7 +36,7 @@ func _draw() -> void:
 	if mini:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.5, 0.8, 0.43, 0.85))
 	draw_rect(Rect2(o, Vector2(n, n) * cell), Color("#fff8e1"))
-	var grid := Color("#e3cf9f")
+	var grid := Color("#cfb47c")
 	for i in n + 1:
 		draw_line(o + Vector2(i * cell, 0), o + Vector2(i * cell, n * cell), grid)
 		draw_line(o + Vector2(0, i * cell), o + Vector2(n * cell, i * cell), grid)

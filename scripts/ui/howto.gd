@@ -28,7 +28,7 @@ const STEPS := {
 
 
 static func card(parent: Control, game: String, on_start: Callable) -> PanelContainer:
-	var p := Popup_.new(); parent.add_child(p); p.box.add_child(Style.label("Cách chơi " + Modes.GAMES[game].name, 26))
+	var p := Popup_.new(760.0 if parent.get_viewport_rect().size.y < 520 else 460.0); parent.add_child(p); p.box.add_child(Style.label("Cách chơi " + Modes.GAMES[game].name, 26))
 	for i in STEPS[game].size(): p.box.add_child(Keys.tell(Style.label(""), "%d. %s" % [i + 1, STEPS[game][i]]))
 	p.foot.add_child(Style.button("Bắt đầu", func(): p.queue_free(); on_start.call(), true))
 	return p

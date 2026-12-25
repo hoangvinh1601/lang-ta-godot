@@ -82,5 +82,5 @@ func _paint() -> void:
 		if t < s[0]: now = s; break
 		t -= s[0]
 	var w := minf(on.x, on.y / 0.46) if game == "o-an-quan" else minf(on.x, on.y); var at := Rect2((on - Vector2(w, w)) / 2, Vector2(w, w))
-	if game == "o-an-quan": Folk.oaq(_picture, now[1], at, true, now[2])
+	if game == "o-an-quan": Folk.oaq(_picture, now[1], Folk.strip(at), true, now[2])
 	else: Folk.ganh(_picture, now[1], at, now[2])

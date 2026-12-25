@@ -29,16 +29,20 @@ static func _tag(ci: CanvasItem, mid: Vector2, text: String, size: float, within
 
 
 # ---------- Ô ăn quan ----------
+## at: the strip the squares fill, as tall as there is room for; a lesson has a square to draw in, strip() is the middle of it.
+static func strip(square: Rect2) -> Rect2: var h := square.size.x * 0.314; return Rect2(square.position.x, square.get_center().y - h / 2, square.size.x, h)
+
+
 ## Square i: 0 and 6 are the ends, 1 to 5 the row at the bottom, 7 to 11 the one at the top.
 static func pit(at: Rect2, i: int) -> Rect2:
-	var w := at.size.x / 7.0; var h := w * 1.1; var y := at.get_center().y - h
+	var w := at.size.x / 7.0; var h := at.size.y / 2; var y := at.position.y
 	if i % 6 == 0: return Rect2(at.position.x + w * i, y, w, h * 2)
 	return Rect2(at.position.x + w * i, y + h, w, h) if i < 6 else Rect2(at.position.x + w * (12 - i), y, w, h)
 
 
 static func oaq(ci: CanvasItem, s: Dictionary, at: Rect2, mine: bool, ui := {}) -> void:
 	var step: Dictionary = ui.get("step", {}); var g: Dictionary = step.get("s", s); var sel: int = ui.get("sel", -1); var w := at.size.x / 7.0
-	_round(ci, Rect2(at.position.x, at.get_center().y - w * 1.1, at.size.x, w * 2.2).grow(6), WOOD)
+	var tall := minf(1.4, at.size.y / 2 / w / 1.1); _round(ci, at.grow(6), WOOD)
 	for i in 12:
 		var c := pit(at, i); var end := i % 6 == 0; var bg := Color("#ffe680") if i == sel and step.is_empty() else (Color("#fff3c4") if mine and i in Oaq.PITS[1] and g.c[i] > 0 and step.is_empty() else Color("#f7e8c4"))
 		var edge := INK
@@ -46,13 +50,13 @@ static func oaq(ci: CanvasItem, s: Dictionary, at: Rect2, mine: bool, ui := {}) 
 		_round(ci, c.grow(-3), bg, edge, int(c.size.x * 0.45) if end else 6, 3 if edge == INK else 6)
 		if g.big.get(i, 0): ci.draw_circle(c.position + Vector2(c.size.x / 2, c.size.y * 0.32), w * 0.16, Color("#6b5a4a"))
 		for k in int(g.c[i]):
-			var a := k * 2.4; var d := w * (0.08 + (k % 6) * 0.045)
-			ci.draw_circle(c.position + Vector2(c.size.x / 2, c.size.y * (0.6 if end else 0.42)) + Vector2(cos(a), sin(a)) * d, w * 0.055, [Color("#8d8d96"), Color("#a39a8a"), Color("#7a7a84")][k % 3])
+			var a := k * 2.4; var d := w * (0.08 + (k % 6) * 0.045 * minf(tall, 1.2))
+			ci.draw_circle(c.position + Vector2(c.size.x / 2, c.size.y * (0.6 if end else 0.42)) + Vector2(cos(a), sin(a)) * d, w * 0.055 * tall, [Color("#8d8d96"), Color("#a39a8a"), Color("#7a7a84")][k % 3])
 		_text(ci, c.end - Vector2(c.size.x / 2, 6.0 + maxf(14.0, w * 0.18) * 0.55 + (w * 0.09 if end else 0.0)), str(g.c[i] + (10 if g.big.get(i, 0) else 0)), w * 0.18)
 	if not step.is_empty():
 		var words: String = {"pick": "Bốc %d viên" % step.hand, "drop": "Còn %d viên" % step.hand if step.hand else "Hết sỏi trên tay", "eat": "Ăn %d điểm!" % step.get("v", 0), "end": "Gặp ô quan, dừng" if step.get("why") == "quan" else "Hai ô trống, mất lượt"}[step.k]
 		_tag(ci, Vector2(pit(at, step.i).get_center().x, at.get_center().y), words, w * 0.15, at, Color("#eb4b3d") if step.k == "eat" else INK)
-	for t in [2, 1]: _text(ci, Vector2(at.get_center().x, at.get_center().y + w * 1.45 * (1 if t == 1 else -1)), "Đội %s: %d điểm" % [["Xanh", "Đỏ"][t - 1], g.score[t]], w * 0.2, ItemDraw.FILL[t])
+	for t in [2, 1]: _text(ci, Vector2(at.get_center().x, at.get_center().y + (at.size.y / 2 + maxf(22.0, w * 0.35)) * (1 if t == 1 else -1)), "Đội %s: %d điểm" % [["Xanh", "Đỏ"][t - 1], g.score[t]], w * 0.2, ItemDraw.FILL[t])
 
 
 # ---------- Cờ gánh ----------

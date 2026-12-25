@@ -16,7 +16,8 @@ const ROLES := ["keo", "tru", "ho", "keo"]
 const ROLE_NAME := {"keo": "Người kéo", "tru": "Người trụ", "ho": "Người hô"}
 const BOOST := {"keo": "Sức kéo x1.6", "tru": "Trụ chắc hơn", "ho": "Nhịp rộng hơn"}
 const BUFF_TIME := 6.0
-const LEVELS := {1: {"noise": 0.16, "mini": 0.5, "rest": false}, 2: {"noise": 0.08, "mini": 0.7, "rest": true}, 3: {"noise": 0.04, "mini": 0.85, "rest": true}}
+# against who presses 0.2 of a beat off and wins 3 mini games of 10, Dễ loses 6 games of 10; Khó loses 2 of 3 to a perfect hand
+const LEVELS := {1: {"noise": 0.3, "mini": 0.3, "rest": false}, 2: {"noise": 0.16, "mini": 0.5, "rest": true}, 3: {"noise": 0.08, "mini": 0.7, "rest": true}}
 
 
 static func setup(g: Dictionary) -> void:

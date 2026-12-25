@@ -62,10 +62,10 @@ jobs:
       - run: test -s play/man-ban-xuat.png # it opened
       - uses: actions/upload-artifact@v4
         with: { name: shots-play, path: play, retention-days: 5 }
-  weigh: # the package played by a page on a weak laptop: each half on its own, so one that fails says so at once
+  weigh: # the package played by a page on a weak laptop: each part on its own, so one that fails says so at once and none runs near its time limit on a slow runner
     needs: package
     runs-on: ubuntu-24.04
-    strategy: { fail-fast: false, matrix: { what: [heavy, games] } } # did play get heavier, at the light level weak machines get and at the full look; how each game opens and plays, and what the sounds leave behind
+    strategy: { fail-fast: false, matrix: { what: [heavy, games, sounds] } } # did play get heavier, at the light level weak machines get and at the full look; how each game opens and plays, and what the sounds leave behind
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/godot

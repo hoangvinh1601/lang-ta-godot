@@ -1,12 +1,12 @@
 // Is it smooth INSIDE each game, and does opening one stop the picture? Opens every game of the package by clicking as a
 // player does, with the processor slowed to a weak laptop's speed (as tests/visual/smooth.mjs: draw commands are counted, not
 // carried out), then the sounds: a song that comes after the first, and what footsteps leave behind in memory.
-//   node tests/perf/games.mjs <package> <route.json from route.gd> <out dir>        exit 1 when over the limits; EVERY=1 prints every
+//   node tests/perf/games.mjs games|sounds <package> <route.json from route.gd> <out dir>        exit 1 when over the limits; EVERY=1 prints every
 //   frame; FAULT=texImage2D makes every 20th such call take 150 ms: the check must turn red
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { serve, launch, open } from '../visual/browser.mjs';
 
-const [dir, route, out] = process.argv.slice(2), R = JSON.parse(readFileSync(route)), S = JSON.parse(readFileSync(new URL('../visual/budget.json', import.meta.url))).smooth;
+const [part, dir, route, out] = process.argv.slice(2), R = JSON.parse(readFileSync(route)), S = JSON.parse(readFileSync(new URL('../visual/budget.json', import.meta.url))).smooth;
 const MOST = { 1: { draws: 200, tris: 250e3 }, 3: { draws: 230, tris: 340e3 } }, OPENING = 100, GROWS = 1.5; // ms a frame may take while a game opens on the weak laptop; MB for ninety seconds on foot
 mkdirSync(out, { recursive: true });
 const site = await serve(dir), browser = await launch(), rows = [], why = [], wrong = [];
@@ -46,8 +46,8 @@ const click = async (page, [x, y]) => { await page.mouse.move(x, y); await page.
 const at = (list, k, q) => list.map((f) => f[k]).sort((a, b) => a - b)[Math.floor((list.length - 1) * q)];
 
 const say = (r) => console.log([r.level, r.what, r.opening, r.shadersOpening, r.mid, r.p95, r.worst, r.draws, `${r.tris} / ${r.peak}`, r.shaders, r.back].join(' | '));
-console.log('mức | trò | mở lâu nhất ms | shader lúc mở | giữa | 95% | tệ nhất ms | lệnh vẽ | tam giác 85% / nhiều nhất | shader giữa ván | về làng ms');
-for (const level of [1, 3]) {
+if (part === 'games') console.log('mức | trò | mở lâu nhất ms | shader lúc mở | giữa | 95% | tệ nhất ms | lệnh vẽ | tam giác 85% / nhiều nhất | shader giữa ván | về làng ms');
+for (const level of part === 'games' ? [1, 3] : []) {
   const { page, errors, close } = await village(level), cdp = await page.context().newCDPSession(page), frames = (n) => page.evaluate((n) => __frames(n), n);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   const bench = Math.min(...[await page.evaluate(() => __bench()), await page.evaluate(() => __bench()), await page.evaluate(() => __bench())]), scale = S.bench / bench; console.log(`mức ${level}, hệ số máy ${scale.toFixed(2)}`);
@@ -66,7 +66,7 @@ for (const level of [1, 3]) {
   wrong.push(...errors); await close();
 }
 
-{ // the sounds, on a clock that runs as fast as the real one
+if (part === 'sounds') { // on a clock that runs as fast as the real one
   const { page, errors, close } = await village(1), songs = []; page.on('response', (r) => /music\/.*mp3/.test(r.url()) && songs.push(`${r.status()} ${r.url().split('/').pop()}`));
   const second = () => page.evaluate(async () => { const t = __realNow(); __step(60); await new Promise((ok) => { const c = new MessageChannel(), look = () => (__realNow() - t < 1000 ? c.port2.postMessage(0) : ok()); c.port1.onmessage = look; look(); }); });
   const used = () => page.evaluate(() => { const a = new Uint32Array(__memory.buffer); let pages = 0; for (let q = 0; q < a.length; q += 1024) for (let k = q; k < q + 1024; k += 16) if (a[k]) { pages++; break; } return +(pages * 4096 / 1e6).toFixed(1); });

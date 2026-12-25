@@ -1,6 +1,6 @@
 #!/bin/bash
 # The checks of this repo, one by one or all together; CI runs the same lines.
-#   tools/gate.sh rules | screens | pictures <part>/<of> <out> | look <out> | scan <out> | touch <out> | export <folder> | play <folder> <out> | heavy <folder> | games <folder> <out>
+#   tools/gate.sh rules | screens | pictures <part>/<of> <out> | look <out> | scan <out> | touch <out> | export <folder> | play <folder> <out> | heavy <folder> | games <folder> <out> | sounds <folder> <out>
 # GODOT names the 4.3 binary (default: godot). A script error in the log fails the step even when Godot exits with 0.
 set -euo pipefail; cd "$(dirname "$0")/.."; G=${GODOT:-godot}
 KNOWN='resources still in use|ObjectDB instances leaked|Parameter "m" is null|MIME type|V-Sync'
@@ -36,6 +36,6 @@ case ${1:-} in
     rm "$2/.gdignore"; test -s "$2/index.pck" ;;
   play) [ -d tests/visual/node_modules ] || npm --prefix tests/visual i --no-audit --no-fund -s; node tests/visual/smooth.mjs "$2" "$3" ;;
   heavy) for l in 1 3; do LEVEL=$l node tests/perf/play.mjs godot "$2" tests/visual; done ;; # what weak machines get, and the full look
-  games) import; r=$(mktemp); run "$G" --headless --path . -s tests/perf/route.gd -- "$r"; node tests/perf/tabs.mjs "$2" "$r"; node tests/perf/games.mjs "$2" "$r" "$3" ;; # two tabs and their save; how smooth each game is, and its sounds
+  games|sounds) import; r=$(mktemp); run "$G" --headless --path . -s tests/perf/route.gd -- "$r"; [ "$1" = games ] || node tests/perf/tabs.mjs "$2" "$r"; node tests/perf/games.mjs "$1" "$2" "$r" "$3" ;; # how smooth each game is; two tabs and their save, and the sounds
   *) sed -n 2,5p "$0"; exit 2 ;;
 esac

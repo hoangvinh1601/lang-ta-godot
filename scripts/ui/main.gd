@@ -41,9 +41,8 @@ var _smoke := -1
 func _ready() -> void:
 	get_window().size_changed.connect(func(): Fit.apply(get_window())); Fit.apply(get_window())
 	prefs = PrefsScript.new(); add_child(prefs)
-	# PCs smooth edges with MSAA; the browser build skips it: it made no difference to speed there, but it doubles
-	# the frame's video memory on laptops that share memory with the GPU (?msaa=1 turns it on to compare)
-	if not OS.has_feature("web") or "msaa=1" in str(JavaScriptBridge.eval("location.search")): get_viewport().msaa_3d = Viewport.MSAA_2X
+	# smooth edges take memory on the graphics card: not on a machine that ran out of it (the same rule as the web build)
+	if not prefs.light: get_viewport().msaa_3d = Viewport.MSAA_4X
 	player_name = Avatar.load_saved().name
 	ui = CanvasLayer.new(); add_child(ui)
 	var args := OS.get_cmdline_user_args()

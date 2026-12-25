@@ -1,0 +1,21 @@
+name: net
+on: { push: { branches: [do-net] } }
+jobs:
+  net:
+    if: contains(github.event.head_commit.message, '[net]')
+    runs-on: ubuntu-24.04
+    strategy: { fail-fast: false, matrix: { which: [truoc, sau], part: [0, 1] } }
+    env: { GODOT: /opt/godot/godot }
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: do-net }
+      - uses: actions/checkout@v4
+        with: { path: ban, ref: "${{ matrix.which == 'truoc' && 'muc-b' || 'do-net' }}" }
+      - uses: ./do-net/.github/godot
+      - run: |
+          cp do-net/tests/visual/net* ban/tests/visual/; cd ban; $GODOT --headless --path . --import > /dev/null 2>&1 || true
+          xvfb-run -a -s "-screen 0 1920x1080x24" $GODOT --audio-driver Dummy --rendering-driver opengl3 --rendering-method gl_compatibility --path . --fixed-fps 30 --resolution 1920x1080 --script tests/visual/net.gd -- "$PWD/../net" ${{ matrix.part }}/2 res://tests/visual/net-${{ matrix.which }}.json 2>&1 | tee log.txt | grep -v "^$" | tail -60
+          cp log.txt ../net/log-${{ matrix.part }}.txt
+        timeout-minutes: 10
+      - uses: actions/upload-artifact@v4
+        with: { name: "net-${{ matrix.which }}-${{ matrix.part }}", path: net, retention-days: 5 }

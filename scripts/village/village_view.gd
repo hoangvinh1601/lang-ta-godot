@@ -20,6 +20,8 @@ const Folk := preload("res://scripts/village/folk.gd")
 const React := preload("res://scripts/game/react.gd")
 const Beasts := preload("res://scripts/village/beasts.gd")
 const Moments := preload("res://scripts/village/moments.gd")
+const Drift := preload("res://scripts/village/drift.gd")
+const Burst := preload("res://scripts/render/burst.gd")
 var follow: Follow   # where the camera stands
 var world: World     # ground, houses, plants
 var shade: Shade     # their shadows, in the browser build
@@ -29,6 +31,8 @@ var places: Places   # what can be used
 var folk: Folk       # the villagers
 var beasts: Beasts   # the dog and the ducks
 var moments: Moments # what the village does back to you
+var drift: Drift     # boats, ducks on the river, egrets
+var burst: Burst     # paper in the air for who has won
 var open := false    # everything stands and is ready to play
 const WarmUp := preload("res://scripts/village/warm_up.gd")
 var _warm_up: WarmUp = null # draws one of every kind of surface while the village opens
@@ -79,7 +83,7 @@ func _ready() -> void:
 	if not full: shade = Shade.new(world); add_child(shade); world.others.append(_paint); _paint.set_shader_parameter("shade", shade.get_texture())
 	air = Air.new(world, data, prefs); places = Places.new(world, door, data, _paint); folk = Folk.new(world, door, data, _paint)
 	beasts = Beasts.new(world, door, data, react, _paint); moments = Moments.new(world, door, data, react, folk, _paint, prefs); moments.home = func() -> Dictionary: return home
-	for o in [air, places, folk, beasts, moments]: add_child(o)
+	drift = Drift.new(world, _paint); burst = Burst.new(world.head.drift.paper); for o in [air, places, folk, beasts, moments, drift, burst]: add_child(o)
 	player = folk.me; add_child(player); anim = Folk.Look.player_of(player)
 	cam = Camera3D.new(); cam.fov = 50; cam.near = 0.15; cam.far = 260; add_child(cam)
 	var over := CanvasLayer.new(); over.layer = -1; _blink = ColorRect.new(); _blink.color = Color("#2b1d13", 0.0); _blink.set_anchors_preset(Control.PRESET_FULL_RECT); _blink.mouse_filter = Control.MOUSE_FILTER_IGNORE; over.add_child(_blink); add_child(over)
@@ -102,7 +106,7 @@ func _go_through(left: int) -> void:
 
 func _outdoors(on: bool) -> void:
 	air.env.background_mode = Environment.BG_SKY if on else Environment.BG_COLOR
-	for o in [world, air, places, folk, beasts, moments]: o.visible = on
+	for o in [world, air, places, folk, beasts, moments, drift, burst]: o.visible = on
 	for m in [world.clay, _paint]: m.set_shader_parameter("shadows", maxf(_shaded, 0.0) if on else 0.0) # in a room the roofs outside throw no shade
 
 
@@ -117,7 +121,7 @@ func lend(on: bool) -> void:
 ## Each frame from the game, whose middle is at `at`. eye: its camera; away: the villagers who have come over to cheer.
 func around(at: Vector3, dt: float, eye: Camera3D, away: Array) -> void:
 	t += dt; air.tick(dt, at + Vector3(0, 0, -10)); # the butterflies stay off it
-	places.tick(t, at); folk.tick(t, dt, at, _reach(), true, away); beasts.tick(t, dt, at, _reach(), false, true); folk.fit_words(eye, get_viewport().get_visible_rect().size, [], false) # while a game is on, those who watch it have the word
+	places.tick(t, at); folk.tick(t, dt, at, _reach(), true, away); beasts.tick(t, dt, at, _reach(), false, true); drift.tick(t, dt, at, _reach(), false); burst.tick(dt); folk.fit_words(eye, get_viewport().get_visible_rect().size, [], false) # while a game is on, those who watch it have the word
 	var free := eye.global_position.distance_to(at) - 1.0; for e in folk.npcs: if e.body.position.distance_to(eye.global_position) < free: e.body.visible = false # nobody between you and the game
 	_surround(at, at)
 
@@ -295,6 +299,7 @@ func _process(raw_dt: float) -> void:
 	air.tick(dt, pos)
 	places.tick(t, pos)
 	if _room == null:
+		drift.tick(t, dt, pos, _reach(), swimming); burst.tick(dt)
 		for e in beasts.tick(t, dt, pos, _reach(), me.sprint and moving, swimming or seat_y > 0.0): moments.heard(e[0], e[1])
 		moments.show_you(me, face, t, dt, moving, seated == "" and seat_y == 0.0)
 		if awake: moments.chatter(me, t)

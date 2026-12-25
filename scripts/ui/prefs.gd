@@ -46,7 +46,10 @@ func apply() -> void:
 
 ## How much to draw. In the browser the page's guard (web/guard.js) picks the level: it starts light, rises only while
 ## frames stay smooth and drops when they come late. A PC starts at the top and steps down here.
-const PIXELS := [0.6e6, 1.0e6, 1.6e6, 3.0e6] # the most 3D pixels a frame may have at each level, whatever the screen
+## A pixel of ours for each one of the screen from the level everybody starts at (the same numbers as the web build's settings.js).
+const PIXELS := [1.2e6, 2.1e6, 2.1e6, 3.0e6] # the most 3D pixels a frame may have at each level, whatever the screen
+const LOST := 0.6e6 # after the browser took the graphics away
+var light: bool = OS.has_feature("web") and JavaScriptBridge.eval("!!(window.langtaGuard && window.langtaGuard.light)") == true
 var level := 3
 var _start_level := 3
 var _tick := 0.0
@@ -78,7 +81,12 @@ func _set_level(l: int) -> void:
 
 func _resolution() -> void:
 	var px := get_viewport().get_visible_rect().size * get_viewport().get_screen_transform().get_scale()
-	get_viewport().scaling_3d_scale = clampf(sqrt(PIXELS[mini(level, 1) if data.quality == "thap" else level] / maxf(px.x * px.y, 1.0)), 0.4, 1.0)
+	var l: int = mini(level, 1) if data.quality == "thap" else level; var all := minf(1.0, (3.0 if l > 2 else 2.0) / maxf(1.0, _dense())); var r := sqrt((LOST if light else PIXELS[l]) / maxf(px.x * px.y, 1.0))
+	get_viewport().scaling_3d_scale = all if r > all * 0.9 else maxf(r, 0.4) # nearly all of them is the worst bargain: as soft as far fewer, and hardly quicker
+
+
+## Points of the screen for each one the page counts in: 2 or 3 on a phone.
+func _dense() -> float: return float(JavaScriptBridge.eval("devicePixelRatio")) if OS.has_feature("web") else 1.0
 
 
 func _process(dt: float) -> void:

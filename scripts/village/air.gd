@@ -58,9 +58,8 @@ func _sky_life() -> void:
 	_clouds = Node3D.new(); _clouds.add_child(m); add_child(_clouds)
 	# swallows: a flat V with a wing beat in the vertex shader, moved along circles in tick()
 	var bm := ArrayMesh.new(); var v := PackedVector3Array([Vector3(0, 0, 0.25), Vector3(-0.9, 0.15, -0.2), Vector3(0, 0, -0.15), Vector3(0, 0, 0.25), Vector3(0, 0, -0.15), Vector3(0.9, 0.15, -0.2)])
-	var ba := []; ba.resize(Mesh.ARRAY_MAX); ba[Mesh.ARRAY_VERTEX] = v; bm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ba)
-	var sh := Shader.new(); sh.code = "shader_type spatial; render_mode unshaded, cull_disabled; void vertex() { float s = sin(TIME * 14.0 + float(INSTANCE_ID) * 1.7); VERTEX.y += abs(VERTEX.x) * s * 0.6; } void fragment() { ALBEDO = vec3(0.16, 0.17, 0.22); }"
-	var bmat := ShaderMaterial.new(); bmat.shader = sh
+	var ba := []; ba.resize(Mesh.ARRAY_MAX); ba[Mesh.ARRAY_VERTEX] = v; var dark := PackedColorArray(); dark.resize(v.size()); dark.fill(Color(0.16, 0.17, 0.22)); ba[Mesh.ARRAY_COLOR] = dark; bm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ba)
+	var bmat := _wings(14.0, 0.6)
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = bm; mm.instance_count = 9
 	_birds = MultiMeshInstance3D.new(); _birds.multimesh = mm; _birds.material_override = bmat; _birds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_birds)
 	for i in 9: _bird_paths.append({"c": Vector3([-44, 10, 50][i % 3], 0, [-6, 30, -20][i % 3]), "r": rng.randf_range(10, 22), "h": rng.randf_range(11, 17), "w": rng.randf_range(0.35, 0.6) * (1 if i % 2 else -1), "a": rng.randf() * TAU})
@@ -72,8 +71,7 @@ func _sky_life() -> void:
 			for k in range(1, lobe.size() - 1):
 				for v2: Vector3 in [lobe[0], lobe[k], lobe[k + 1]]: q.set_color(Color.WHITE.darkened(smoothstep(0.06, 0.115, v2.x) * 0.45)); q.add_vertex(Vector3(v2.x * side, 0, v2.z))
 	for v2 in [Vector3(0, 0.004, 0.06), Vector3(-0.01, 0.004, 0), Vector3(0.01, 0.004, 0), Vector3(0, 0.004, -0.05), Vector3(0.01, 0.004, 0), Vector3(-0.01, 0.004, 0)]: q.set_color(Color(0.12, 0.1, 0.1)); q.add_vertex(v2)
-	var fsh := Shader.new(); fsh.code = "shader_type spatial; render_mode unshaded, cull_disabled; void vertex() { VERTEX.y += abs(VERTEX.x) * sin(TIME * 16.0 + float(INSTANCE_ID) * 2.3) * 0.9; } void fragment() { ALBEDO = COLOR.rgb; }"
-	var fm := ShaderMaterial.new(); fm.shader = fsh
+	var fm := _wings(16.0, 0.9)
 	fly.mesh = q.commit(); fly.material_override = fm; fly.amount = 10; fly.lifetime = 7.0; fly.preprocess = 7.0; fly.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	fly.emission_box_extents = Vector3(9, 0.6, 9); fly.gravity = Vector3.ZERO; fly.direction = Vector3(1, 0.3, 0); fly.spread = 180
 	fly.initial_velocity_min = 0.4; fly.initial_velocity_max = 1.1; fly.local_coords = false
@@ -82,6 +80,10 @@ func _sky_life() -> void:
 	fly.color_initial_ramp = g; fly.particle_flag_align_y = false
 	fly.position = Vector3(0, 1.0, 0); fly.name = "butterflies"; _butterflies = fly; add_child(fly)
 var _butterflies: CPUParticles3D
+
+
+func _wings(pace: float, wide: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = load("res://assets/shaders/wings.gdshader"); m.set_shader_parameter("pace", pace); m.set_shader_parameter("wide", wide); m.set_shader_parameter("full", _full); return m
 
 
 ## The sky turns slowly round the village; the butterflies stay with you.

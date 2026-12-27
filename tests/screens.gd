@@ -243,6 +243,7 @@ func board(game: String, on: String, whole: bool) -> void:
 			await wait(0.1)
 			if m.board.busy(): await tap(root.get_visible_rect().size * Vector2(0.5, 0.45)) # see it quickly
 			continue
+		await wait(0.25) # nobody presses in the very moment their turn begins
 		n += 1; var no: int = m.g.move_no; var move: Dictionary = (Oaq if game[0] == "Ô" else Ganh).ai_move(m.g.s, 1, 2)
 		if on == "Bàn 3D": await by_hand(m.board, game, move, n)
 		else: await on_paper(m.board, game, move)
@@ -284,7 +285,7 @@ func by_hand(b: Node3D, game: String, m: Dictionary, n: int) -> void:
 		await tap(at.call(b._pit(9))); told("Hàng này của máy", "bấm hàng của máy"); await tap(at.call(b._pit(6))); told("Ô quan", "bấm ô quan")
 		var other: int = 1 if m.pit != 1 else 2; await tap(at.call(b._pit(other))); check(b._pit_on == other and b.busy() == false, "bấm một ô mà không chọn")
 	if b._pit_on != m.pit: await tap(at.call(b._pit(m.pit) + Vector3(0.45, 0, -0.4))) # hurrying their move along may have pressed it already
-	check(b._pit_on == m.pit, "bấm lệch trong ô %d mà không chọn ô đó (đang chọn %d, trúng ô %d, lượt %s, bận %s, lời \"%s\", chỗ %s, dưới tay %s)" % [m.pit, b._pit_on, b._square(b.point), b._my_turn(), b.busy(), main.screen.told.text if main.screen.told.visible else "", at.call(b._pit(m.pit) + Vector3(0.45, 0, -0.4)), root.gui_get_hovered_control()])
+	check(b._pit_on == m.pit, "bấm lệch trong ô %d mà không chọn ô đó" % m.pit)
 	if n == 1: await look("oaq-3d-chon"); await turned("oaq-3d-xoay")
 	await tap(at.call(b._way_at(m.dir).at + Vector3(0.2, 0, 0.15)))
 	if n == 1: await wait(1.2); check(b.busy(), "bấm mũi tên mà tay không rải"); await look("oaq-3d-rai"); short_sleeve(b)

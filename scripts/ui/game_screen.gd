@@ -97,7 +97,7 @@ func _place() -> void:
 
 
 func _physics_process(dt: float) -> void:
-	_still += 1; if _still == 6: _kept = maxf(_kept, _need)
+	_still += 1; if _still == 6: _kept = maxf(_kept, _need); stage.offset_top = _kept
 	if told.visible: _told_for -= dt; told.visible = _told_for > 0.0; _place() # the board moves when the window or the words at the top change
 
 
@@ -113,7 +113,7 @@ func _fit() -> void:
 	var need := head.position.y + top.size.y + 6
 	if _window != size: _window = size; _kept = 0.0; _still = 0
 	if _need != need: _need = need; _still = 0
-	stage.offset_top = maxf(_kept, need)
+	if _kept == 0.0: stage.offset_top = need
 	var beside := _result != null and size.x > size.y; stage.offset_right = -_result.size.x - 20 if beside else 0.0
 	stage.offset_bottom = -_result.size.y - 20 if _result and not beside else 0.0
 

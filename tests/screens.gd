@@ -300,8 +300,8 @@ func told(words: String, when: String) -> void: var t: Label = main.screen.told;
 func off_the_board() -> void:
 	var t: Label = main.screen.told; var b = main.screen.board; if not t.visible: return
 	var r := Rect2(t.position, t.size); var table := PackedVector2Array([0, 1, 3, 2].map(func(k): return b.cam.unproject_position(b.to_global(b._corners[k]))))
-	check(Geometry2D.intersect_polygons(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), table).is_empty(), "lời \"%s\" nằm trên mặt bàn" % t.text.replace("\n", " "))
-	check(Rect2(Vector2.ZERO, root.get_visible_rect().size).encloses(r) and not main.screen.top.get_global_rect().intersects(r), "lời \"%s\" ra ngoài màn hay đè dòng trên cùng" % t.text.replace("\n", " "))
+	check(Geometry2D.intersect_polygons(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), table).is_empty(), "lời \"%s\" nằm trên mặt bàn: %s, bàn %s, từ %d" % [t.text.replace("\n", " "), r, table, main.screen.stage.offset_top])
+	check(Rect2(Vector2.ZERO, root.get_visible_rect().size).encloses(r) and not main.screen.top.get_global_rect().intersects(r), "lời \"%s\" ra ngoài màn hay đè dòng trên cùng: %s, %s" % [t.text.replace("\n", " "), r, main.screen.top.get_global_rect()])
 
 
 ## The phone is turned, or the window made smaller, in the middle of a game, and then back: everything finds its place.

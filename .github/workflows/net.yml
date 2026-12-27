@@ -4,7 +4,7 @@ jobs:
   net:
     if: contains(github.event.head_commit.message, '[net]')
     runs-on: ubuntu-24.04
-    strategy: { fail-fast: false, matrix: { which: [truoc, sau], part: [lang, man1, man3] } }
+    strategy: { fail-fast: false, matrix: { which: [truoc, sau], part: [lang, man1, man3, nho] } }
     env: { GODOT: /opt/godot/godot }
     steps:
       - uses: actions/checkout@v4
@@ -17,11 +17,13 @@ jobs:
           X="xvfb-run -a -s '-screen 0 1920x1920x24' $GODOT --audio-driver Dummy --rendering-driver opengl3 --rendering-method gl_compatibility --path ."
           case ${{ matrix.part }} in
             lang) eval "$X --fixed-fps 30 --resolution 1920x1080 --script tests/visual/net.gd -- '$PWD/../net' 0/1 res://tests/visual/net-cho.json" > ../net/log.txt 2>&1 || true
-                  eval "$X --script tests/visual/net-nho.gd" > ../net/nho.txt 2>&1 || true ;;
+                  ;;
+            nho) timeout 900 $GODOT --headless --path . --script tests/visual/net-nho.gd > ../net/nho.txt 2>&1 || true ;;
             man*) n=${{ matrix.part }}; timeout 1000 bash -c "$X --fixed-fps 60 -s tests/screens.gd -- ${n#man} '$PWD/../net'" > ../net/log.txt 2>&1 || true ;;
           esac; tail -50 ../net/*.txt
         timeout-minutes: 20
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with: { name: "net-${{ matrix.which }}-${{ matrix.part }}", path: net, retention-days: 5 }
   gom: # as the "soi" branch does: where the pictures can be fetched from
     needs: net

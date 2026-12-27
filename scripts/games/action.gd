@@ -72,7 +72,7 @@ static func _bot(g: Dictionary, p: Dictionary, dt: float) -> void:
 			var noise := 0.1 if g.level == 2 else 0.2
 			act(g, p, {"power": 0.55 + (randf() - 0.5) * 2 * noise})
 		"nhay-day":
-			if s.out.get(p.id, false) or fposmod(s.phase, 1.0) < 0.8 or s.tried.get(p.id, -1) == s.jumps: return
+			if s.out.get(p.id, false) or fmod(s.phase, 1.0) < 0.8 or s.tried.get(p.id, -1) == s.jumps: return
 			s.tried[p.id] = s.jumps # one go at each sweep: tried again every frame, nobody ever missed
 			if randf() < (0.985 if g.level == 2 else 0.95): act(g, p, {"tap": true})
 

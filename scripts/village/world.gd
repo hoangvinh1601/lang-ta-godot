@@ -33,7 +33,7 @@ var _seen := Vector3(INF, 0, 0)             # where and at which level the squar
 
 func _init(pc: bool) -> void:
 	full = pc
-	var raw := FileAccess.get_file_as_bytes(FILE); var body := raw.slice(4).decompress(raw.decode_u32(0), FileAccess.COMPRESSION_DEFLATE)
+	var raw := FileAccess.get_file_as_bytes(FILE); var body := raw.slice(4).decompress(raw.decode_u32(0), FileAccess.COMPRESSION_BROTLI)
 	var n := body.decode_u32(0); head = JSON.parse_string(body.slice(4, 4 + n).get_string_from_utf8())
 	var part := func(k: String): var w: Array = head.where[k]; return bytes_to_var(body.slice(4 + n + int(w[0]), 4 + n + int(w[0]) + int(w[1])))
 	_p = part.call("p"); _n = part.call("n"); _c = part.call("c"); _i = part.call("i"); _at = part.call("at")

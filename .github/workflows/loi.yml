@@ -1,0 +1,32 @@
+# The engine for the browser with only what this game uses: less to fetch on the first visit. Built by hand or when a commit says [loi];
+# the result lies on the branch "loi", where .github/godot takes it from.
+name: loi
+on: { push: { branches: [do-net] } }
+jobs:
+  dung:
+    if: contains(github.event.head_commit.message, '[loi]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    strategy: { fail-fast: false, matrix: { chu: ["yes", "no"] } }
+    steps:
+      - run: |
+          pip install -q scons==4.8.1
+          git clone -q --depth 1 -b 4.3-stable https://github.com/godotengine/godot; git clone -q --depth 1 -b 3.1.64 https://github.com/emscripten-core/emsdk
+          emsdk/emsdk install 3.1.64 > /dev/null; emsdk/emsdk activate 3.1.64 > /dev/null; . emsdk/emsdk_env.sh
+          OFF=$(for m in astcenc basis_universal bmp camera csg cvtt dds enet etcpak fbx gltf gridmap hdr interactive_music jpg jsonrpc ktx lightmapper_rd mbedtls meshoptimizer minimp3 mobile_vr mono msdfgen multiplayer navigation noise ogg openxr raycast squish svg tga theora tinyexr upnp vhacd vorbis webrtc webxr xatlas_unwrap zip; do printf "module_%s_enabled=no " $m; done)
+          cd godot; time scons platform=web target=template_release threads=no production=yes optimize=size deprecated=no minizip=no module_text_server_adv_enabled=${{ matrix.chu }} module_text_server_fb_enabled=${{ matrix.chu == 'yes' && 'no' || 'yes' }} $OFF -j4 2>&1 | tail -15
+          ls -la bin; mkdir -p ../ra; cp bin/*.zip ../ra/web_nothreads_release_${{ matrix.chu }}.zip; cd ../ra; unzip -q -o *.zip; for f in *.wasm; do echo "$f $(stat -c%s $f) gz $(gzip -9c $f | wc -c)"; done; rm -f *.wasm *.js *.html
+      - uses: actions/upload-artifact@v4
+        with: { name: "loi-${{ matrix.chu }}", path: ra, retention-days: 5 }
+  gom:
+    needs: dung
+    if: ${{ !cancelled() && contains(github.event.head_commit.message, '[loi]') }}
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "loi-*", path: tam, merge-multiple: true }
+      - run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git checkout -q --orphan loi && git rm -rqf --cached . && git add -f tam && git commit -qm "Engine for the browser, from ${GITHUB_SHA::7}" && git push -qf origin loi

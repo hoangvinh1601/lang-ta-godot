@@ -262,7 +262,7 @@ func on_paper(b: Control, game: String, m: Dictionary) -> void:
 func by_hand(b: Node3D, game: String, m: Dictionary, n: int) -> void:
 	var at := func(p: Vector3) -> Vector2: return b.cam.unproject_position(b.to_global(Vector3(p.x, b.TOP, p.z)))
 	if game[0] != "Ô":
-		var from: Vector3 = b._at(m.from); var to: Vector3 = b._at(m.to); var off := Vector3(0.5, 0, 0.1) * [1, -1][n / 4 % 2]
+		var from: Vector3 = b._at(m.from); var to: Vector3 = b._at(m.to); var off := Vector3(0.5, 0, 0.1) * (1 if n / 4 % 2 == 0 else -1)
 		if n == 1:
 			await tap(at.call(b._at(12))); told("quân của bạn", "bấm ô trống lúc tay không")
 			await tap(at.call(b._at(range(25).filter(func(i): return b._shown.b[i] == 2)[0]))); told("quân của máy", "bấm quân của máy")
@@ -296,7 +296,7 @@ func told(words: String, when: String) -> void: var t: Label = main.screen.told;
 ## The phone is turned, or the window made smaller, in the middle of a game, and then back: everything finds its place.
 func turned(what: String, now := true) -> void:
 	if not now: return
-	var was := SIZES[nr]; root.size = Vector2i(was.y, was.x) if nr < 2 else Vector2i(1100, 700); await wait(0.3); await look(what); root.size = was; await wait(0.3)
+	var was: Vector2i = SIZES[nr]; root.size = Vector2i(was.y, was.x) if nr < 2 else Vector2i(1100, 700); await wait(0.3); await look(what); root.size = was; await wait(0.3)
 
 
 ## Your sleeve is a little one: a whole arm lay over the squares in front of it.

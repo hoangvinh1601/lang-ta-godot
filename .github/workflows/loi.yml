@@ -2,12 +2,9 @@
 # Built by hand when the engine's version or what the game needs changes; the result lies on the branch "loi", and .github/godot takes it
 # from there by commit and checksum: both are printed at the end and go into that file by hand.
 name: loi
-on:
-  workflow_dispatch: {}
-  push: { branches: [do-net] }
+on: { workflow_dispatch: {} }
 jobs:
   dung:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[loi]')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions: { contents: write }

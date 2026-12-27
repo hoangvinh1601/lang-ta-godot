@@ -94,14 +94,14 @@ var _last := "" # what the other side has just done
 
 
 ## Words for a place on the board, why nothing happened there or what has: beside the board, never on it.
-func tell(text: String, at: Vector3) -> void: hud.tell(text, cam.unproject_position(to_global(Vector3(at.x, TOP + 0.5, at.z))), on_screen(_corners + ([_heaps[1].tag.position + Vector3(0, 0, 0.35)] if oaq else [])))
+func tell(text: String, at: Vector3) -> void: hud.tell(text, cam.unproject_position(to_global(Vector3(at.x, TOP + 0.5, at.z))), table_on_screen)
 
 
-## The part of the window these places take.
-func on_screen(places: Array) -> Rect2:
-	var r := Rect2(cam.unproject_position(to_global(places[0])), Vector2.ZERO)
-	for p: Vector3 in places: r = r.expand(cam.unproject_position(to_global(p)))
-	return r
+## The part of the window the board takes, with your score that lies before it.
+func table_on_screen() -> Rect2:
+	var places: Array = _corners.slice(0, 4).map(func(p): return cam.unproject_position(to_global(p))); var r := Rect2(places[0], Vector2.ZERO)
+	for p: Vector2 in places: r = r.expand(p)
+	return r.expand(cam.unproject_position(to_global(_heaps[1].tag.position + Vector3(0, 0, 0.35)))) if oaq else r
 
 
 # --- your finger or mouse ---------------------------------------------------------------------------

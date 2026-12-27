@@ -359,7 +359,7 @@ func action(game: String, whole: bool) -> void:
 	if tag == "keo-co": # the next one has a mini game in it, and the way back to the simple match
 		await enter(game, "Đấu đội"); check(button("Ván tập") != null, "ván sau không có nút Ván tập"); await press("Bắt đầu"); y = main.screen.yard; var most := 60 * 40
 		while not y.panel.visible and most > 0: most -= 1; await on_beat(y)
-		if check(y.panel.visible and y.g.s.pause > 0.0, "ván hai không có mini game"): await wait(3.0); check(y.g.s.pause == y.Tug.MINI_TIME, "chưa bấm gì mà đồng hồ mini game đã chạy"); await follow_hand(y); await wait(1.5); check(not y.Tug.paused(y.g), "xong mini game mà chưa kéo tiếp")
+		if check(y.panel.visible and y.g.s.pause > 0.0, "ván hai không có mini game"): await wait(3.0); at_rest(); await look("keo-co-giua-van"); check(y.g.s.pause == y.Tug.MINI_TIME, "chưa bấm gì mà đồng hồ mini game đã chạy"); await follow_hand(y); await wait(1.5); check(not y.Tug.paused(y.g), "xong mini game mà chưa kéo tiếp")
 		await press("‹")
 
 
@@ -377,9 +377,14 @@ func first_pull(y: Node3D) -> void:
 	check(y.g.winner == 1, "ván đầu bấm theo nhịp mà không thắng")
 
 
+## The lines at the top say that nobody pulls while the mini games are open.
+func at_rest() -> void: var s = main.screen; check(s.status.text == "Mini game" and s.note.visible and "Nghỉ kéo" in s.note.text and not s.hint.visible, "đang mini game mà dòng trên cùng nói: %s, %s" % [s.status.text, s.note.text])
+
+
 func mini_game(y: Node3D, kind: String) -> void:
+	while y.Tug.paused(y.g): await process_frame # the others are still at the last one
 	y.g.s.ready = 0; y.g.s.next = 0.0; for i in 30: if not y.panel.visible: await process_frame # as in a match: everybody stops for it
-	y.me.mini = kind; await y._open_mini(kind); check(main.screen.status.text == "Mini game" and main.screen.note.visible and "Nghỉ kéo" in main.screen.note.text, "đang mini game mà dòng trên cùng nói: %s, %s" % [main.screen.status.text, main.screen.note.text]); await look("keo-co-" + kind); if kind == "xep": await turned("keo-co-xep-xoay")
+	y.me.mini = kind; await y._open_mini(kind); name = "keo-co-" + kind; at_rest(); await look(name); if kind == "xep": await turned("keo-co-xep-xoay")
 	var p = y.panel; await wait(2.0); check(p.m.left == p.Minis.TIME[kind], "%s: chưa bấm mà đồng hồ đã chạy" % kind); var on: Transform2D = p._table.get_global_transform()
 	if kind == "ghep": await tap(on * p._square(Vector2i(0, 0)).get_center()); await tap(on * p._square(Vector2i(4, 4)).get_center()); check("cạnh nhau" in p._info.text, "đổi hai món xa nhau mà không nói gì")
 	if kind == "xep": await tap(on * p._square(Vector2i(0, 0)).get_center()); check("mảnh" in p._info.text, "chưa chọn mảnh mà không nói gì")

@@ -77,21 +77,28 @@ func say(text: String, seconds := 3.5) -> void: # INF: until something else is s
 	if now == _said: note.visible = false
 
 
-## A few words by the place you pressed, or where something just happened: never silence. "": away with them. board: what they must not
-## lie on, for that is where you play: they stand under it, or over it where the window ends with it.
-var _told_for := 0.0
-func tell(text: String, at := Vector2.ZERO, board := Rect2()) -> void:
+## A few words by the place you pressed, or where something just happened: never silence. "": away with them. board() -> Rect2: where you
+## play, and so where they must not lie: under it, else over it, else in the corner of the window on that side.
+var _told_for := 0.0; var _told_at := Vector2.ZERO; var _board := Callable()
+func tell(text: String, at := Vector2.ZERO, board := Callable()) -> void:
 	told.visible = text != ""; if text == "": return
-	told.tell(text); _told_for = 1.0 + text.length() * 0.045; told.pivot_offset = told.size / 2.0
-	var y := at.y - told.size.y - 14.0
-	if board.has_area(): y = board.end.y + 10.0 if board.end.y + told.size.y + 18.0 <= size.y else board.position.y - told.size.y - 10.0
-	told.position = Vector2(clampf(at.x - told.size.x / 2.0, 12.0, maxf(12.0, size.x - told.size.x - 12.0)), clampf(y, stage.offset_top, maxf(stage.offset_top, size.y - told.size.y - 12.0))).round()
+	told.tell(text); _told_for = 1.0 + text.length() * 0.045; told.pivot_offset = told.size / 2.0; _told_at = at; _board = board; _place()
 	create_tween().tween_property(told, "scale", Vector2.ONE, 0.15).from(Vector2.ONE * 0.85)
+
+
+func _place() -> void:
+	var x := _told_at.x - told.size.x / 2.0; var y := _told_at.y - told.size.y - 14.0; var top_y := stage.offset_top
+	if _board.is_valid():
+		var b: Rect2 = _board.call()
+		if b.end.y + told.size.y + 18.0 <= size.y: y = b.end.y + 10.0
+		elif b.position.y - told.size.y - 8.0 >= top_y: y = b.position.y - told.size.y - 8.0
+		else: y = top_y; x = 0.0 if _told_at.x < size.x / 2.0 else size.x
+	told.position = Vector2(clampf(x, 12.0, maxf(12.0, size.x - told.size.x - 12.0)), clampf(y, top_y, maxf(top_y, size.y - told.size.y - 12.0))).round()
 
 
 func _physics_process(dt: float) -> void:
 	_still += 1; if _still == 6: _kept = maxf(_kept, _need)
-	if told.visible: _told_for -= dt; told.visible = _told_for > 0.0
+	if told.visible: _told_for -= dt; told.visible = _told_for > 0.0; _place() # the board moves when the window or the words at the top change
 
 
 ## Room once needed for the words stays theirs until the window changes: a longer line must not move the board under your finger.
@@ -104,7 +111,7 @@ func _fit() -> void:
 	Fit.wrap(status, room - 58) # beside the way out
 	if _result: _result.custom_minimum_size.x = minf(_wide, size.x - 24)
 	var need := head.position.y + top.size.y + 6
-	if _window != size: _window = size; _kept = 0.0; _still = 0; told.visible = false
+	if _window != size: _window = size; _kept = 0.0; _still = 0
 	if _need != need: _need = need; _still = 0
 	stage.offset_top = maxf(_kept, need)
 	var beside := _result != null and size.x > size.y; stage.offset_right = -_result.size.x - 20 if beside else 0.0

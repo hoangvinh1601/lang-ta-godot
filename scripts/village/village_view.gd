@@ -129,7 +129,7 @@ func around(at: Vector3, dt: float, eye: Camera3D, away: Array) -> void:
 
 ## What this machine can draw, 0 to 3, and how far off villagers are drawn then.
 func _level() -> int: return 3 if prefs == null else mini(prefs.level, 1) if prefs.data.quality == "thap" else prefs.level
-func _reach() -> float: return [22.0, 26.0, 40.0, 46.0][_level()] if not world.full else 60.0
+func _reach() -> float: return [22.0, 24.0, 40.0, 46.0][_level()] if not world.full else 60.0
 
 
 ## The village as seen from `at`, with its shadows round `shaded`.

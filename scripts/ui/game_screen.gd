@@ -78,21 +78,23 @@ func say(text: String, seconds := 3.5) -> void: # INF: until something else is s
 
 
 ## A few words by the place you pressed, or where something just happened: never silence. "": away with them. board() -> Rect2: where you
-## play, and so where they must not lie: under it, else over it, else in the corner of the window on that side.
+## play, and so where they must not lie: under it, else over it (on longer lines where it is low there), else in the corner of the window on that side.
 var _told_for := 0.0; var _told_at := Vector2.ZERO; var _board := Callable()
 func tell(text: String, at := Vector2.ZERO, board := Callable()) -> void:
 	told.visible = text != ""; if text == "": return
-	told.tell(text); _told_for = 1.0 + text.length() * 0.045; told.pivot_offset = told.size / 2.0; _told_at = at; _board = board; _place()
+	told.tell(text); _told_for = 1.0 + text.length() * 0.045; _told_at = at; _board = board; _place(); told.pivot_offset = told.size / 2.0
 	create_tween().tween_property(told, "scale", Vector2.ONE, 0.15).from(Vector2.ONE * 0.85)
 
 
 func _place() -> void:
-	var x := _told_at.x - told.size.x / 2.0; var y := _told_at.y - told.size.y - 14.0; var top_y := stage.offset_top
+	var top_y := stage.offset_top; var y := _told_at.y - told.size.y - 14.0; var corner := false
 	if _board.is_valid():
-		var b: Rect2 = _board.call()
-		if b.end.y + told.size.y + 18.0 <= size.y: y = b.end.y + 10.0
-		elif b.position.y - told.size.y - 8.0 >= top_y: y = b.position.y - told.size.y - 8.0
-		else: y = top_y; x = 0.0 if _told_at.x < size.x / 2.0 else size.x
+		var b: Rect2 = _board.call(); told.tell(told.words); y = b.end.y + 10.0
+		if y + told.size.y + 8.0 > size.y:
+			if b.position.y - told.size.y - 8.0 < top_y: told.tell(told.words, Bubble.WIDE * 2.0)
+			y = b.position.y - told.size.y - 8.0; corner = y < top_y
+			if corner: told.tell(told.words); y = top_y
+	var x := (0.0 if _told_at.x < size.x / 2.0 else size.x) if corner else _told_at.x - told.size.x / 2.0
 	told.position = Vector2(clampf(x, 12.0, maxf(12.0, size.x - told.size.x - 12.0)), clampf(y, top_y, maxf(top_y, size.y - told.size.y - 12.0))).round()
 
 

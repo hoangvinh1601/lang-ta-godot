@@ -84,7 +84,7 @@ func _mark(at: Vector3, color: Color, size: float, shape := "", lift := 0.1) -> 
 
 func _label() -> Label3D:
 	var l := Label3D.new(); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; l.fixed_size = true; 
-	l.font = Style.font(800); l.font_size = 40; l.outline_size = 16; l.modulate = Style.INK; l.outline_modulate = Color("#fffdf5"); l.visible = false; add_child(l)
+	l.font = Style.font(800); l.font_size = 56; l.outline_size = 26; l.modulate = Style.INK; l.outline_modulate = Color("#fffdf5"); l.visible = false; add_child(l)
 	return l
 
 

@@ -15,8 +15,8 @@ func p_games() -> void: pass
 func p_a_net() -> void:
 	main.prefs._set_level(1); if "msaa" in OS.get_cmdline_user_args(): root.msaa_3d = Viewport.MSAA_2X
 	for S in JSON.parse_string(FileAccess.get_file_as_string(OS.get_cmdline_user_args()[2])):
-		var y := deg_to_rad(S.yaw); await stand(S.x, S.z, y); await run(60); v.t = S.at; await run(3)
-		for shape in ([["", Vector2i(1920, 1080)], ["-dt", Vector2i(585, 1266)]] if not S.has("look") else [["", Vector2i(1920, 1080)]]):
+		main.prefs._set_level(int(S.get("level", 1))); var y := deg_to_rad(S.yaw); await stand(S.x, S.z, y); await run(60); v.t = S.at; await run(3)
+		for shape in ([["", Vector2i(1920, 1080)], ["-dt", Vector2i(585, 1266)]] if not S.has("look") and not S.name.begins_with("trong") else [["", Vector2i(1920, 1080)]]):
 			root.size = shape[1]; await run(20); paused = true; var top := main.find_children("*", "CanvasLayer", true, false).filter(func(l): return l.visible); for l in top: l.visible = false
 			if S.has("look"): var q: Array = S.look; v.cam.global_position = Vector3(q[0], q[1], q[2]); v.cam.look_at(Vector3(q[3], q[4], q[5]))
 			for i in 4: await process_frame

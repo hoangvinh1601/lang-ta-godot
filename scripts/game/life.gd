@@ -79,9 +79,13 @@ static func sell(D: Dictionary, l: Dictionary, item: String) -> Dictionary:
 	return {"ok": true}
 
 
+## Seconds from `at` till now on the wall clock. If that clock was turned back since, nobody can say: long enough.
+static func since(at: float, now: float) -> float: return INF if now < at else now - at
+
+
 static func stone_wait(l: Dictionary, spot: Dictionary, t: float) -> float:
 	if not l.picked.has(spot.id): return 0.0
-	return INF if spot.kind == "big" else maxf(0.0, PILE_REGROW - (t - float(l.picked[spot.id])))
+	return INF if spot.kind == "big" else maxf(0.0, PILE_REGROW - since(float(l.picked[spot.id]), t))
 
 
 static func pick_stones(D: Dictionary, l: Dictionary, spot: Dictionary, t: float) -> Dictionary:
@@ -97,7 +101,7 @@ static func pick_stones(D: Dictionary, l: Dictionary, spot: Dictionary, t: float
 
 static func plot_state(D: Dictionary, l: Dictionary, id: String, t: float) -> Dictionary:
 	if not l.plots.has(id): return {"stage": "empty"}
-	var p: Dictionary = l.plots[id]; var left: float = D.CROPS[p.seed].seconds - (t - p.at)
+	var p: Dictionary = l.plots[id]; var left: float = D.CROPS[p.seed].seconds - since(p.at, t)
 	return {"stage": "growing", "left": left, "seed": p.seed} if left > 0 else {"stage": "ripe", "seed": p.seed}
 
 

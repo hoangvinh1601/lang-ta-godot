@@ -7,7 +7,7 @@ const Life := preload("res://scripts/game/life.gd")
 
 
 static func _wait(l: Dictionary, id: String, t: float, secs: float) -> float:
-	return maxf(0.0, secs - (t - float(l.picked.get(id, -1e9))))
+	return maxf(0.0, secs - Life.since(float(l.picked.get(id, -1e9)), t))
 
 
 static func work_wait(D: Dictionary, l: Dictionary, spot: Dictionary, t: float) -> float:
@@ -105,7 +105,7 @@ static func build_house(D: Dictionary, l: Dictionary, t: float) -> Dictionary:
 
 static func build_left(D: Dictionary, l: Dictionary, t: float) -> float:
 	var h = l.home
-	return maxf(0.0, D.BUILD_SECONDS - (t - h.at)) if h and h.kind == "built" else 0.0
+	return maxf(0.0, D.BUILD_SECONDS - Life.since(h.at, t)) if h and h.kind == "built" else 0.0
 
 
 ## What to do next, for someone who does not know: a first match, a house, something in it, then today's goals.

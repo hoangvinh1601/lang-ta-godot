@@ -604,7 +604,7 @@ func test_every_square_is_drawn_once() -> void:
 			for e in w._rough[k].near:
 				if int(away) + int(e[0].node.visible) + int(e[1].node.visible) != 1: bad.append([level, at, k])
 	check(w._rough.size() > 15 and w._small.size() > 40 and bad.is_empty(), "plants of a square are drawn once, full or light or rough: %s" % [bad.slice(0, 4)])
-	for P in _data().PROPS: if _data().WALLED.has(P.kind): check(w.room(P).get_child_count() == 6, "a room has a floor, four walls and what stands in it")
+	for P in _data().PROPS: if _data().WALLED.has(P.kind): check(w.room(P).get_child_count() == 6 + int(P.has("has")), "a room has a floor, four walls and what stands in it, and what is this house's own")
 	w.free()
 
 

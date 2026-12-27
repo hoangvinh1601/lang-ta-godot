@@ -89,6 +89,7 @@ func _ready() -> void:
 	var over := CanvasLayer.new(); over.layer = -1; _blink = ColorRect.new(); _blink.color = Color("#2b1d13", 0.0); _blink.set_anchors_preset(Control.PRESET_FULL_RECT); _blink.mouse_filter = Control.MOUSE_FILTER_IGNORE; over.add_child(_blink); add_child(over)
 	pos = Vector3(data.SPAWN.x, 0, data.SPAWN.z)
 	for n in [world.clay, world.land, _paint]: n.set_shader_parameter("shadows", 0.0) # until the shade picture is there
+	_stand_firm()
 
 
 # --- what can be used ----------------------------------------------------------------------------
@@ -136,15 +137,15 @@ func _surround(at: Vector3, shaded: Vector3) -> void:
 	world.show_near(at.x, at.z, _level())
 	if shade and open:
 		var on := 1.0 if _level() > 0 else 0.0
-		if on != _shaded: _shaded = on; for m in [world.clay, world.land, _paint]: m.set_shader_parameter("shadows", on)
+		if on != _shaded: _shaded = on; _stands.visible_instance_count = 0 if on > 0.0 else -1; for m in [world.clay, world.land, _paint]: m.set_shader_parameter("shadows", on)
 		if on > 0.0: shade.follow(shaded.x, shaded.z)
 
 
 ## Your own house, with what you put in it: { P, decor }; the room is made anew when you go in or change something.
 var home := {}; var _mine: Node3D
 func _room_of(P: Dictionary) -> Node3D:
-	if home.get("P") != P: return world.room(P)
-	_mine = world.room(P, _list(), door.floor_of(P)); return _mine
+	if home.get("P") != P: return world.room(P, door.floor_of(P))
+	_mine = world.room(P, door.floor_of(P), _list()); return _mine
 
 
 func _list() -> Array:
@@ -332,6 +333,18 @@ func _show_world() -> void:
 		return
 	_surround(pos, pos + Vector3(sin(yaw), 0, cos(yaw)) * 8.0)
 var _shaded := -1.0
+
+
+## Where there are no shadows (the lightest level) houses, trees and things stand on a soft shade, all of them in one draw, or they seem to float.
+var _stands: MultiMesh
+func _stand_firm() -> void:
+	var list := []
+	for P in data.PROPS:
+		if data.WALLED.has(P.kind): var W: Dictionary = data.WALLED[P.kind]; list.append([P, W.w + 5.0, W.d + 6.0])
+		elif P.get("r", 0.0) > 0.0 and not data.FLOORS.has(P.kind): list.append([P, P.r * 3.0, P.r * 3.0])
+	for n in data.NATURE: if n.get("r", 0.0) > 0.0 and n.kind != "tre": list.append([n, n.r * 3.0 + 0.8, n.r * 3.0 + 0.8])
+	_stands = Clay.blobs(list.size(), air); if _stands == null: return
+	for i in list.size(): var P: Dictionary = list[i][0]; _stands.set_instance_transform(i, Transform3D(Basis(Vector3.UP, P.get("rot", 0.0)) * Basis.from_scale(Vector3(list[i][1], 1.25, list[i][2]) / 1.25), Vector3(P.x, (0.0 if data.WALLED.has(P.kind) else door.ground(P.x, P.z)) + 0.065, P.z)))
 
 
 ## The village stands up in short steps, the nearest first: joining it and building all its shaders in one frame could

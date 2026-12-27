@@ -109,6 +109,26 @@ const PROPS = [
   { kind: 'fence', x: -22.75, z: 19.25, w: 6.5, d: 6.5, gap: 'n', r: 0 },
 ];
 const HOUSES = PROPS.filter((p) => p.kind === 'house' && !p.rent).map((p, i) => ({ id: `house-${i}`, x: p.x, z: p.z, rot: p.rot || 0 })); // the village's own, on a paper round
+// What makes each of them somebody's home, beside the bed, the altar and the chest that all have: [thing, x, height over the
+// floor, z, turn] in the house's own frame. The things: render/furniture3d.js; what stands on the floor is in your way (FOOT):
+// 0.7 m clear of the bed or the chest, and either right by the front wall or as far from it, so nobody gets stuck between.
+const LEFT = Math.PI / 2, RIGHT = -LEFT; // hung on that wall, facing the room
+const HAS = [
+  [['gom', -2.3, 0, 1.3, LEFT], ['binh-hoa', 2.5, 0, 1.65, 0]],                                    // the potter
+  [['non', -2.7, 0, 0.95, LEFT], ['ro', 2.45, 0, 1.65, 0]],                                       // who sews hats
+  [['cau-doi', -2.72, 0, 1.1, LEFT], ['ban-viet', -2.35, 0, 1.25, LEFT]],                         // the scholar
+  [['can-cau', -2.35, 0, 0.6, 0], ['ro', -2.45, 0, 1.65, 0], ['ro', 2.45, 0, 1.65, 1]],             // who fishes
+  [['binh-hoa', -2.45, 0, 0.85, 0], ['binh-hoa', -1.95, 0, 0.85, 1], ['binh-hoa', 2.5, 0, 1.65, 2], ['tranh-dong-ho', -2.72, 1.7, 0.7, LEFT]], // flowers
+  [['dieu', -2.68, 1.8, 0.8, LEFT], ['dieu', 2.68, 1.8, 1.1, RIGHT], ['chong-chong', -1.95, 0, 0.84, 0]], // children
+  [['trong', -2.25, 0, 1.45, 0.5], ['co-hoi', 2.45, 0, 1.5, 0]],                                   // the drummer
+  [['lua', -2.4, 0, 0.85, 0], ['lua', -1.85, 0, 0.85, 1], ['lua', -2.4, 0, 1.6, 2], ['lua', -1.85, 0, 1.6, 3], ['ro', 2.45, 0, 1.65, 0]], // rice just in
+  [['ban-caro', -2.15, 0, 1.25, LEFT]],                                                         // who plays caro
+  [['o-rom', -1.9, 0, 0.9, 0], ['vit', -2, 0.14, 0.85, 0.6], ['vit', -1.2, 0, 1.35, 2.2], ['vit', 2.2, 0, 1.4, -2]], // ducks
+  [['o-quan', -2.25, 0, 1.2, LEFT], ['tranh-dong-ho', -2.72, 1.7, 0.95, LEFT]],                // who plays ô ăn quan
+  [['vai', -2.35, 0, 1.25, LEFT], ['ro', 2.45, 0, 1.65, 0]],                                       // the weaver
+  [['chong-tre', -2.05, 0, 0.85, LEFT], ['den-dau', -2.05, 0.57, 0.3, 0]],                      // room for a guest
+];
+HOUSES.forEach((h, i) => { PROPS.find((p) => p.x === h.x && p.z === h.z).has = HAS[i].map(([item, x, y, z, turn]) => ({ item, x, y, z, turn })); });
 
 // Places to do things. kind: plot (garden), fish (riverbank / pond edge).
 const SPOTS = [
@@ -176,10 +196,12 @@ function wallPosts(p) {
 // half sizes. What the buildings come with (lang-ta-godot/tools/village_kit.py; what stands by a wall reaches to it), and
 // what you can buy (life.js SLOT_AT says where it goes).
 const row = (w, d) => { const r = Math.min(0.3, w, d), spread = (half, gap) => { const n = Math.ceil(2 * half / gap); return Array.from({ length: n + 1 }, (_, i) => (n ? half * (2 * i / n - 1) : 0)); }; return spread(d - r, 0.8).flatMap((z) => spread(w - r, 0.25).map((x) => [x, z, r])); };
-const FOOT = { 'ban-ghe': row(1.6, 0.55), 'chong-tre': row(1.1, 0.65), 'ban-tho': row(0.95, 0.4), 'binh-hoa': row(0.25, 0.25) };
+const FOOT = { gom: row(0.8, 0.5), 'ban-viet': row(0.6, 0.35), 'ban-caro': row(0.7, 0.55), 'o-quan': row(0.65, 0.4), trong: row(0.5, 0.45), vai: row(0.6, 0.35), lua: row(0.3, 0.3), ro: row(0.3, 0.3), 'chong-chong': row(0.35, 0.35),
+   'ban-ghe': row(1.6, 0.55), 'chong-tre': row(1.1, 0.65), 'ban-tho': row(0.95, 0.4), 'binh-hoa': row(0.25, 0.25) };
 const FURNISHED = { house: [[row(1.25, 0.9), -1.75, -1.15], [row(1.2, 0.3), 1.75, -1.75], [row(0.6, 0.25), 2.3, 0.2]], dinh: [[row(1.8, 0.7), 0, -2.75], [row(0.55, 0.5), 3.9, -2]],
   school: [-3, 0, 3].flatMap((x) => [0.4, -0.8].map((z) => [row(0.65, 0.44), x, z + 0.19])),
   boat: [[[-1.4, -0.7, 0, 0.7, 1.4].map((z) => [0, z, 0.6]), 0, 0]], chong: [[row(1, 0.5), 0, 0]], bench: [[row(1, 0.5), 0, 0]], swing: [-1.2, 1.2].map((x) => [[-0.6, -0.3, 0, 0.3, 0.6].map((z) => [0, z, 0.12]), x, 0]) }; // and what stands outdoors on legs of its own
+const feet = (list) => list.map(({ item, x, z, turn }) => [FOOT[item] || [], x, z, turn]);
 const things = (p, list) => list.flatMap(([foot, x, z, turn = 0]) => foot.map(([a, b, r]) => ({ kind: WALLED[p.kind] ? 'thing' : p.kind, ...world(p, x + a * Math.cos(turn) + b * Math.sin(turn), z - a * Math.sin(turn) + b * Math.cos(turn)), r, thin: true, of: PROPS.indexOf(p) })));
 // Everything you can stand on, once, in its own frame: [x from, to, z from, to, height]. With two more, a slope: the height
 // at the far edge, and along which side it runs. You, the villagers and the ring at your feet all read it through groundY.
@@ -457,7 +479,7 @@ function trunkAt({ x, z, rot, k, lean }, y) {
 const gate = PROPS.find((p) => p.kind === 'gate');
 const COLLIDERS = [
   ...PROPS.filter((o) => o.r && !(FURNISHED[o.kind] && !WALLED[o.kind]) && !wallPosts(o).length),
-  ...PROPS.flatMap((p) => things(p, FURNISHED[p.kind] || [])), ...PROPS.flatMap(wallPosts), // the walls have the last word
+  ...PROPS.flatMap((p) => things(p, [...(FURNISHED[p.kind] || []), ...feet(p.has || [])])), ...PROPS.flatMap(wallPosts), // the walls have the last word
   ...(gate ? [-2.6, 2.6].map((dx) => ({ x: gate.x + dx, z: gate.z, r: 0.55 })) : []),
   ...NATURE.filter((n) => n.r && n.kind !== 'tre'),
   ...[...GARLANDS.flatMap(([x, z, turn, long]) => [-1, 1].map((s) => [x + s * Math.cos(turn) * long / 2, z - s * Math.sin(turn) * long / 2])), ...KITES.map((K) => [K.x, K.z]), ...WHEELS].map(([x, z]) => ({ kind: 'post', x, z, r: 0.12, thin: true })),
@@ -477,7 +499,7 @@ function settle(P) {
 // Your room holds what you put in it (life.js placed) and nothing else.
 function furnish(P, decor) {
   const id = PROPS.indexOf(P); for (const l of [COLLIDERS, ...grid.values()]) for (let i = l.length; i--;) if (l[i].of === id) l.splice(i, 1);
-  for (const o of things(P, decor.map(({ item, x, z, turn }) => [FOOT[item] || [], x, z, turn]))) { COLLIDERS.push(o); mind(o); }
+  for (const o of things(P, feet(decor))) { COLLIDERS.push(o); mind(o); }
 }
 
 // How fast you can go now, m/s: slow in water and among crops, quick on the buffalo.

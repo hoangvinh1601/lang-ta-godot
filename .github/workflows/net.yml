@@ -47,12 +47,9 @@ jobs:
           open(p, 'w').write(s)
           P
           (cd do-net; python3 /tmp/dau.py; git diff | head -20; tools/gate.sh export ../goi-gon > /tmp/x.txt 2>&1 || tail -20 /tmp/x.txt)
-          curl -sfL -o /tmp/t.tpz https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz; unzip -q -j -o /tmp/t.tpz 'templates/web_nothreads_*' -d ~/.local/share/godot/export_templates/4.3.stable
-          (cd do-net; tools/gate.sh export ../goi-goc > /tmp/x.txt 2>&1 || tail -20 /tmp/x.txt)
           npm --prefix do-net/tests/visual i --no-audit --no-fund -s; (cd do-net/tests/visual && npx playwright install --only-shell chromium > /dev/null)
           export CHROMIUM=$(find ~/.cache/ms-playwright -type f -name "*headless*shell" -perm -u+x | head -1); cd do-net
-          for v in goc gon goc gon; do echo "== $v"; timeout 200 node tests/visual/net-mo.mjs ../goi-$v "" 2>&1; done 2>&1 | tee ../net/mo.txt
-          for v in goc gon; do node tests/visual/net-chup.mjs ../goi-$v ../net/$v; done
+          node tests/visual/net-chup.mjs ../goi-gon ../net/gon
         timeout-minutes: 40
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}

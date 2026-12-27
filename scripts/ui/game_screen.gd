@@ -9,11 +9,13 @@ const Keys := preload("res://scripts/render/keys.gd")
 const Joystick := preload("res://scripts/ui/joystick.gd")
 const Verdict := preload("res://scripts/game/verdict.gd")
 const HowTo := preload("res://scripts/ui/howto.gd")
+const Bubble := preload("res://scripts/render/bubble.gd")
 const LOOK := 1.4 # seconds to see how it ended before the result comes up
 
 signal left ## back to the village
 signal finished(won: bool)
 signal again ## the same game once more
+signal practice ## the same with only its main thing
 
 var outdoors := false ## played out in the village, which stays in the picture round it
 var stage := Control.new() ## where a flat board goes; it makes room for the result
@@ -22,7 +24,8 @@ var top := HFlowContainer.new()
 var status := Style.chip()
 var hint := Style.chip("", 16)
 var note := Style.chip("", 16) ## what has just happened, for a moment (say)
-var _result: PanelContainer
+var told := Bubble.new() ## the same, beside the place on the picture where it did (tell)
+var _result: PanelContainer; var _wide := 0.0 # and how wide it would like to be
 
 
 func _init() -> void:
@@ -30,6 +33,7 @@ func _init() -> void:
 	top.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; head.add_child(top)
 	top.add_theme_constant_override("h_separation", 10); top.add_theme_constant_override("v_separation", 8)
 	var out := Style.button("‹", left.emit); out.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; top.add_child(out); top.add_child(status); top.add_child(hint); top.add_child(note); note.visible = false
+	told.add_theme_stylebox_override("normal", Style._box(Style.INK)); told.add_theme_color_override("font_color", Color.WHITE)
 
 
 ## What can be made before the game is shown.
@@ -39,7 +43,7 @@ func before() -> void: pass
 ## Call after the game's own picture is in, so that the buttons lie on top of it.
 func open_hud() -> void:
 	add_child(stage); stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	Style.pin(head, self, Control.PRESET_TOP_WIDE); resized.connect(_fit); top.resized.connect(_fit); _fit()
+	add_child(told); Style.pin(head, self, Control.PRESET_TOP_WIDE); resized.connect(_fit); top.resized.connect(_fit); _fit()
 
 
 ## Your walk about the yard (yard.gd): the stick, the way back to your place, and at a board, where a stick would lie on it, a button to get up.
@@ -72,11 +76,24 @@ func say(text: String, seconds := 3.5) -> void:
 	if now == _said: note.visible = false
 
 
+## A few words beside the place you pressed, or where something just happened: never silence. "": away with them.
+var _told_for := 0.0
+func tell(text: String, at := Vector2.ZERO) -> void:
+	told.visible = text != ""; if text == "": return
+	told.tell(text); _told_for = 1.0 + text.length() * 0.045; told.pivot_offset = told.size / 2.0
+	told.position = Vector2(clampf(at.x - told.size.x / 2.0, 12.0, maxf(12.0, size.x - told.size.x - 12.0)), clampf(at.y - told.size.y - 14.0, stage.offset_top, maxf(stage.offset_top, size.y - told.size.y - 12.0))).round()
+	create_tween().tween_property(told, "scale", Vector2.ONE, 0.15).from(Vector2.ONE * 0.85)
+
+
+func _physics_process(dt: float) -> void: if told.visible: _told_for -= dt; told.visible = _told_for > 0.0
+
+
 func _fit() -> void:
 	var room := size.x - 24
 	for c in head.get_children(): if c != top: room -= c.get_combined_minimum_size().x + 4
 	for c in [hint, note]: Fit.wrap(c, room)
 	Fit.wrap(status, room - 58) # beside the way out
+	if _result: _result.custom_minimum_size.x = minf(_wide, size.x - 24)
 	stage.offset_top = head.position.y + top.size.y + 6
 	var beside := _result != null and size.x > size.y; stage.offset_right = -_result.size.x - 20 if beside else 0.0
 	stage.offset_bottom = -_result.size.y - 20 if _result and not beside else 0.0
@@ -89,7 +106,7 @@ func over(s: Dictionary, won: bool, players: Array, unit := "điểm") -> void:
 	await get_tree().create_timer(LOOK).timeout
 	if not is_inside_tree(): return # left before it came up
 	var low := size.y < 520; var many := players.size() > 4; var small := 15 if low else 18; var W := int(s.winner) # a phone on its side: smaller words, and a side beside the other where they are many
-	_result = PanelContainer.new(); _result.name = "result"; _result.custom_minimum_size.x = minf(420.0 if many else 340.0, size.x - 24)
+	_result = PanelContainer.new(); _result.name = "result"; _wide = 420.0 if many else 340.0
 	var box := VBoxContainer.new(); box.add_theme_constant_override("separation", 4 if low else 8); _result.add_child(box)
 	var words := [["Hòa rồi!" if W == 0 else ("Đội bạn thắng!" if won else "Đội %s thắng" % Modes.TEAM_NAMES[W]), 22 if low else 28], [Verdict.of(s), small - 1]]
 	if won: words.insert(1, ["Bạn được thưởng 5 xu!", small])
@@ -104,7 +121,7 @@ func over(s: Dictionary, won: bool, players: Array, unit := "điểm") -> void:
 	var row := HBoxContainer.new(); row.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_theme_constant_override("separation", 10); box.add_child(row)
 	if can_repeat(): row.add_child(Style.button("Chơi lại", again.emit, true))
 	row.add_child(Style.button("Về làng", left.emit))
-	Style.pin(_result, self, Control.PRESET_CENTER_RIGHT if size.x > size.y else Control.PRESET_CENTER_BOTTOM); _result.resized.connect(_fit); _fit()
+	Style.pin(_result, self, func(): return Control.PRESET_CENTER_RIGHT if size.x > size.y else Control.PRESET_CENTER_BOTTOM); _result.resized.connect(_fit); _fit()
 	if _walks: _walks.strolling.emit()
 
 

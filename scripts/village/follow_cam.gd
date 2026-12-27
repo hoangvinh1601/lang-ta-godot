@@ -26,6 +26,7 @@ var off := 0.0                # how far it has turned from the direction you cho
 var _like := 0.6 # the tilt it likes best where you are
 var _was := 0.6; var _moved := false # and where it last settled; beside a house, or away from it again: the angle of before has no claim here
 var cast: Array = []         # where those stand who perform with you (ACTS in village.json)
+var people: Array = []       # and who stands still about you
 var wide := 1.78              # the window's width by its height
 var close := false            # right at your head: do not draw you
 var room := -1                # the building whose room you are in: its place in PROPS (door.gd)
@@ -123,6 +124,7 @@ static func _spot(p: Vector3, yaw: float, tilt: float, d: float) -> Vector3:
 
 func _within(p: Vector3) -> Array[Solid]: # near enough to matter; in a room there is nothing but the room
 	var out: Array[Solid] = []
+	if room < 0: for q: Vector3 in people: var S := Solid.new(); S.x = q.x; S.z = q.z; S.r = 0.6; S.id = -1; S.y0 = q.y + 0.9; S.y1 = q.y + 1.95; S.small = true; out.append(S) # from the chest to the hat: what hides you right behind you or right before the lens
 	for S in solids if room < 0 else out:
 		var x := S.x - p.x; var z := S.z - p.z; var r := S.r + 10.4
 		if x * x + z * z < r * r: out.append(S)
@@ -182,7 +184,7 @@ func cost(near: Array[Solid], p: Vector3, yaw: float, tilt: float, d: float, bas
 		for S in list:
 			var side := r.x * (S.z - c.z) - r.z * (S.x - c.x)
 			if side * side > S.r * S.r * flat: continue # past it, seen from above: no need to work it out
-			t = minf(t, hit(S, c, r, 0.0))
+			var h := hit(S, c, r, 0.0); if h < (4.0 if S.small else t): t = minf(t, h) # a sign, a flag or a villager only when right before the lens
 			if t < 4.0: break # nothing counts for more
 		if t < d - 0.8: full += (0.6 if e.y < 0.0 else 1.0) * (4.0 if t < 4.0 else 1.0)
 	var trunk := 0.0
@@ -258,11 +260,14 @@ func _spring(from: float, i: int, to: float, time: float, top: float, dt: float)
 	return from - gap + (gap + q) * e
 
 
+static func _places(list: Array) -> String: return JSON.stringify(list.map(func(q): return {"x": q.x, "y": q.y, "z": q.z})) if list else ""
+
+
 ## One step. p: the player's feet; yaw: the direction you chose; vel: how you move; held: seconds since you last turned the
 ## view by hand; into: the building whose room you are in, or -1. Coming in or out it starts afresh, in the dark.
 func follow(p: Vector3, yaw: float, dt: float, vel := Vector3.ZERO, held := 9.0, into := -1) -> void:
 	if _js:
-		var a := str(_js.step(p.x, p.y, p.z, yaw, dt, vel.x, vel.y, vel.z, held, into, wide, JSON.stringify(cast.map(func(q): return {"x": q.x, "y": q.y, "z": q.z})) if cast else "")).split_floats(",")
+		var a := str(_js.step(p.x, p.y, p.z, yaw, dt, vel.x, vel.y, vel.z, held, into, wide, _places(cast), _places(people))).split_floats(",")
 		spot = Vector3(a[0], a[1], a[2]); look = Vector3(a[3], a[4], a[5]); off = a[6]; close = a[7] > 0.0; room = into; _yaw = yaw + off; return
 	if room != into: reset(); room = into
 	var first := _d < 0.0; _hits = 0

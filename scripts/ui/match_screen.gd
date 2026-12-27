@@ -5,6 +5,9 @@ extends "res://scripts/ui/game_screen.gd"
 const BoardView := preload("res://scripts/render/board_view.gd")
 const ArenaView := preload("res://scripts/render/arena_view.gd")
 
+## A press that does nothing says why.
+const NO := {"empty-hands": "Tay chưa cầm gì: chạy tới món đồ màu %s để nhặt", "off-board": "Bước vào trong bàn rồi mới đặt được", "cell-taken": "Ô này có quân rồi, bước sang ô trống", "not-your-turn": "Chưa tới lượt bạn, cứ cầm sẵn trên tay", "no-one": "Chưa có ai đứng đủ gần để xô"}
+
 var session
 var me := {}
 var arena: Node3D ## the yard, or null on the paper board
@@ -65,6 +68,7 @@ func _process(dt: float) -> void:
 	board.show_state(s, session.me)
 	_chips(s)
 	for e in session.events():
+		if e.type == "no" and e.player == session.me and e.why in NO: say(NO[e.why].replace("%s", Modes.TEAM_NAMES[int(me.team)]))
 		if e.type == "timeout": say("Hết giờ, %s mất lượt" % ("bạn" if int(e.team) == int(me.get("team", 0)) else "đội " + Modes.TEAM_NAMES[int(e.team)]))
 	if s.over and not _finished:
 		_finished = true; over(s, not me.is_empty() and int(me.team) == int(s.winner), s.players)

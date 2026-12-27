@@ -15,7 +15,7 @@ func _init() -> void:
 	var a := OS.get_cmdline_user_args(); nr = int(a[0]) if a.size() else 0
 	if a.size() > 1: shots = a[1]; DirAccess.make_dir_recursive_absolute(shots)
 	RenderingServer.render_loop_enabled = false # software drawing is slow, the game is not: drawn only for a picture
-	for f in ["life.json", "avatar.json", "settings.json"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
+	for f in ["life.json", "avatar.json", "settings.json", "keo-co.json"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
 	seed(3); await process_frame; root.size = SIZES[nr]; await process_frame
 	main = load("res://scenes/main.tscn").instantiate(); root.add_child(main); await process_frame
 	if shots != "": main.prefs.set_process(false)
@@ -257,23 +257,46 @@ func on_paper(b: Control, game: String, m: Dictionary) -> void:
 	else: await tap(on * b.Folk.point(b._at(), m.from)); await tap(on * b.Folk.point(b._at(), m.to))
 
 
-## Scoops, sows and slaps, or carries a piece, with the finger over the board as it lies in the picture.
+## With clumsy hands, as somebody new to it: beside the point, let go outside, slowly, on the wrong thing first. Every press either
+## does something or a line says why not.
 func by_hand(b: Node3D, game: String, m: Dictionary, n: int) -> void:
 	var at := func(p: Vector3) -> Vector2: return b.cam.unproject_position(b.to_global(Vector3(p.x, b.TOP, p.z)))
 	if game[0] != "Ô":
-		await touch(at.call(b._at(m.from)), true); await slide(at.call(b._at(m.to))); await wait(0.3)
-		if n == 2: await look("ganh-3d-cam"); short_sleeve(b)
-		await touch(at.call(b._at(m.to)), false); return
-	await tap(at.call(b._pit(m.pit))); await wait(0.2)
-	if n == 1: await look("oaq-3d-boc"); short_sleeve(b)
-	await touch(at.call(b._pit(m.pit)), true); await slide(at.call(b._pit(m.pit + m.dir)), 3); var k := 0
-	while not b._sow.is_empty() and k < 200:
-		k += 1; var e: Dictionary = b._next(); if e.is_empty(): break
-		var p: Vector2 = at.call(b._pit(e.i))
-		if e.k == "drop": await slide(p, 3)
-		else: await touch(p, false); await tap(p); await touch(p, true)
-		if n == 1 and k == 3: await look("oaq-3d-rai")
-	await touch(_finger, false)
+		var from: Vector3 = b._at(m.from); var to: Vector3 = b._at(m.to); var off := Vector3(0.5, 0, 0.1) * [1, -1][n / 4 % 2]
+		if n == 1:
+			await tap(at.call(b._at(12))); told("quân của bạn", "bấm ô trống lúc tay không")
+			await tap(at.call(b._at(range(25).filter(func(i): return b._shown.b[i] == 2)[0]))); told("quân của máy", "bấm quân của máy")
+		match n % 4:
+			0:
+				await touch(at.call(from), true); await slide(at.call(to + off)); await touch(at.call(to + off), false)
+			1:
+				await tap(at.call(from + off)); check(b._held.get("from", -1) == m.from, "bấm một cái mà không cầm quân"); await turned("ganh-3d-xoay", n == 1); await tap(at.call(to + off))
+			2:
+				await touch(at.call(from), true); await slide(at.call(Vector3(0, 0, 4.25))); await touch(at.call(Vector3(0, 0, 4.25)), false); told("chấm vàng", "thả ra ngoài bàn"); check(not b._held.is_empty(), "thả lệch ra ngoài thì mất quân đang cầm")
+				if n == 2: await look("ganh-3d-cam"); short_sleeve(b)
+				await tap(at.call(to))
+			3:
+				await tap(at.call(from)); await wait(2.0); var far := range(25).filter(func(i): return b._shown.b[i] == 0 and not i in b._ways(m.from))
+				if far: await tap(at.call(b._at(far[0]))); told("một bước", "đi quá một bước")
+				await tap(at.call(to))
+		return
+	if n == 1:
+		await tap(at.call(b._pit(9))); told("Hàng này của máy", "bấm hàng của máy"); await tap(at.call(b._pit(6))); told("Ô quan", "bấm ô quan")
+		var other: int = 1 if m.pit != 1 else 2; await tap(at.call(b._pit(other))); check(b._pit_on == other and b.busy() == false, "bấm một ô mà không chọn")
+	await tap(at.call(b._pit(m.pit) + Vector3(0.45, 0, -0.4))); check(b._pit_on == m.pit, "bấm lệch trong ô %d mà không chọn ô đó" % m.pit)
+	if n == 1: await look("oaq-3d-chon"); await turned("oaq-3d-xoay")
+	await tap(at.call(b._way_at(m.dir).at + Vector3(0.2, 0, 0.15)))
+	if n == 1: await wait(1.2); check(b.busy(), "bấm mũi tên mà tay không rải"); await look("oaq-3d-rai"); short_sleeve(b)
+
+
+## Beside the place of the last press a line says why nothing happened.
+func told(words: String, when: String) -> void: var t: Label = main.screen.told; check(t.visible and words in t.text.replace("\n", " "), "%s mà không nói \"%s\": %s" % [when, words, t.text if t.visible else "im lặng"])
+
+
+## The phone is turned, or the window made smaller, in the middle of a game, and then back: everything finds its place.
+func turned(what: String, now := true) -> void:
+	if not now: return
+	var was := SIZES[nr]; root.size = Vector2i(was.y, was.x) if nr < 2 else Vector2i(1100, 700); await wait(0.3); await look(what); root.size = was; await wait(0.3)
 
 
 ## Your sleeve is a little one: a whole arm lay over the squares in front of it.
@@ -310,17 +333,52 @@ func fan_dance() -> void:
 
 
 func action(game: String, whole: bool) -> void:
-	var tag: String = {"Ném còn": "nem-con", "Nhảy dây": "nhay-day", "Kéo co": "keo-co"}[game]; await enter(game, "Đấu đội"); await look(tag + "-huong-dan"); await press("Bắt đầu"); await wait(1.0); await look(tag); var y = main.screen.yard; in_the_village(y.cam, y.people.values().map(func(p): return p.global_position + Vector3.UP)); var t := 0; var drawn := {}
-	if tag == "keo-co": # every kind of mini game fits
-		for kind in ["ghep", "xep", "nut"]: y._open_mini(kind); await look("keo-co-" + kind)
-		y._busy_hands(false)
-	while whole and not y.g.over and t < 60 * 120:
+	var tag: String = {"Ném còn": "nem-con", "Nhảy dây": "nhay-day", "Kéo co": "keo-co"}[game]; await enter(game, "Đấu đội"); await look(tag + "-huong-dan"); await press("Bắt đầu"); await wait(1.0); await look(tag); var y = main.screen.yard; in_the_village(y.cam, y.people.values().map(func(p): return p.global_position + Vector3.UP)); await turned(tag + "-xoay"); var t := 0
+	if not whole: # nobody stands behind a button or a line of words
+		for p in y.people.values(): for h in [0.1, 1.0, 2.0]: var c: Vector2 = y.cam.unproject_position(y.to_global(p.position + Vector3(0, h, 0))); check(main.screen.stage.get_global_rect().has_point(c) and not y.low.get_global_rect().has_point(c), "người chơi bị nút hay chữ che ở %s" % c)
+		if tag == "keo-co": for kind in ["ghep", "xep", "nut"]: await mini_game(y, kind)
+		await press("‹"); return
+	if tag == "keo-co": await first_pull(y)
+	while tag != "keo-co" and not y.g.over and t < 60 * 120:
 		t += 1; await process_frame; var s: Dictionary = y.g.s
 		match tag:
 			"nem-con" when s.ball.is_empty() and y.Action.current(y.g).id == "me" and y._power > 0.52 and y._power < 0.57: await press("Ném!")
-			"nhay-day" when fmod(s.phase, 1.0) > 0.82 and not s.air.get("me", 0.0) > 0 and not s.out.get("me", false): await press("Nhảy!")
-			"keo-co" when fmod(s.beat, 1.0) > 0.93 and s.pause <= 0.0 and not y.pull_btn.disabled: await press("Kéo!")
-	if not whole: # nobody stands behind a button or a line of words
-		for p in y.people.values(): for h in [0.1, 1.0, 2.0]: var c: Vector2 = y.cam.unproject_position(y.to_global(p.position + Vector3(0, h, 0))); check(main.screen.stage.get_global_rect().has_point(c) and not y.low.get_global_rect().has_point(c), "người chơi bị nút hay chữ che ở %s" % c)
-	if whole: check(y.g.over, "chưa hết ván"); await home(tag)
-	else: await press("‹")
+			"nhay-day" when y.Action.jump_now(y.g) and not s.air.get("me", 0.0) > 0 and not s.out.get("me", false): await press("Nhảy!")
+	check(y.g.over, "chưa hết ván"); await home(tag)
+	if tag == "keo-co": # the next one has a mini game in it, and the way back to the simple match
+		await enter(game, "Đấu đội"); check(button("Ván tập") != null, "ván sau không có nút Ván tập"); await press("Bắt đầu"); y = main.screen.yard; var most := 60 * 40
+		while not y.panel.visible and most > 0: most -= 1; await on_beat(y)
+		if check(y.panel.visible and y.g.s.pause > 0.0, "ván hai không có mini game"): await wait(3.0); check(y.g.s.pause == y.Tug.MINI_TIME, "chưa bấm gì mà đồng hồ mini game đã chạy"); await follow_hand(y); await wait(1.5); check(not y.Tug.paused(y.g), "xong mini game mà chưa kéo tiếp")
+		await press("‹")
+
+
+## Presses once a beat, a little late.
+var _beat := -1
+func on_beat(y: Node3D) -> void: var b: float = y.g.s.beat - 0.05; await process_frame; if floori(b) != _beat and fposmod(b, 1.0) < 0.1 and not y.pull_btn.disabled: _beat = floori(b); await press("Kéo!")
+
+
+## Somebody's first match: nothing but the beat, it waits for them, hammering is told off, and pulling a little late wins it.
+func first_pull(y: Node3D) -> void:
+	check(y.g.first and not y.brace_btn.visible and not y.breath.visible, "ván đầu đã có Ghì hay hơi sức"); await wait(4.0); check(y.g.s.pulled == 0.0, "chưa bấm trúng nhịp nào mà trận đã chạy")
+	for k in 9: await press("Kéo!"); await wait(0.1)
+	check("nhịp" in main.screen.hint.text or "sớm" in main.screen.hint.text or "trễ" in main.screen.hint.text, "bấm loạn mà không có lời: " + main.screen.hint.text); var t := 0
+	while not y.g.over and t < 60 * 90: t += 1; await on_beat(y)
+	check(y.g.winner == 1, "ván đầu bấm hơi trễ mà không thắng")
+
+
+func mini_game(y: Node3D, kind: String) -> void:
+	await y._open_mini(kind); await look("keo-co-" + kind); if kind == "xep": await turned("keo-co-xep-xoay")
+	var p = y.panel; await wait(2.0); check(p.m.left == p.Minis.TIME[kind], "%s: chưa bấm mà đồng hồ đã chạy" % kind); var on: Transform2D = p._table.get_global_transform()
+	if kind == "ghep": await tap(on * p._square(Vector2i(0, 0)).get_center()); await tap(on * p._square(Vector2i(4, 4)).get_center()); check("cạnh nhau" in p._info.text, "đổi hai món xa nhau mà không nói gì")
+	if kind == "xep": await tap(on * p._square(Vector2i(0, 0)).get_center()); check("mảnh" in p._info.text, "chưa chọn mảnh mà không nói gì")
+	await follow_hand(y)
+
+
+## Does what the showing hand does, and that is enough to win.
+func follow_hand(y: Node3D) -> void:
+	var p = y.panel; var kind: String = p.m.kind; var t := 0
+	while not p.m.done and t < 400:
+		t += 1; var on: Transform2D = p._table.get_global_transform()
+		if kind == "nut": await process_frame; if p.m.x > p.m.zone + 0.03 and p.m.x < p.m.zone + p.m.w - 0.06: await tap(p._tie.get_global_rect().get_center()); await wait(0.1)
+		else: for r in p._lesson() if kind == "xep" else p._plan.duplicate(): await tap(on * r.get_center()); await wait(0.1)
+	check(p.m.ok, "%s: làm theo bàn tay mẫu mà không xong" % kind); await wait(1.6); check(not p.visible, "%s: xong mà bảng không cất" % kind)

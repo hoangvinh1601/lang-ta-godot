@@ -1,7 +1,7 @@
 extends RefCounted
 ## What this device remembers, all of it: the one place that reads, writes and wipes it (src/game/store.js on the web).
 ## In a browser the page keeps it (web/glue.js); the file is then only what a version before that left behind.
-const FILES := ["life", "avatar", "settings"] # user://<name>.json
+const FILES := ["life", "avatar", "settings", "keo-co"] # user://<name>.json
 static var _page: JavaScriptObject = JavaScriptBridge.get_interface("window") if OS.has_feature("web") else null
 
 

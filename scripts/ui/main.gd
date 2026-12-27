@@ -227,8 +227,9 @@ func _lobby(s, room: Dictionary) -> void:
 
 # ---------- Play ----------
 ## The game as picked, against the computer; "Chơi lại" starts the same once more.
-func start() -> void:
-	var config := Modes.make_config(pick)
+## The first match of Kéo co on this machine is only its beat, whatever level is picked; its card offers that match again later (practice).
+func start(practice := false) -> void:
+	var config := Modes.make_config(pick.merged({"first": practice or pick.game == "keo-co" and Store.read("keo-co") == null}, true))
 	match Modes.GAMES[pick.game].kind:
 		"match": play(LocalSession.new(config, player_name))
 		"board": _game(BoardScreen.new(config, player_name, pick.paper, village_node))
@@ -240,7 +241,7 @@ func play(s) -> void:
 
 
 func _game(g: Control) -> void:
-	_swap(g); g.left.connect(village); g.finished.connect(_reward); g.again.connect(start)
+	_swap(g); g.left.connect(village); g.finished.connect(_reward); g.again.connect(start); g.practice.connect(start.bind(true))
 
 
 func _process(dt: float) -> void:
@@ -258,6 +259,7 @@ func _process(dt: float) -> void:
 
 ## A finished game counts for today's goals, and a win pays 5 xu, as on the web build.
 func _reward(won: bool) -> void:
+	if pick.game == "keo-co": Store.write("keo-co", 1)
 	prefs.sfx("coin" if won else "drop", 0.6); village_screen.hud.played = "won" if won else "lost"
 	var D: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Life.DATA)); var l := Life.load_life(D); Life.match_done(D, l, won); Life.save(l)
 

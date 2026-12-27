@@ -25,6 +25,7 @@ signal strolling # loose or about has changed: the screen shows other buttons
 var game := ""
 var per_side := 1
 var level := 1
+var first := false # your first match of this game: only its main thing
 var village: Node3D # village_view.gd: it goes on round the game
 var prefs: Node:
 	get: return village.prefs
@@ -40,7 +41,7 @@ var _ended := false
 
 ## The game and everyone who plays it.
 func players() -> void:
-	g = Action.create(game, per_side, level); for p in g.players: person(p)
+	g = Action.create(game, per_side, level, first); for p in g.players: person(p)
 
 
 func scene() -> void:
@@ -74,7 +75,7 @@ func _stroll(dt: float) -> void:
 	if not ok: up = false; home(); return
 	var way: Vector2 = stick.way() if stick else Vector2.ZERO
 	if not about:
-		if way.length() < 0.3 and not up: return
+		if (way.length() < 0.3 or keys_taken()) and not up: return
 		up = false; about = true; yaw = PI; _since = 9.0; village.follow.reset(); _walk = village.walk # it stands still meanwhile
 		var at: Vector3 = position + (people.me.position if people.has("me") else Vector3(village.data.PLAYGROUND.START[game][0], 0, village.data.PLAYGROUND.START[game][1])); _walk.put(at.x, at.z); _walk.me.ride = false; strolling.emit()
 	_since += dt; var f := Vector2(sin(yaw), cos(yaw)); var to := f * -way.y + Vector2(-f.y, f.x) * way.x; var me := _walk.me
@@ -85,8 +86,12 @@ func _stroll(dt: float) -> void:
 	var move := "jump" if me.air != null else "idle" if pace < 0.3 else "sprint" if pace > 5.0 else "run"; Look.play(Look.player_of(c), move, 0.15, clampf(pace / (2.5 if move == "sprint" else 2.0), 0.8, 3.0) if move in ["run", "sprint"] else 1.0)
 	_foot -= dt; if pace > 0.3 and me.air == null and _foot <= 0.0 and prefs: prefs.sfx("step", 0.25); _foot = 0.26 if me.sprint else 0.36
 	crowd.greet(Vector2(c.position.x, c.position.z))
-	var w := get_viewport().get_visible_rect().size; village.follow.wide = w.x / w.y; village.follow.cast = []; village.follow.follow(Vector3(me.x, y, me.z), yaw, dt, v, _since, -1)
+	var w := get_viewport().get_visible_rect().size; village.follow.wide = w.x / w.y; village.follow.cast = []; village.follow.people = [] if pace > 0.3 else village.folk.still(Vector3(me.x, y, me.z)) + crowd.standing(); village.follow.follow(Vector3(me.x, y, me.z), yaw, dt, v, _since, -1)
 	cam.h_offset = 0.0; cam.v_offset = 0.0; cam.global_position = village.follow.spot; cam.look_at(village.follow.look, Vector3.UP); c.visible = not village.follow.close
+
+
+## The game has another use for the arrow keys just now.
+func keys_taken() -> bool: return false
 
 
 ## Back to your place: you walk there, and the picture shows the game again.
@@ -181,7 +186,7 @@ func mesh(shape: Mesh, m: Material, at: Vector3, parent: Node3D = self) -> MeshI
 ## The game's buttons in the middle at the bottom, one group under the other, or at your thumb on a phone on its side; hud is the screen the yard is shown on
 ## (game_screen.gd), with its line about whose turn it is and its line about what to do.
 func buttons() -> VBoxContainer:
-	low = VBoxContainer.new(); low.add_theme_constant_override("separation", 8); low.mouse_filter = Control.MOUSE_FILTER_IGNORE; var size := hud.get_viewport_rect().size; Style.pin(low, hud, Control.PRESET_BOTTOM_RIGHT if size.x > size.y and size.y < 520 else Control.PRESET_CENTER_BOTTOM)
+	low = VBoxContainer.new(); low.add_theme_constant_override("separation", 8); low.mouse_filter = Control.MOUSE_FILTER_IGNORE; Style.pin(low, hud, func(): return Control.PRESET_BOTTOM_RIGHT if hud.size.x > hud.size.y and hud.size.y < 520 else Control.PRESET_CENTER_BOTTOM)
 	return low
 
 
@@ -189,7 +194,7 @@ func buttons() -> VBoxContainer:
 func show_card() -> void:
 	low.visible = false
 	for i in 2: await get_tree().process_frame
-	_card = HowTo.card(hud, game, func(): started = true); _card.tree_exited.connect(func(): low.visible = true)
+	_card = HowTo.card(hud, game, func(): started = true, first, level, ["Ván tập: chỉ bấm nhịp", hud.practice.emit] if game == "keo-co" and not first else []); _card.tree_exited.connect(func(): low.visible = true)
 
 
 ## The space bar on the how-to card; false once the game runs.

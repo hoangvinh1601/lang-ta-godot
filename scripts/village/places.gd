@@ -24,11 +24,12 @@ func tick(t: float, you: Vector3, lens: Vector3) -> void:
 	for i in _gems.size():
 		if i >= sent.size(): _gems[i].visible = false; continue
 		var q := spot(sent[i], t); _gems[i].position = Vector3(q.x, sent[i].y, q.y); _gems[i].visible = Vector2(q.x - you.x, q.y - you.z).length() > data.TALK_RANGE + 1.5 and lens.distance_to(_gems[i].position) > 4.0 # there, or right before the lens: it would only be in the way
-	for e in _marks_over: e[0].rotation.y = t * 2.0; e[0].position.y = e[1] + sin(t * 3.0) * 0.12
+	for e in _marks_over: e[0].rotation.y = t * 2.0; e[0].position.y = e[1] + sin(t * 3.0) * 0.12; e[0].visible = _pointing and lens.distance_to(e[0].global_position) > 2.5
 
 
 ## The marks are for somebody walking about: not while a game is played here.
-func point_out(on: bool) -> void: for e in _marks_over: e[0].visible = on
+func point_out(on: bool) -> void: _pointing = on
+var _pointing := true
 
 
 ## The swing, the bell, the garden gate, your building plot, two scarecrows in the rice.
@@ -79,6 +80,7 @@ func _spots() -> void:
 	var soil: int = block.call(Vector3(2, 0.22, 2), "#8a5f42"); var ridge: int = block.call(Vector3(1.8, 0.1, 0.34), "#9c7152"); var plank: int = block.call(Vector3(1.2, 0.15, 1.6), "#b98352")
 	var ball := SphereMesh.new(); ball.radius = 0.2; ball.height = 0.42; ball.radial_segments = 8; ball.rings = 5; var slice := world.shape(ball, "#f28a2e")
 	var stalk := CylinderMesh.new(); stalk.top_radius = 0.03; stalk.bottom_radius = 0.045; stalk.height = 0.16; stalk.radial_segments = 5; stalk.rings = 0; var stem := world.shape(stalk, "#5f8a3a")
+	var pebbles := ["#b8b0a2", "#9f988b", "#cbc4b6"].map(func(c): var p := SphereMesh.new(); p.radius = 0.14; p.height = 0.28; p.radial_segments = 8; p.rings = 4; return world.shape(p, c, Transform3D(Basis.from_scale(Vector3(1.1, 0.72, 1)), Vector3(0, 0.08, 0)))) # a whole heap is less than one of the big stones
 	for sp in data.get("SPOTS", []):
 		var g := Node3D.new(); g.position = Vector3(sp.x, 0, sp.z); add_child(g)
 		if sp.kind in JOBS:
@@ -89,7 +91,7 @@ func _spots() -> void:
 			var heap := Node3D.new(); g.add_child(heap); pile_nodes[sp.id] = heap; var list := []
 			if sp.kind == "big": list.append([int(N["da-2"]), up.call(0.85, Vector3.ZERO)])
 			else:
-				for k in 11: var top := k >= 7; var r := 0.12 if top else 0.18 + k * 0.05; list.append([int(N["da-%d" % (1 + k % 3)]), up.call(0.17, Vector3(cos(k * 2.4) * r, 0.12 if top else 0.0, sin(k * 2.4) * r), k)])
+				for k in 11: var top := k >= 7; var r := 0.12 if top else 0.18 + k * 0.05; list.append([pebbles[k % 3], up.call(1.0, Vector3(cos(k * 2.4) * r, 0.12 if top else 0.0, sin(k * 2.4) * r), k)])
 			heap.add_child(world.group(list)); _mark(heap, 1.4, 0.18)
 		elif sp.kind == "fish": g.add_child(world.group([[plank, Transform3D(Basis(), Vector3(0, 0.1, 0.6))]])); g.rotation.y = sp.rot
 		elif sp.kind == "plot":

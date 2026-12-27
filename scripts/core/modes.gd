@@ -54,6 +54,7 @@ static func make_config(opts: Dictionary = {}) -> Dictionary:
 		"pk": pk,
 		"teamSize": clampi(int(opts.get("teamSize", 2)), 2, 4) if style == "team" else 1,
 		"level": clampi(int(opts.get("level", 1)), 1, (TUG_LEVELS if game == "keo-co" else LEVELS).size()),
+		"first": bool(opts.get("first", false)), # your first match of this game: only its main thing (kéo co)
 		"boardSize": clampi(int(opts.get("boardSize", 15)), 9, 19),
 		"turnSeconds": float(opts.get("turnSeconds", 25)) if arena else 0.0,
 	}

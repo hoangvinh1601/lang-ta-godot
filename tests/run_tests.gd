@@ -32,7 +32,7 @@ func _init() -> void:
 		"test_bot_matches_finish", "test_classic_session_finishes",
 		"test_rules_same_as_web", "test_oaq_bots_finish", "test_ganh_bots_finish", "test_ai_hard_beats_easy",
 		"test_action_games_finish",
-		"test_tug_beat_beats_mashing", "test_tug_minis_random_and_distinct", "test_tug_harder_bots_win_more", "test_minis_can_be_won", "test_rope_bots_miss",
+		"test_tug_beat_beats_mashing", "test_tug_minis_random_and_distinct", "test_tug_harder_bots_win_more", "test_minis_can_be_won", "test_tug_first_match", "test_minis_show_the_way", "test_oaq_sowing_is_shown_in_time", "test_rope_gives_you_a_look", "test_a_press_that_does_nothing_says_why", "test_rope_bots_miss",
 		"test_avatar_keeps_only_known_values", "test_undecorate_returns_item", "test_seeds_do_not_come_back", "test_arena_field_is_on_land",
 		"test_camera_same_as_web", "test_camera_keeps_player_in_view", "test_every_look_finds_its_pieces", "test_every_square_is_drawn_once",
 		"test_page_carries_its_scripts", "test_walking_is_the_same_as_on_the_web", "test_wipe_leaves_no_name_behind", "test_credits_name_what_must_be_named",
@@ -457,6 +457,63 @@ func test_tug_harder_bots_win_more() -> void:
 			Action.step(g, 0.05)
 		if g.winner == 1: won += 1
 	check(won == 5, "pulling on the beat beats easy bots (%d/5)" % won)
+
+
+## The first match waits until you have caught the beat twice, has no mini game, and somebody 0.22 s late wins it; drumming wins nothing.
+func test_tug_first_match() -> void:
+	var won := 0; var drummed := 0
+	for r in 20:
+		var g := Action.create("keo-co", 2, 1, true); var me: Dictionary = g.players[0]; var ev := []; var b := -1
+		if r == 0: for k in 200: Action.step(g, 0.05)
+		check(g.s.pulled == 0.0 and g.s.rope == 0.0, "the pull waits for you")
+		while not g.over:
+			var late: float = g.s.beat - 0.22 / Tug.beat_of(g).period
+			if floori(late) > b: b = floori(late); Action.act(g, me, {"tap": true})
+			ev.append_array(Action.step(g, 1.0 / 60.0))
+		won += int(g.winner == 1); check(not ev.any(func(e): return e.begins_with("mini")), "a mini game in the first match")
+		var d := Action.create("keo-co", 1, 1); d.s.next = INF; var t := 0.0
+		while not d.over:
+			t += 0.05; if fmod(t, 0.15) < 0.05: Action.act(d, d.players[0], {"tap": true})
+			Action.step(d, 0.05)
+		drummed += int(d.winner == 1)
+	check(won >= 18 and drummed <= 4, "of 20: first matches won %d, won by drumming %d" % [won, drummed])
+
+
+## What the showing hand does is a right move, on every table; and how much they ask goes by the level.
+func test_minis_show_the_way() -> void:
+	for r in 200:
+		var a := Minis.create("ghep", 1 + r % 3); var w := Minis.good_swap(a.grid); check(w.size() == 2 and Minis.swap(a, w[0], w[1]) >= 3 and a.goal == 1 + r % 3 or a.done, "ghép ba: the swap shown makes a line")
+		var b := Minis.create("xep"); var c := Minis.closes(b); check(c.size() == 2, "xếp gạch: nothing closes the marked row"); if c.is_empty(): continue
+		for e in b.pieces[c[0]]: var at = Minis.over(b, c[0], c[1] + e); check(at != null and b.pieces[c[0]].any(func(o): return at + o == c[1] + e), "xếp gạch: a press on a free square lays the piece over it")
+		check(Minis.place(b, c[0], c[1]) >= 1 and b.ok, "xếp gạch: the place shown wins")
+	var k := Minis.create("nut", 1); check(k.goal == 2 and k.w > Minis.create("nut", 3).w, "thắt nút is wider at Dễ")
+	for i in 100: Minis.step(k, 0.05)
+	check(k.left == Minis.TIME.nut and not k.done, "the clock waits for the first touch")
+
+
+## Five seconds for the longest sowing, eight while the game is new; its first steps stay slow.
+func test_oaq_sowing_is_shown_in_time() -> void:
+	var most := 0
+	for r in 30:
+		var s := Oaq.initial(); var team := 1
+		for n in 60:
+			var all := Oaq.legal(s, team); if all.is_empty(): break
+			var steps := []; Oaq.sow(s, team, all[randi() % all.size()], steps); most = maxi(most, steps.size()); team = 3 - team
+			for early in [true, false]: var T: Array = Oaq.pace(steps, early); check(T.size() == steps.size() and absf(T[0] - 0.6) < 0.001 and T.reduce(func(x, y): return x + y, 0.0) <= (8.001 if early else 5.001), "%d steps in %s" % [steps.size(), T])
+	check(most > 40, "it did meet long ones: %d" % most)
+
+
+func test_rope_gives_you_a_look() -> void:
+	var g := Action.create("nhay-day", 1, 2); var ev := []
+	for k in 80: ev.append_array(Action.step(g, 0.02))
+	check(not g.s.out.has("me"), "out before the rope has come round once")
+	for k in 110: ev.append_array(Action.step(g, 0.02))
+	check("out:me:late" in ev, "who never jumps is out, and told it was not in time: %s" % [ev])
+
+
+func test_a_press_that_does_nothing_says_why() -> void:
+	var a := Arena.create(Modes.make_config({"style": "team", "teamSize": 2}), [{"id": "me", "name": "A", "team": 1}]); Arena.step(a, 0.02, {"me": {"place": true, "shove": true}})
+	check(a.events.filter(func(e): return e.type == "no" and e.player == "me").map(func(e): return e.why) == ["empty-hands", "no-one"], "said %s" % [a.events])
 
 
 func test_minis_can_be_won() -> void:

@@ -38,7 +38,7 @@ func _process(dt: float) -> void:
 	var busy: bool = board.busy(); var who: int = g.last.team if busy else g.turn; var mine := who == 1; var lies: Dictionary = board.shown() # the board as you see it: the rules are ahead of the hands
 	status.text = "%s · %d và %d %s" % [("Bạn đang %s" if mine else "Máy đang %s") % ("rải sỏi" if g.game == "o-an-quan" else "đi") if busy else "Lượt của bạn" if mine else "Lượt của máy", Turn.points(g.game, lies, 1), Turn.points(g.game, lies, 2), unit()]
 	status.visible = busy or not g.over; status.add_theme_color_override("font_color", Modes.TEAM_COLORS[who])
-	hint.text = "Chạm để xem nhanh" if busy else HowTo.HINT[g.game] if flat else tip( board.tip if board.tip != "" else HowTo.HINT_3D[g.game] if mine else "")
+	hint.text = ("Chạm để xem nhanh" if busy else HowTo.HINT[g.game]) if flat else tip(board.saying())
 	if not _ended: hint.visible = busy or not g.over
 	if g.over and not busy and not _ended: _ended = true; over(g, g.winner == 1, g.players, unit())
 

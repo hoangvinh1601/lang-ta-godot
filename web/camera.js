@@ -1,8 +1,35 @@
 // Made by lang-ta-web/tools/export-world.mjs from src/game/camera.js: change it there.
 (() => { const F = {};
-F['game/village.js'] = (() => { 
+F['game/drift.js'] = (() => { 
+// What comes and goes along the river and over the village by itself, the same in both builds: where each thing is, not how it looks.
+const BOATS = [{ x: 41, z: 33, len: 34, r: 1.1, speed: 1.1, from: 8, hull: 'thuyen-1', look: { body: 'nu', outfit: 'ba-ba', shirt: 0xb5478a, hat: 'la' } }, { x: 41, z: -37, len: 38, r: 1.1, speed: 0.9, from: 50, hull: 'thuyen-2', look: { outfit: 'ba-ba', shirt: 0x2f6f9e, pants: 0x2b2b2b, hat: 'la' } }];
+const DUCKS = { x: 39.7, z: 9, len: 7, r: 0.55, speed: 0.42, n: 6, gap: 0.62 };
+const EGRETS = { x: 14, z: 2, r: 46, h: 13, speed: 4.6, n: 7 };
+const FLAGS = [-1, 1].flatMap((s) => [-1, 1].map((e) => [41 + s * 4.5, 2.2 * e])).map(([x, z], i) => ({ x, z, rot: (z > 0 ? -1 : 1) * Math.PI / 2 + (i - 1.5) * 0.12 })); // poles at the four corners of the bridge, the cloth blown out from it, never over who walks on it
+
+// Kites over the paddies, each on a line held from (x, z); wheels of coloured paper on sticks, five to a stand.
+const KITES = [{ x: -31.5, z: -16, dx: -9, dz: -12, y: 9.5, color: 0 }, { x: -30.5, z: 6, dx: -13, dz: -5, y: 11, color: 1 }, { x: -29, z: 28.5, dx: -12, dz: -9, y: 8, color: 2 }];
+const WHEELS = [[84.6, 0, -1.57], [21.2, 11, -0.4], [-19.8, 44.4, 0.3]]; // x, z, which way they look
+function kite(K, t) { const a = t * 0.5 + K.color * 2.1; return { x: K.x + K.dx + Math.sin(a) * 1.8, y: K.y + Math.sin(a * 1.7) * 0.9, z: K.z + K.dz + Math.cos(a * 0.8) * 1.4, roll: Math.sin(a * 1.3) * 0.3 }; }
+
+// d metres along a course: up one side, round the end, down the other side, round again. A step is as long everywhere.
+function lap({ x, z, len, r }, d) {
+  const L = len / 2, turn = Math.PI * r; d %= 2 * (len + turn); if (d < 0) d += 2 * (len + turn);
+  const back = d >= len + turn, s = back ? -1 : 1; if (back) d -= len + turn;
+  if (d < len) return { x: x + s * r, z: z + s * (d - L), face: back ? Math.PI : 0 };
+  const a = (d - len) / r; return { x: x + s * Math.cos(a) * r, z: z + s * (L + Math.sin(a) * r), face: (back ? Math.PI : 0) - a };
+}
+// the birds fly in a wedge round the village: i counts from the one in front
+function egret(i, t) {
+  const E = EGRETS, side = i % 2 ? 1 : -1, row = Math.ceil(i / 2), a = (t * E.speed - row * 1.5) / E.r, r = E.r + side * row * 1.1;
+  return { x: E.x + Math.cos(a) * r, y: E.h + Math.sin(a * 3) * 1.4 - row * 0.12, z: E.z + Math.sin(a) * r, face: -a };
+}
+
+return { BOATS, DUCKS, EGRETS, FLAGS, KITES, WHEELS, kite, lap, egret }; })();
+F['game/village.js'] = (() => { const { KITES, WHEELS } = F['game/drift.js'];
 // Village map (1975–2000 countryside): layout, villagers, their daily activities, collisions.
 // Pure data + maths so it runs in tests and in every client. World units are metres; x east, z south.
+
 const RADIUS = 86;            // how far you can walk
 const LAND = 104;             // the island itself: the bamboo ring grows on the strip nobody walks, so the camera behind you never stands in it
 const SPAWN = { x: 0, z: 46, face: Math.PI }; // just inside the gate, looking down the main road
@@ -18,6 +45,12 @@ const ROADS = [
   [0, 58, 0, -17.5, 3.5], [0, 0, 38, 0, 3], [44, 0, 82, 0, 3.5], [0, 53, -50, 48, 3], [0, 53, 20, 51, 3], [20, 51, 42, 68, 3], [-31.3, 0, 0, 0, 2.5], // up to the bank of the paddies
   [-7.5, -15.5, -10.8, -22, 2], [-10.8, -22, -10.8, -37, 2], // past the side of the đình to the houses behind it
 ];
+// Bare ground where people gather, joined to the roads: discs [x, z, radius, paved in the middle] and the ways that lead to them.
+// Only looks: you walk on them as on any earth, and no grass grows there.
+const GROUNDS = [[27.5, 17, 9, 6.4], [55, 17, 4.4, 3.2], [51, -8.4, 4.2], [66, -7.6, 2.9], [66, 7.6, 2.9], [77, -7.6, 2.9], [77, 7.6, 2.9], [83, 0, 3.6, 2.2], [-6.5, 8.5, 2.6, 2.1], [-56, 56, 4]];
+const LANES = [[27.5, 0, 27.5, 10, 2.4], [55, 0, 55, 14, 2.2], [51, 0, 51, -6, 2.2], [66, 0, 66, -7, 1.6], [66, 0, 66, 7, 1.6], [77, 0, 77, -7, 1.6], [77, 0, 77, 7, 1.6], [0, 8.5, -5, 8.5, 1.5], [-56, 56, -47.5, 48.3, 1.8]];
+// Lines of little flags from pole to pole: the middle [x, z], which way it runs, how long, how high.
+const GARLANDS = [[0, 31.3, 0, 9.4, 3.9], [27.5, 12.6, 0.35, 15, 3.9], [27.5, 21.4, -0.35, 15, 3.9], [49.3, 16.5, 1.57, 8.4, 3.7]]; // beside who watches the stage, never before it
 const LOA = { x: -6, z: -18 };
 
 // A house stands on its own plot, 12.4 m wide: a brick yard in front, a hibiscus hedge round the back, bananas and areca
@@ -365,6 +398,17 @@ const NATURE_R = { dua: 0.4, tron: 0.45, bui: 0.75, mon: 0, da: 0.75, tre: 0.45 
 const onPath = (x, z) => NPCS.some(({ move: m }) => m.type === 'line' ? distSeg(x, z, m.ax, m.az, m.bx, m.bz) < 2.5
   : m.type === 'loop' ? Math.abs(Math.hypot(x - m.cx, z - m.cz) - m.r) < 2.5 : Math.hypot(x - m.x, z - m.z) < 2.5);
 const awayFrom = (x, z, d) => ROADS.every(([a, b, c, e, w]) => distSeg(x, z, a, b, c, e) > d + w / 2) && !inPlot(x, z, 3.5);
+// Every way on the ground, [x1, z1, x2, z2, width, how its edge wanders]: the roads, a footpath from each yard to the nearest road, the lanes, the way to the school.
+const PATHS = [...ROADS.map((r, i) => [...r, i]),
+  ...PROPS.filter((p) => p.kind === 'house').flatMap((P, i) => {
+    const f = world(P, 0, PLOT.front - 0.4), [best] = ROADS.map(([x1, z1, x2, z2]) => { const dx = x2 - x1, dz = z2 - z1, k = Math.max(0, Math.min(1, ((f.x - x1) * dx + (f.z - z1) * dz) / (dx * dx + dz * dz))), x = x1 + dx * k, z = z1 + dz * k; return { x, z, d: Math.hypot(x - f.x, z - f.z) }; }).sort((a, b) => a.d - b.d);
+    return best.d < 26 ? [[f.x, f.z, best.x, best.z, 1.5, i + 9]] : [];
+  }),
+  ...LANES.map((l, i) => [...l, i + 40]), ...PROPS.filter((p) => p.kind === 'school').map((P) => { const q = world(P, 0, 10.5); return [q.x, q.z, -24.5, 50.4, 2, 60]; })];
+const YARDS = { house: [3.3, 3.5, 7], school: [6.2, 3.4, 11] }; // before the door: half as wide, from, to
+// Beaten earth or brick, or nearer to it than m: nothing grows there.
+const paved = (x, z, m = 0) => PATHS.some(([a, b, c, d, w]) => distSeg(x, z, a, b, c, d) < w / 2 + 0.3 + m) || GROUNDS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + 0.22 + m)
+  || PROPS.some((p) => { if (p.kind === 'yard') return Math.hypot(p.x - x, p.z - z) < p.size + m; const Y = YARDS[p.kind]; if (!Y) return false; const q = local(p, x, z); return Math.abs(q.x) < Y[0] + 0.2 + m && q.z > Y[1] - m && q.z < Y[2] + 0.2 + m; });
 const NATURE = (() => {
   const out = []; let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const put = (kind, x, z, scale) => out.push({ kind, x, z, rot: rnd() * 6.28, scale, r: NATURE_R[kind] * scale, ...(kind === 'dua' && { look: `dua-${1 + out.length % 2}` }) });
@@ -384,7 +428,7 @@ const NATURE = (() => {
       put('tre', x, z, 0.85 + rnd() * 0.35);
     }
   }
-  return out.filter((n) => !PROPS.some((p) => !WALLED[p.kind] && FURNISHED[p.kind] && Math.hypot(p.x - n.x, p.z - n.z) < 1.8 + (n.r || 0))); // nothing grows up through a bed or a swing
+  return out.filter((n) => (n.kind === 'tre' || !paved(n.x, n.z, (n.r || 0.6) + 0.2)) && !PROPS.some((p) => !WALLED[p.kind] && FURNISHED[p.kind] && Math.hypot(p.x - n.x, p.z - n.z) < 1.8 + (n.r || 0))); // nothing grows up through a bed or a swing, or where people gather
 })();
 // Every tree stout enough to climb: where its leaves begin (crown: your hat stays just under them) and where its trunk is on the way, [height, x, z] in its own frame,
 // as the models have it (lang-ta-godot/tools/plants_build.py); thick: the trunk's radius there.
@@ -392,6 +436,16 @@ const TRUNK = {
   'dua-1': { crown: 6.1, thick: 0.2, lean: [[0, 0, 0], [2, 0.07, 0.11], [4, 0.26, 0.07], [5.5, 0.54, -0.07], [7, 0.77, -0.12]] }, 'dua-2': { crown: 6.1, thick: 0.2, lean: [[0, 0, 0], [2, 0.13, 0.11], [3.5, 0.33, 0.1], [5, 0.61, 0.03], [6.5, 0.95, -0.07]] },
   tron: { crown: 2.5, thick: 0.2, lean: [[0, 0, 0.06], [2.5, 0.07, -0.04]] }, 'fruit-tree': { crown: 3.5, thick: 0.2, lean: [[0, 0, 0.06], [2.5, 0.07, -0.04]] }, banyan: { crown: 4.6, thick: 0.95, lean: [[0, 0, 0], [4, 0.1, 0]] },
 };
+// Grass and flowers in little groups, more of them beside hedges and roads: only looks, so only the renderer asks for them.
+function meadow() {
+  const out = []; let seed = 23; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), KINDS = ['co-1', 'co-1', 'co-2', 'co-1', 'hoa-vang', 'hoa-hong', 'hoa-trang'];
+  const clear = (x, z) => !paved(x, z, 0.35) && (isFree(x, z) || (!PROPS.some((p) => Math.hypot(p.x - x, p.z - z) < (p.kind === 'house' ? 9.2 : p.kind === 'field' ? 34 : (p.r || p.water || p.size || 1) + 1.2)) && !(x > RIVER.x0 - 1.2 && x < RIVER.x1 + 1.2)));
+  for (let i = 0; i < 900; i++) {
+    const t = rnd() * 6.283, r = 6 + Math.sqrt(rnd()) * (RADIUS + 4), x = Math.cos(t) * r, z = Math.sin(t) * r, kind = KINDS[Math.floor(rnd() * 7)], m = 4 + Math.floor(rnd() * 5); if (!clear(x, z)) continue;
+    for (let k = 0; k < m; k++) { const w = 0.25 + k * 0.17, a = k * 2.4 + i, gx = x + Math.cos(a) * w, gz = z + Math.sin(a) * w; if (clear(gx, gz)) out.push({ kind: k ? kind : 'co-1', x: gx, z: gz, rot: rnd() * 6.28, scale: 1 + rnd() * 0.6 }); }
+  }
+  return out;
+}
 const TREES = [...PROPS.filter((p) => TRUNK[p.kind]).map((p) => ({ ...p, rot: p.x, scale: 1 })), ...NATURE.filter((n) => TRUNK[n.look || n.kind])].map(({ kind, look, x, z, rot, scale, r }) => { const { crown, ...T } = TRUNK[look || kind]; return { kind, x, z, rot, k: scale, r, ...T, top: crown * scale - 2.2 }; });
 const treeNear = (p) => TREES.find((t) => Math.hypot(t.x - p.x, t.z - p.z) < t.r + 1.7) || null;
 // The middle of the trunk at a height
@@ -406,6 +460,7 @@ const COLLIDERS = [
   ...PROPS.flatMap((p) => things(p, FURNISHED[p.kind] || [])), ...PROPS.flatMap(wallPosts), // the walls have the last word
   ...(gate ? [-2.6, 2.6].map((dx) => ({ x: gate.x + dx, z: gate.z, r: 0.55 })) : []),
   ...NATURE.filter((n) => n.r && n.kind !== 'tre'),
+  ...[...GARLANDS.flatMap(([x, z, turn, long]) => [-1, 1].map((s) => [x + s * Math.cos(turn) * long / 2, z - s * Math.sin(turn) * long / 2])), ...KITES.map((K) => [K.x, K.z]), ...WHEELS].map(([x, z]) => ({ kind: 'post', x, z, r: 0.12, thin: true })),
 ];
 
 // Only what stands close by is looked at: solid things sorted into 6 m squares, each square also holding its neighbours' edges.
@@ -489,13 +544,14 @@ function nearestNpc(p, t) {
   return best;
 }
 
-return { RADIUS, LAND, SPAWN, TALK_RANGE, SPEED, SPRINT, JUMP, BODY, RIVER, ROADS, LOA, PLOT, PROPS, HOUSES, SPOTS, SPOT_NAME, SPOT_RANGE, GREEN, WALLED, PORCH, POST, WALL_GAP, wallPosts, FOOT, FLOORS, bedSide, SOIL, PATCHES, PLANTED, soilAt, groundY, groundLie, insideOf, NPCS, ANNOUNCEMENTS, makeWay, activity, npcPos, isMoving, distSeg, isFree, NATURE, TREES, treeNear, trunkAt, COLLIDERS, solidNear, behindHedge, settle, furnish, placeAt, topSpeed, stepPlayer, walk, nearestNpc }; })();
-F['game/camera.js'] = (() => { const { PROPS, NATURE, TREES, trunkAt, WALLED, bedSide, SPOTS } = F['game/village.js'];
+return { RADIUS, LAND, SPAWN, TALK_RANGE, SPEED, SPRINT, JUMP, BODY, RIVER, ROADS, GROUNDS, LANES, GARLANDS, LOA, PLOT, PROPS, HOUSES, SPOTS, SPOT_NAME, SPOT_RANGE, GREEN, WALLED, PORCH, POST, WALL_GAP, wallPosts, FOOT, FLOORS, bedSide, SOIL, PATCHES, PLANTED, soilAt, groundY, groundLie, insideOf, NPCS, ANNOUNCEMENTS, makeWay, activity, npcPos, isMoving, distSeg, isFree, PATHS, YARDS, paved, NATURE, meadow, TREES, treeNear, trunkAt, COLLIDERS, solidNear, behindHedge, settle, furnish, placeAt, topSpeed, stepPlayer, walk, nearestNpc }; })();
+F['game/camera.js'] = (() => { const { PROPS, NATURE, TREES, trunkAt, WALLED, bedSide, SPOTS, GARLANDS } = F['game/village.js'];const { FLAGS } = F['game/drift.js'];
 // The third-person camera. It stands behind you, and when a roof, a wall, a tree or a sign comes near its view it goes
 // and finds another angle by itself: a little to the side, higher, or closer. Nothing around you ever turns see-through.
 // How it stays calm: it looks half a second ahead of your steps, moves on soft springs, stays with an angle that works,
 // and gives way at once when you turn the view by hand. Your walking direction is not its business (ui/input.js).
 // Pure numbers, tested without a screen; the Godot build reads SOLIDS from village.json and does the same sums.
+
 
 
 const VIEW = { d: 8.4, tilt: 0.6, eye: 1.3, fov: 50, near: 0.45 }; // metres back, looking down 34°, height of the look-at point, lens, how close to a solid
@@ -544,14 +600,16 @@ const SOLIDS = [ // id: its place in PROPS, for buildings
   ...PROPS.flatMap(built),
   ...PROPS.flatMap((P) => (P.kind === 'sign' ? [board(P, 1.7, 2.4)] : P.kind === 'build-plot' ? [board(P, 1.9, 2.2, 0, 4.2)] : P.rent ? [board(P, 1.3, 1.5, -bedSide(P) * 4.8, 7.3)] : [])),
   ...SPOTS.filter((s) => JOBS.includes(s.kind)).map((s) => { const [x, z] = signAt(s); return board({ x, z }, 1.4, 2.1); }),
+  ...FLAGS.map((F) => board(F, 0.6, 2.5, 0.6)), // the cloth on its pole (render/drift3d.js festival)
+  ...GARLANDS.flatMap(([x, z, rot, long, h]) => [{ ...board({ x, z, rot }, long / 2, h - 0.5), thin: true }, ...[-1, 1].map((s) => { const [px, pz] = local({ x, z, rot }, s * long / 2, 0); return { x: px, z: pz, r: 0.12, y0: 0, y1: h }; })]), // a line of little flags, mostly air, and what it hangs from
   ...PROPS.filter((P) => UPRIGHT[P.kind]).flatMap((P) => upright(P.kind, P.x, P.z)),
   ...PROPS.filter((P) => P.kind === 'house').flatMap((P) => YARD.flatMap(([kind, x, z, s]) => upright(kind, ...local(P, x, z).slice(0, 2), s))),
   ...NATURE.filter((n) => UPRIGHT[n.kind]).flatMap((n) => upright(n.kind, n.x, n.z, n.scale)),
   ...TREES.filter((t) => t.kind === 'dua').flatMap((t) => [[0.3, 0, 2], [0.3, 2, 4], [0.3, 4, 6.1], [2.3, 6.1, 8.6]].map(([r, y0, y1]) => ({ ...trunkAt(t, (y0 + y1) / 2 * t.k), r: y1 > 7 ? r * t.k : r, y0: y0 * t.k, y1: y1 * t.k }))), // a coconut palm leans: length by length
 ];
 // Thin things (porch posts, areca trunks, poles): you stay visible past them, so they are a reason to look elsewhere, never a wall.
-const POSTS = { house: [[-3.2, -1, 1, 3.2], 3.3], home: [[-3.2, -1, 1, 3.2], 3.3], dinh: [[-5.8, -3.48, -1.16, 1.16, 3.48, 5.8], 4.4], school: [[-5.9, -2.9, 0, 2.9, 5.9], 3.6] };
-const posts = (P, id) => { const [xs, z] = POSTS[P.kind] || [[]]; return xs.map((x) => ({ x: local(P, x, z)[0], z: local(P, x, z)[1], r: 0.14, y0: 0, y1: 3.2, id })); }, known = (S) => { S.id ??= -1; S.thin = !S.h && S.r < 0.2; };
+const POSTS = { house: [[-3.2, -1, 1, 3.2], 3.3], home: [[-3.2, -1, 1, 3.2], 3.3], dinh: [[-5.8, -3.48, -1.16, 1.16, 3.48, 5.8], 4.4], school: [[-5.9, -2.9, 0, 2.9, 5.9], 3.6], stage: [[-3.3, 3.3], 2.3, 4.2], stall: [[-1.4, 1.4], [-0.9, 0.9], 2.1] };
+const posts = (P, id) => { const [xs, z, y1 = 3.2] = POSTS[P.kind] || [[]]; return xs.flatMap((x) => [z].flat().map((oz) => { const [px, pz] = local(P, x, oz); return { x: px, z: pz, r: 0.14, y0: 0, y1, id }; })); }, known = (S) => { S.id ??= -1; S.thin ??= !S.h && S.r < 0.2; };
 SOLIDS.push(...PROPS.flatMap(posts)); SOLIDS.forEach(known);
 // Your own house stands (village.js settle): the camera minds it like the others, and the board on the bare plot is gone.
 function raise(P) { const id = PROPS.indexOf(P), mine = [...built(P, id), ...posts(P, id)]; mine.forEach(known); for (let i = SOLIDS.length; i--;) if (SOLIDS[i].small && Math.hypot(SOLIDS[i].x - P.x, SOLIDS[i].z - P.z) < 5) SOLIDS.splice(i, 1); SOLIDS.push(...mine); }
@@ -583,10 +641,12 @@ const between = (S, a, b, m) => { const x = b.x - a.x, y = b.y - a.y, z = b.z - 
 const inside = (S, c, m) => (S.h ? S.h.every(([x, y, z, k]) => x * c.x + y * c.y + z * c.z - k < m) : Math.hypot(c.x - S.x, c.z - S.z) < S.r + m && c.y > S.y0 - m && c.y < S.y1 + m);
 const BODY = [[1.75, 0], [0.95, 0.38], [0.95, -0.38], [0.2, 0]]; // what must be seen of you: [height, to the side] of hat, both arms, feet
 const spot = (p, yaw, tilt, d) => ({ x: p.x - Math.sin(yaw) * Math.cos(tilt) * d, y: p.y + VIEW.eye + Math.sin(tilt) * d, z: p.z - Math.cos(yaw) * Math.cos(tilt) * d });
-const within = (p, room) => (room ? [] : SOLIDS.filter((S) => (S.x - p.x) ** 2 + (S.z - p.z) ** 2 < (VIEW.d + S.r + 2) ** 2)); // near enough to matter; in a room there is nothing but the room
+const within = (p) => SOLIDS.filter((S) => (S.x - p.x) ** 2 + (S.z - p.z) ** 2 < (VIEW.d + S.r + 2) ** 2); // near enough to matter
 // Of a clump you stand among only its heart is a wall, as far as you are from it: the camera stays on your side of it.
 const among = (list, p) => list.map((S) => { if (!S.y1 || S.thin || p.y + 1 < S.y0 || p.y + 1 > S.y1) return S; const n = Math.hypot(S.x - p.x, S.z - p.z); return n < S.r + 0.1 ? { ...S, r: Math.max(0.1, n - 0.3) } : S; });
-const nearBy = (p, room) => among(within(p, room), p);
+// A villager who stands there, from the chest to the hat: what hides you when they are right behind you or right before the lens.
+const body = (q) => ({ x: q.x, z: q.z, r: 0.6, y0: q.y + 0.9, y1: q.y + 1.95, small: true });
+const nearBy = (p, room) => (room ? [] : among(within(p), p)); // in a room there is nothing but the room
 // In a doorway you are seen through it, though the camera's simple house has none: it takes you as standing just in front.
 const doorway = (p) => { for (const P of PROPS) { const W = WALLED[P.kind]; if (!W || Math.abs(p.x - P.x) > 7 || Math.abs(p.z - P.z) > 7) continue; const c = Math.cos(P.rot || 0), s = Math.sin(P.rot || 0), dx = p.x - P.x, dz = p.z - P.z, z = dx * s + dz * c, over = W.d / 2 + 0.32 - z; if (over > 0 && over < W.d && Math.abs(dx * c - dz * s) < W.door / 2 + 0.3) return { x: p.x + s * over, y: p.y, z: p.z + c * over }; } return p; };
 
@@ -607,8 +667,8 @@ function cost(list, p, yaw, tilt, d, base, best = rest(p), post = 1) { // post: 
   for (const [y, w] of BODY) { const o = { x: p.x + side.x * w, y: p.y + y, z: p.z + side.z * w }; let solid = false; for (const S of list) if (!(S.thin ? crossed > 2 : solid) && between(S, o, c, S.thin ? 0.2 : 0.12)) { if (S.thin) crossed++; else solid = true; } if (solid) hidden++; }
   if (list.some((S) => !S.thin && inside(S, c, VIEW.near))) hidden += 3; // the lens itself is in something, or scrapes along it
   if (hidden) return 9 + hidden + Math.abs(yaw - base) * 0.1 + d * 0.03; // nothing is clear: the least bad, rather close
-  let full = 0; // how much of the picture is taken by things nearer than you
-  for (const [a, b] of RAYS) { const r = through(yaw, tilt, a, b); const flat = r.x * r.x + r.z * r.z; let t = Infinity; for (const S of list) { const side = r.x * (S.z - c.z) - r.z * (S.x - c.x); if (side * side > S.r * S.r * flat) continue; t = Math.min(t, hit(S, c, r, 0)); if (t < 4) break; } if (t < d - 0.8) full += (b < 0 ? 0.6 : 1) * (t < 4 ? 4 : 1); } // right under the lens is worst
+  let full = 0; // how much of the picture is taken by things nearer than you; a sign, a flag or a villager only when right before the lens
+  for (const [a, b] of RAYS) { const r = through(yaw, tilt, a, b); const flat = r.x * r.x + r.z * r.z; let t = Infinity; for (const S of list) { const side = r.x * (S.z - c.z) - r.z * (S.x - c.x); if (side * side > S.r * S.r * flat) continue; const h = hit(S, c, r, 0); if (h < (S.small ? 4 : t)) t = Math.min(t, h); if (t < 4) break; } if (t < d - 0.8) full += (b < 0 ? 0.6 : 1) * (t < 4 ? 4 : 1); } // right under the lens is worst
   let trunk = 0; // a trunk right by the lens looks like a wall (it counts by how wide it looks), worst in the middle of the picture
   for (const S of list) if (S.thin && c.y < S.y1) { const x = S.x - c.x, z = S.z - c.z, n = Math.hypot(x, z), mid = (x * Math.sin(yaw) + z * Math.cos(yaw)) / n; if (n < 4.5 && mid > 0.6) trunk += Math.min(2, 2.4 / n - 0.53) * (mid > 0.88 ? 1.3 : 0.6); }
   return trunk + full * 0.4 + crossed * post + Math.abs(yaw - base) * 0.95 + Math.abs(tilt - best) * 0.9 + (1 - d / VIEW.d) * 0.9;
@@ -638,12 +698,12 @@ function spring(s, k, to, time, top, dt) {
 // One step of the camera. c keeps its own state between calls; p: the player's feet {x, y, z}, speed {x, z} and, climbing, y; yaw: the
 // direction you chose; held: seconds since you last turned the view by hand. Afterwards c holds the camera's place (x, y, z),
 // what it looks at (tx, ty, tz) and its real direction (yaw). room: the building whose room you are in, if any; coming in or
-// out it starts afresh, in the dark. cast: those who perform with you, where their feet are; wide: the window's width by its height.
-function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9, room = null, cast = null, wide = 1.78 } = {}) {
+// out it starts afresh, in the dark. people: who stands still about you, cast: who performs with you, where their feet are; wide: the window's width by its height.
+function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9, room = null, people = [], cast = null, wide = 1.78 } = {}) {
   const first = c.d === undefined || c.room !== room; c.room = room;
   if (first) Object.assign(c, { x: undefined, last: undefined, offV: 0, tiltV: 0, dV: 0, rush: 0, look: undefined, off: 0, tilt: VIEW.tilt, d: VIEW.d, real: VIEW.d, aim: [0, room ? ROOM.tilt : rest(doorway(p)), VIEW.d], score: 0, like: rest(doorway(p)), moved: false, since: 0, sweep: 0, best: null, up: p.y, side: 0, sideFor: 9 });
   c.up += (p.y - c.up) * Math.min(1, dt * 8); // a step up onto a floor is not a jump
-  const here = { x: p.x, y: c.up, z: p.z }, at = c.at = c.room ? here : doorway(here), all = within(at, c.room), list = among(all, at); c.look ??= VIEW.tilt;
+  const here = { x: p.x, y: c.up, z: p.z }, at = c.at = c.room ? here : doorway(here), all = c.room ? [] : within(at).concat(people.map(body)), list = among(all, at); c.look ??= VIEW.tilt;
   if (c.room) { c.aim = [0, ROOM.tilt, ROOM.d]; c.best = null; c.sweep = 0; c.score = 0; } else {
     // where you will be in 0.6 and 1.2 seconds; standing still, where you would get to by setting off. Not through a wall.
     const go = Math.hypot(vel.x, vel.y || 0, vel.z) > 0.5 ? vel : { x: Math.sin(yaw) * 1.6, z: Math.cos(yaw) * 1.6 }, chest = { x: at.x, y: at.y + 1, z: at.z };
@@ -692,6 +752,6 @@ const sees = (c, q) => { const p = c.room ? q : doorway(q), list = nearBy(p, c.r
 
 return { VIEW, ROOM, BUILT, YARD, signAt, JOBS, SOLIDS, raise, hit, crowded, cost, missing, ANGLES, follow, openWalls, sees }; })();
 const { follow, raise } = F['game/camera.js'], { PROPS, settle } = F['game/village.js']; let c = {};
-// one step; the answer as numbers in a row: place, look-at point, own angle, whether it is right at your head. room: the place in PROPS of the building whose room you are in, or -1; cast: [{ x, y, z }, …] as text, or nothing
+// one step; the answer as numbers in a row: place, look-at point, own angle, whether it is right at your head. room: the place in PROPS of the building whose room you are in, or -1; cast: [{ x, y, z }, …] as text, or nothing; people: who stands still about you, the same way
 window.langtaCam = { reset() { c = {}; }, raise(id) { settle(PROPS[id]); raise(PROPS[id]); }, settle() { const o = c.off || 0; if (c.last !== undefined) { c.last += o; c.off = c.offV = 0; c.aim = [0, c.aim[1], c.aim[2]]; } return o; },
- step(x, y, z, yaw, dt, vx, vy, vz, held, room, wide, cast) { follow(c, { x, y, z }, yaw, dt, { vel: { x: vx, y: vy, z: vz }, held, room: PROPS[room] || null, wide, cast: cast ? JSON.parse(cast) : null }); return [c.x, c.y, c.z, c.tx, c.ty, c.tz, c.off, +c.close].map((v) => +v.toFixed(5)).join(); } }; })();
+ step(x, y, z, yaw, dt, vx, vy, vz, held, room, wide, cast, people) { follow(c, { x, y, z }, yaw, dt, { vel: { x: vx, y: vy, z: vz }, held, room: PROPS[room] || null, wide, cast: cast ? JSON.parse(cast) : null, people: people ? JSON.parse(people) : [] }); return [c.x, c.y, c.z, c.tx, c.ty, c.tz, c.off, +c.close].map((v) => +v.toFixed(5)).join(); } }; })();

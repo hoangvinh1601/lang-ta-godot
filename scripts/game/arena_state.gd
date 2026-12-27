@@ -78,10 +78,9 @@ static func step(a: Dictionary, dt: float, inputs: Dictionary = {}) -> void:
 				_push_out(b, it.x, it.z, BODY + 0.3)
 		if b.carry == "":
 			_pick_up(a, p, b)
-		if inp.get("place", false):
-			try_place(a, p.id)
-		if inp.get("shove", false):
-			shove(a, p.id)
+		for no in [try_place(a, p.id) if inp.get("place", false) else {}, shove(a, p.id) if inp.get("shove", false) else {}]:
+			if no.has("reason") and not p.bot:
+				a.events.append({"type": "no", "player": p.id, "why": no.reason})
 	_separate(a.bodies.values())
 	var turn: int = m.turn
 	# time is up: a teammate holding a piece on the board puts it down where they stand
@@ -120,12 +119,11 @@ static func _separate(list: Array) -> void:
 
 
 ## Shove the nearest opponent: they stagger back and drop the piece they carry (it goes back out to the grass).
-static func shove(a: Dictionary, player_id: String) -> void:
+static func shove(a: Dictionary, player_id: String) -> Dictionary:
 	var b: Dictionary = a.bodies[player_id]
 	var team: int = Match.player(a.match, player_id).team
 	if b.cool > 0.0 or b.stun > 0.0:
-		return
-	b.cool = SHOVE.cooldown
+		return {}
 	var best := {}
 	var bd: float = SHOVE.range
 	for q in a.match.players:
@@ -135,7 +133,7 @@ static func shove(a: Dictionary, player_id: String) -> void:
 			bd = d
 			best = q
 	if best.is_empty():
-		return
+		return {"reason": "no-one"}
 	var foe: Dictionary = a.bodies[best.id]
 	var u := Vector2(foe.x - b.x, foe.z - b.z).normalized()
 	foe.kx = u.x * SHOVE.push
@@ -146,6 +144,7 @@ static func shove(a: Dictionary, player_id: String) -> void:
 		foe.carry = ""
 		_spawn_item(a, best.team)
 	a.events.append({"type": "shove", "player": player_id, "target": best.id, "dropped": dropped})
+	return {"ok": true}
 
 
 static func _pick_up(a: Dictionary, p: Dictionary, b: Dictionary) -> void:

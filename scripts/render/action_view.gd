@@ -74,7 +74,9 @@ func _process(dt: float) -> void:
 	_t += dt; round_it(dt)
 	var ev := Action.step(g, dt) if started else []
 	for e in ev:
-		if e == "out:me": hud.status.text = "Bạn bị dây vướng chân rồi!"
+		var bits: PackedStringArray = e.split(":"); if bits[1] != "me": continue
+		if bits[0] == "out": hud.say("Vấp dây: nhảy sớm quá, chân chạm đất trước khi dây tới" if bits[2] == "early" else "Vấp dây: chưa kịp nhảy, bấm lúc nút sáng")
+		elif bits[0] == "throw": hud.say({"hit": "Trúng rồi!", "high": "Mạnh tay quá, còn bay qua vòng", "low": "Nhẹ tay quá, còn chưa tới vòng"}[bits[2]])
 	_power = pingpong(_t / 1.8, 1.0) # slow enough to aim
 	if power_bar: power_bar.queue_redraw()
 	var s: Dictionary = g.s
@@ -100,7 +102,7 @@ func _process(dt: float) -> void:
 				if not about: hud.hint.visible = mine or loose
 				power_bar.modulate.a = 1.0 if mine else 0.35; button.disabled = not mine
 		"nhay-day":
-			arc.rotation.x = fmod(s.phase, 1.0) * TAU + PI
+			arc.rotation.x = fposmod(s.phase, 1.0) * TAU + PI
 			var live: Array = g.players.filter(func(p): return not s.out.get(p.id, false)); var k := 0
 			for p in g.players:
 				var c := person(p)
@@ -108,9 +110,9 @@ func _process(dt: float) -> void:
 					put(c, Vector3((k - (g.players.size() - live.size() - 1) / 2.0) * 1.2, 0, -3), 0.0, "clap"); k += 1; continue # watching from behind the rope
 				var i := live.find(p); var air: float = s.air.get(p.id, 0.0)
 				put(c, Vector3((i - (live.size() - 1) / 2.0) * 1.2, sin(air / Action.JUMP * PI) * 0.9 if air > 0 else 0.0, 0), 0.0, "jump" if air > 0 else "idle")
-			if not g.over and not s.out.get("me", false): hud.status.text = "Còn %ds · đã nhảy %d lượt" % [maxi(0, ceili(Action.SECONDS - g.time)), s.jumps]
+			if not g.over: hud.status.text = "Còn %ds · vòng %d%s" % [maxi(0, ceili(Action.SECONDS - g.time)), s.jumps, " · bạn bị loại rồi" if s.out.has("me") else ""]
 	if shade: shade.transform = (arc if arc else ball).transform; shade.visible = arc != null or ball.visible
-	if game == "nhay-day": button.visible = not s.out.has("me"); button.modulate = Color("#b6ff8f") if fmod(s.phase, 1.0) > 0.7 else Color.WHITE # now
+	if game == "nhay-day": button.visible = not s.out.has("me"); button.modulate = Color("#b6ff8f") if Action.jump_now(g) else Color.WHITE # lit: a press now clears the rope
 	if arc: aim(Vector3(0, 5, 11), Vector3(0, 1, -2))
 	else: aim(Vector3(0, 5.5, 10), Vector3(0, 2.5, -3), [Vector3(0, Action.H + 0.8, -Action.D)])
 	just_ended()

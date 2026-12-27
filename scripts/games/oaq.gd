@@ -105,3 +105,14 @@ static func _search(s: Dictionary, t: int, depth: int, level: int) -> Dictionary
 		if v > best:
 			best = v; move = m
 	return {"v": best if not move.is_empty() else 0.0, "move": move}
+
+
+## How many seconds each step of a sowing is shown: slow at first so it can be followed, then quicker and quicker so that the
+## longest one is over in 5 seconds, or 8 while the game is new (early).
+static func pace(steps: Array, early := false) -> Array:
+	var T := range(steps.size()).map(func(i): return {"pick": 0.95 if i else 0.6, "drop": 0.4 if early else 0.28, "eat": 1.3, "end": 1.0}[steps[i].k]); var gain := 0.05
+	while true:
+		var all := range(T.size()).map(func(i): return T[i] / (1.0 + gain * i))
+		if all.reduce(func(a, b): return a + b, 0.0) <= (8.0 if early else 5.0): return all
+		gain += 0.05
+	return T

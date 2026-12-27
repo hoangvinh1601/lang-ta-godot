@@ -1,14 +1,14 @@
 extends RefCounted
 ## Quick mini games that pop up during kéo co (same rules as the web build, src/game/minis.js).
-## ghep: swap two neighbouring village goods to line up three of a kind; make 3 lines.
+## How much they ask goes by the level (EASE); the clock runs from your first touch (m.go).
+## ghep: swap two neighbouring village goods to line up three of a kind.
 ## xep:  drop the given pieces on the 6x6 mat to fill a whole row or column.
-## nut:  tie the rope knot: stop the sliding mark inside the green band 3 times before 3 misses.
+## nut:  tie the rope knot: press while the sliding mark is inside the green band.
 
 const TIME := {"ghep": 12.0, "xep": 12.0, "nut": 10.0}
 const NAME := {"ghep": "Ghép ba", "xep": "Xếp gạch", "nut": "Thắt nút"}
-const HOW := {"ghep": "Đổi chỗ hai ô cạnh nhau cho ba món giống nhau thẳng hàng. Cần 3 lần.",
-	"xep": "Chọn một mảnh rồi chọn ô để đặt. Lấp kín một hàng hoặc một cột.",
-	"nut": "Bấm khi vạch trắng nằm trong dải xanh. Cần 3 lần trúng."}
+const HOW := {"ghep": "Bấm hai món cạnh nhau để đổi chỗ: đủ ba món giống nhau thành hàng.", "xep": "Lấp kín hàng viền vàng: bấm một mảnh, rồi bấm chỗ trống.", "nut": "Bấm khi vạch trắng nằm trong dải xanh."}
+const EASE := {1: {"ghep": 1, "xep": 1, "nut": 2, "speed": 0.42, "w": 0.3, "misses": 1000}, 2: {"ghep": 2, "xep": 1, "nut": 3, "speed": 0.55, "w": 0.24, "misses": 4}, 3: {"ghep": 3, "xep": 1, "nut": 3, "speed": 0.7, "w": 0.2, "misses": 3}}
 const N3 := 5
 const KINDS := 5
 const SHAPES := [[Vector2i(0, 0), Vector2i(1, 0)], [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)],
@@ -16,12 +16,12 @@ const SHAPES := [[Vector2i(0, 0), Vector2i(1, 0)], [Vector2i(0, 0), Vector2i(1, 
 const B := 6
 
 
-static func create(kind: String) -> Dictionary:
-	var m := {"kind": kind, "left": TIME[kind], "goal": 3, "score": 0, "done": false, "ok": false}
+static func create(kind: String, level := 3) -> Dictionary:
+	var E: Dictionary = EASE[level]; var m := {"kind": kind, "left": TIME[kind], "goal": E[kind], "score": 0, "done": false, "ok": false, "go": false}
 	match kind:
 		"ghep": m.grid = _fresh3()
 		"xep": _fresh_mat(m)
-		"nut": m.merge({"x": 0.0, "dir": 1.0, "speed": 0.7, "zone": randf_range(0.15, 0.65), "w": 0.2, "miss": 0})
+		"nut": m.merge({"x": 0.0, "dir": 1.0, "speed": E.speed, "zone": randf_range(0.15, 0.65), "w": E.w, "miss": 0, "misses": E.misses})
 	return m
 
 
@@ -80,15 +80,19 @@ static func swap(m: Dictionary, a: Vector2i, b: Vector2i) -> int:
 	return cleared
 
 
-static func has_move(g: Array) -> bool:
+static func has_move(g: Array) -> bool: return not good_swap(g).is_empty()
+
+
+## Two neighbours whose swap makes a line, or [].
+static func good_swap(g: Array) -> Array:
 	for y in N3:
 		for x in N3:
 			for d in [Vector2i(1, 0), Vector2i(0, 1)]:
 				var b: Vector2i = Vector2i(x, y) + d
 				if b.x >= N3 or b.y >= N3: continue
 				var c := g.duplicate(true); var t: int = c[y][x]; c[y][x] = c[b.y][b.x]; c[b.y][b.x] = t
-				if not _runs(c).is_empty(): return true
-	return false
+				if not _runs(c).is_empty(): return [Vector2i(x, y), b]
+	return []
 
 
 # --- xếp gạch ----------------------------------------------------------------
@@ -106,7 +110,7 @@ static func _fresh_mat(m: Dictionary) -> void:
 	var pieces := [shape]
 	while pieces.size() < 3: pieces.append(SHAPES[randi() % SHAPES.size()])
 	pieces.shuffle()
-	m.merge({"mat": mat, "pieces": pieces}); m.goal = 1
+	m.merge({"mat": mat, "pieces": pieces, "row": row})
 
 
 static func fits(m: Dictionary, piece: Array, at: Vector2i) -> bool:
@@ -122,6 +126,24 @@ static func _any_fits(m: Dictionary) -> bool:
 			for x in B:
 				if fits(m, pc, Vector2i(x, y)): return true
 	return false
+
+
+## Where piece i would lie for a press on a square: over that square, on the marked row if it can, else as near its middle as it goes. Null: nowhere.
+static func over(m: Dictionary, i: int, c: Vector2i) -> Variant:
+	if i < 0 or i >= m.pieces.size(): return null
+	var pc: Array = m.pieces[i]; var best = null; var rank := -INF; var mid := Vector2.ZERO
+	for e in pc: mid += Vector2(e) / pc.size()
+	for e in pc:
+		var at: Vector2i = c - e; if not fits(m, pc, at): continue
+		var r := pc.filter(func(o): return at.y + o.y == m.row).size() * 10.0 - mid.distance_to(Vector2(e)); if r > rank: rank = r; best = at
+	return best
+
+
+## A piece that closes the marked row, and where: [piece, place], or [].
+static func closes(m: Dictionary) -> Array:
+	for i in m.pieces.size(): for y in B: for x in B:
+		var at := Vector2i(x, y); if fits(m, m.pieces[i], at) and range(B).all(func(k): return m.mat[m.row][k] or m.pieces[i].has(Vector2i(k, m.row) - at)): return [i, at]
+	return []
 
 
 ## Place piece i with its first cell at `at`. Returns lines cleared, or -1 if it does not fit.
@@ -148,18 +170,19 @@ static func place(m: Dictionary, i: int, at: Vector2i) -> int:
 static func tap(m: Dictionary) -> bool:
 	if m.done: return false
 	var hit: bool = m.x >= m.zone and m.x <= m.zone + m.w
+	m.go = true
 	if hit:
-		m.score += 1; m.speed *= 1.25; m.zone = randf_range(0.1, 0.7)
+		m.score += 1; m.speed *= 1.15; m.zone = randf_range(0.1, 0.9 - m.w)
 	else:
 		m.miss += 1
-		if m.miss >= 3: m.done = true
+		if m.miss >= m.misses: m.done = true
 	_check(m)
 	return hit
 
 
 static func step(m: Dictionary, dt: float) -> void:
 	if m.done: return
-	m.left -= dt
+	if m.go: m.left -= dt
 	if m.kind == "nut":
 		m.x += m.dir * m.speed * dt
 		if m.x > 1.0 or m.x < 0.0: m.dir *= -1.0; m.x = clampf(m.x, 0.0, 1.0)

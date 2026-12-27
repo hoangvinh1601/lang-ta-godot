@@ -1,0 +1,42 @@
+name: net
+on: { push: { branches: [do-net] } }
+jobs:
+  net:
+    if: contains(github.event.head_commit.message, '[net]')
+    runs-on: ubuntu-24.04
+    strategy: { fail-fast: false, matrix: { which: [truoc, sau], part: [lang, man1, man3] } }
+    env: { GODOT: /opt/godot/godot }
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: do-net }
+      - uses: actions/checkout@v4
+        with: { path: ban, ref: "${{ matrix.which == 'truoc' && 'main' || 'do-net' }}" }
+      - uses: ./do-net/.github/godot
+      - run: |
+          mkdir -p net; cp do-net/tests/visual/net* ban/tests/visual/; cd ban; $GODOT --headless --path . --import > /dev/null 2>&1 || true
+          X="xvfb-run -a -s '-screen 0 1920x1920x24' $GODOT --audio-driver Dummy --rendering-driver opengl3 --rendering-method gl_compatibility --path ."
+          case ${{ matrix.part }} in
+            lang) eval "$X --fixed-fps 30 --resolution 1920x1080 --script tests/visual/net.gd -- '$PWD/../net' 0/1 res://tests/visual/net-cho.json" > ../net/log.txt 2>&1 || true
+                  eval "$X --script tests/visual/net-nho.gd" > ../net/nho.txt 2>&1 || true ;;
+            man*) n=${{ matrix.part }}; timeout 1000 bash -c "$X --fixed-fps 60 -s tests/screens.gd -- ${n#man} '$PWD/../net'" > ../net/log.txt 2>&1 || true ;;
+          esac; tail -50 ../net/*.txt
+        timeout-minutes: 20
+      - uses: actions/upload-artifact@v4
+        with: { name: "net-${{ matrix.which }}-${{ matrix.part }}", path: net, retention-days: 5 }
+  gom: # as the "soi" branch does: where the pictures can be fetched from
+    needs: net
+    if: ${{ !cancelled() && contains(github.event.head_commit.message, '[net]') }}
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "net-*", path: tam }
+      - run: |
+          pip install -q pillow; python3 - <<'P'
+          import glob; from PIL import Image
+          for f in glob.glob('tam/**/*.png', recursive=True): Image.open(f).convert('RGB').save(f[:-3] + 'jpg', quality=90)
+          P
+          find tam -name '*.png' -delete
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git checkout -q --orphan anh-do-net && git rm -rqf --cached . && git add -f tam && git commit -qm "Pictures of ${GITHUB_SHA::7}" && git push -qf origin anh-do-net

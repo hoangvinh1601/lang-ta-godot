@@ -44,6 +44,10 @@ func cheer(what: String, team: int) -> void:
 	if not them.is_empty() and row.has("say"): _shout(them.pick_random().c, row.say.pick_random().replace("{đội}", Modes.TEAM_NAMES.get(team, "")), what == "won")
 
 
+## Where they stand, in the village.
+func standing() -> Array: return _fans.filter(func(f): return f.c.visible).map(func(f): return f.c.global_position)
+
+
 ## You come by: who stands there has a word for you. at: where you are, in this node's own metres.
 func greet(at: Vector2) -> void:
 	for f in _fans:

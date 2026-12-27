@@ -54,6 +54,10 @@ var _doing := {}
 func gesture(id: String, act: String, secs := 2.0) -> void: _doing[id] = {"act": act, "from": t, "until": t + (0.8 if act == "dodge" else secs)}
 
 
+## Who stands still about this place: the camera finds a spot where none of them is before you. Walking past people turns nothing.
+func still(pos: Vector3) -> Array: return npcs.filter(func(e): return e.body.visible and e.body.position.distance_to(pos) < 10.4 and not Walk.moving(e.n, t)).map(func(e): return e.body.position)
+
+
 ## Where these villagers are, by their ids.
 func standing(ids: Array) -> Array: return npcs.filter(func(e): return e.n.id in ids).map(func(e): return e.body.position)
 

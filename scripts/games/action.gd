@@ -13,7 +13,7 @@ const FLIGHT := 1.1 # seconds to the ring; the throw counts when it gets there, 
 const HIT := 0.9 # the paper inside the ring is big: powers 0.47-0.62 go through
 
 
-static func create(game: String, per_side: int, level: int) -> Dictionary:
+static func create(game: String, per_side: int, level: int, first := false) -> Dictionary: # first: your first match of this game, only its main thing (kéo co)
 	var players := []
 	for t in [1, 2]:
 		for i in per_side:
@@ -23,8 +23,8 @@ static func create(game: String, per_side: int, level: int) -> Dictionary:
 	match game:
 		"keo-co": s = {"rope": 0.0}
 		"nem-con": s = {"turn": 0, "throws": [], "ball": {}}
-		"nhay-day": s = {"phase": 0.3, "period": 2.0, "jumps": 0, "air": {}, "out": {}, "tried": {}}
-	var g := {"game": game, "level": level, "players": players, "s": s, "time": 0.0, "over": false, "winner": 0, "wait": 0.0}
+		"nhay-day": s = {"phase": -0.7, "period": 2.0, "jumps": 0, "air": {}, "out": {}, "tried": {}, "went": {}} # a calm start, and the first sweep is only to watch
+	var g := {"game": game, "level": level, "first": first, "players": players, "s": s, "time": 0.0, "over": false, "winner": 0, "wait": 0.0}
 	if game == "keo-co": Tug.setup(g)
 	return g
 
@@ -53,8 +53,12 @@ static func act(g: Dictionary, p: Dictionary, move: Dictionary) -> String:
 			s.ball = {"player": p.id, "power": power, "y": y, "hit": absf(y - H) < HIT, "t": 0.0}
 		"nhay-day":
 			if move.get("tap") and not s.out.get(p.id, false) and not float(s.air.get(p.id, 0.0)) > 0:
-				s.air[p.id] = JUMP
+				s.air[p.id] = JUMP; s.went[p.id] = s.phase
 	return ""
+
+
+## Nhảy dây: a press now clears the rope the next time it comes round.
+static func jump_now(g: Dictionary) -> bool: return g.s.phase > 0.0 and (floorf(g.s.phase) + 1.0 - g.s.phase) * g.s.period < JUMP - 0.03
 
 
 static func _bot(g: Dictionary, p: Dictionary, dt: float) -> void:
@@ -68,12 +72,12 @@ static func _bot(g: Dictionary, p: Dictionary, dt: float) -> void:
 			var noise := 0.1 if g.level == 2 else 0.2
 			act(g, p, {"power": 0.55 + (randf() - 0.5) * 2 * noise})
 		"nhay-day":
-			if s.out.get(p.id, false) or fmod(s.phase, 1.0) < 0.8 or s.tried.get(p.id, -1) == s.jumps: return
+			if s.out.get(p.id, false) or fposmod(s.phase, 1.0) < 0.8 or s.tried.get(p.id, -1) == s.jumps: return
 			s.tried[p.id] = s.jumps # one go at each sweep: tried again every frame, nobody ever missed
 			if randf() < (0.985 if g.level == 2 else 0.95): act(g, p, {"tap": true})
 
 
-## Advance the game; returns events like "out:<id>".
+## Advance the game; returns events like "out:<id>:early", "throw:<id>:high".
 static func step(g: Dictionary, dt: float) -> Array:
 	var ev := []
 	if g.over: return ev
@@ -91,7 +95,7 @@ static func step(g: Dictionary, dt: float) -> Array:
 			if not s.ball.is_empty():
 				var b: Dictionary = s.ball; var air: bool = b.t < FLIGHT; b.t += dt
 				if air and b.t >= FLIGHT:
-					var p: Dictionary = g.players.filter(func(q): return q.id == b.player)[0]; s.throws.append({"team": p.team, "hit": b.hit})
+					var p: Dictionary = g.players.filter(func(q): return q.id == b.player)[0]; s.throws.append({"team": p.team, "hit": b.hit}); ev.append("throw:%s:%s" % [p.id, "hit" if b.hit else "high" if b.y > H else "low"])
 					if b.hit: p.points += 1
 				if s.ball.t > 1.6: s.ball = {}; s.turn += 1
 			if s.turn >= g.players.size() * THROWS and s.ball.is_empty():
@@ -105,7 +109,7 @@ static func step(g: Dictionary, dt: float) -> Array:
 				for p in g.players:
 					if s.out.get(p.id, false): continue
 					if float(s.air.get(p.id, 0.0)) > 0: p.points += 1
-					else: s.out[p.id] = true; ev.append("out:" + p.id)
+					else: s.out[p.id] = true; ev.append("out:%s:%s" % [p.id, "early" if s.phase - s.went.get(p.id, -9.0) < 0.7 else "late"])
 			var alive := func(t): return g.players.any(func(p): return p.team == t and not s.out.get(p.id, false))
 			if not alive.call(1) or not alive.call(2): w = 1 if alive.call(1) else (2 if alive.call(2) else -1)
 	if w != 0:

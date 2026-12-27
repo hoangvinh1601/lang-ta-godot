@@ -1,7 +1,7 @@
 // Is it smooth INSIDE each game, and does opening one stop the picture? Opens every game of the package by clicking as a
 // player does, with the processor slowed to a weak laptop's speed (as tests/visual/smooth.mjs: draw commands are counted, not
 // carried out), then the sounds: a song that comes after the first, and what footsteps leave behind in memory.
-//   node tests/perf/games.mjs games|sounds <package> <route.json from route.gd> <out dir>        exit 1 when over the limits; EVERY=1 prints every
+//   node tests/perf/games.mjs games|rounds|sounds <package> <route.json from route.gd> <out dir>        exit 1 when over the limits; EVERY=1 prints every
 //   frame; FAULT=texImage2D makes every 20th such call take 150 ms: the check must turn red
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { serve, launch, open } from '../visual/browser.mjs';
@@ -66,12 +66,21 @@ for (const level of part === 'games' ? [1, 3] : []) {
   wrong.push(...errors); await close();
 }
 
+const used = (page) => page.evaluate(() => { const a = new Uint32Array(__memory.buffer); let pages = 0; for (let q = 0; q < a.length; q += 1024) for (let k = q; k < q + 1024; k += 16) if (a[k]) { pages++; break; } return +(pages * 4096 / 1e6).toFixed(1); });
+if (part === 'rounds') { // the same seven games over and over: what they leave behind
+  const { page, errors, close } = await village(1), had = [];
+  for (let r = 0; r < 9; r++) {
+    for (const g of Object.values(R.games)) { for (const p of g.open) { await click(page, p); await page.evaluate(() => __step(20)); } await page.evaluate(() => __step(90)); await click(page, g.close); await page.evaluate(() => __step(30)); }
+    had.push(await used(page));
+  }
+  console.log(`Bộ nhớ sau mỗi vòng ${Object.keys(R.games).length} trò: ${had.join(' ')} MB`); if (had.at(-1) - had[2] > GROWS) why.push(`bộ nhớ tăng ${(had.at(-1) - had[2]).toFixed(1)} MB sau 6 vòng, mức cho phép ${GROWS}`);
+  wrong.push(...errors); await close();
+}
 if (part === 'sounds') { // on a clock that runs as fast as the real one
   const { page, errors, close } = await village(1), songs = []; page.on('response', (r) => /music\/.*mp3/.test(r.url()) && songs.push(`${r.status()} ${r.url().split('/').pop()}`));
   const second = () => page.evaluate(async () => { const t = __realNow(); __step(60); await new Promise((ok) => { const c = new MessageChannel(), look = () => (__realNow() - t < 1000 ? c.port2.postMessage(0) : ok()); c.port1.onmessage = look; look(); }); });
-  const used = () => page.evaluate(() => { const a = new Uint32Array(__memory.buffer); let pages = 0; for (let q = 0; q < a.length; q += 1024) for (let k = q; k < q + 1024; k += 16) if (a[k]) { pages++; break; } return +(pages * 4096 / 1e6).toFixed(1); });
   const walk = async (s) => { for (let i = 0; i < s; i++) { const k = 'ws'[(i >> 2) & 1]; await page.keyboard.down(k); await second(); await page.keyboard.up(k); } };
-  await walk(30); const a = await used(); await walk(90); const b = await used(); console.log(`Đi 90 giây có tiếng bước chân: bộ nhớ ${a} → ${b} MB`);
+  await walk(30); const a = await used(page); await walk(90); const b = await used(page); console.log(`Đi 90 giây có tiếng bước chân: bộ nhớ ${a} → ${b} MB`);
   if (b - a > GROWS) why.push(`bộ nhớ tăng ${(b - a).toFixed(1)} MB sau 90 giây đi, mức cho phép ${GROWS}`);
   const h = await page.evaluate(() => ({ wait: __heard.wait.sort((a, b) => a - b), cost: __heard.cost.sort((a, b) => a - b) })), q = (l, k) => (l.length ? l[Math.floor((l.length - 1) * k)].toFixed(1) : '?');
   console.log(`Tiếng động: gọi ${h.cost.length} lần, phát ${h.wait.length} lần; từ lúc gọi tới lúc phát ${q(h.wait, 0.5)} ms, 95% ${q(h.wait, 0.95)} ms; mỗi lần gọi tốn ${q(h.cost, 0.5)} ms, 95% ${q(h.cost, 0.95)} ms`);

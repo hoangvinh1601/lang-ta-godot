@@ -248,7 +248,8 @@ func _put_back() -> void: _held.node.position = _at(_held.from); _held = {}
 func _ganh_release() -> void:
 	if _held.is_empty(): return
 	var from: int = _held.from; var to := _nearest(point); var fresh: bool = _held.fresh; _held.fresh = false
-	if to == from: if not fresh: _put_back() # the first press only takes it; press it again to put it back
+	if to == from:
+		if not fresh: _put_back() # the first press only takes it; press it again to put it back
 	elif to < 0: tell("Thả vào một chấm vàng nha", point)
 	elif to in _ways(from): _held.node.position = _at(to); _pieces.erase(from); _pieces[to] = _held.node; _shown.b[to] = 1; _shown.b[from] = 0; _held = {}; _by_hand += 1; moved.emit({"from": from, "to": to}) # it is down; the rules then turn the captured ones
 	elif _shown.b[to] == 1 and not fresh: _put_back(); _take(to)
@@ -320,7 +321,7 @@ func _oaq_board() -> void:
 	_stones = _pebbles(80, Color("#9a9aa3"), Vector3.ZERO)
 	for q in [0, 6]: var s := SphereMesh.new(); s.radius = 0.36; s.height = 0.6; s.radial_segments = 7; s.rings = 4; _bigs.append(mesh(s, Clay.mat(Color("#5f5f68")), _pit(q) + Vector3(0, 0.32, -0.75)))
 	for t in [1, 2]:
-		var at := Vector3(-4.9, TOP, 2.35) if t == 1 else Vector3(4.9, TOP, -2.75); var tag := _label(); tag.position = at + Vector3(1.5, 0.25, 0) * (1 if t == 1 else -1); tag.visible = true; tag.modulate = Color("#1f5fb8") if t == 1 else Color("#b8322a")
+		var at := Vector3(-4.9, TOP, 2.35) if t == 1 else Vector3(4.9, TOP, -2.75); var tag := _label(); tag.position = at + (Vector3(0.6, 0, 0.85) if t == 1 else Vector3(-1.5, 0.25, 0)); # yours under the edge, clear of the arrows tag.visible = true; tag.modulate = Color("#1f5fb8") if t == 1 else Color("#b8322a")
 		_heaps[t] = {"stones": _pebbles(70, Color("#8d8d96"), at), "tag": tag}
 
 
@@ -404,7 +405,7 @@ func _oaq_step(dt: float) -> void:
 		elif e.k == "eat": up = k / 0.55 * 1.6 if k < 0.55 else maxf(0.0, 1.6 - (k - 0.55) / 0.15 * 1.6)
 		hand.steer(Vector3(p.x, TOP + 0.5 + up, p.z + (TIPS if yours else -TIPS)), 1.0 if e.hand and (e.k != "pick" or k > 0.5) else 0.0, dt)
 		_mark(p, RED if e.k == "eat" else WHITE if e.k == "end" else YELLOW, 0.95)
-		if e.k != "end": _tag.visible = true; _tag.position = hand.position + Vector3(0, 1.1, 0); _tag.text = "+%d" % e.v if e.k == "eat" else str(e.hand)
+		if e.k != "end": _tag.visible = true; _tag.position = hand.position + Vector3(0, 0.7, 0); _tag.text = "+%d" % e.v if e.k == "eat" else str(e.hand)
 		if e.k == "eat" and k > 0.7 and not e.has("slam"): e.slam = true; _shake = 0.8; _gain += e.v
 		if k >= 1.0:
 			_shown = Oaq.clone(e.s); _lay(); _step_t -= e.secs; _steps.pop_front(); if prefs and e.k != "end": prefs.sfx("drop", 0.5)

@@ -80,7 +80,7 @@ static func _bar(bg: Color, edge := 0) -> StyleBoxFlat:
 static func swing(on: Control, k: float, zone: Array) -> void:
 	var r := Rect2(Vector2.ZERO, on.size); on.draw_style_box(_bar(Color("#f7e8c4"), 2), r)
 	on.draw_rect(Rect2(zone[0] * r.size.x, 2, (zone[1] - zone[0]) * r.size.x, r.size.y - 4), Color("#6cc24a"))
-	on.draw_style_box(_bar(Color("#eb4b3d")), Rect2(3 + k * (r.size.x - 14), 2, 8, r.size.y - 4))
+	on.draw_style_box(_bar(Color.WHITE, 2), Rect2(2 + k * (r.size.x - 14), 0, 10, r.size.y))
 
 
 ## Puts c at an edge, a corner or the middle of parent, a little in, and lets it grow away from there. The one way to do it:

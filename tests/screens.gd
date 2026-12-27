@@ -379,6 +379,7 @@ func follow_hand(y: Node3D) -> void:
 	var p = y.panel; var kind: String = p.m.kind; var t := 0
 	while not p.m.done and t < 400:
 		t += 1; var on: Transform2D = p._table.get_global_transform()
-		if kind == "nut": await process_frame; if p.m.x > p.m.zone + 0.03 and p.m.x < p.m.zone + p.m.w - 0.06: await tap(p._tie.get_global_rect().get_center()); await wait(0.1)
+		if kind == "nut":
+			await process_frame; if p.m.x > p.m.zone + 0.03 and p.m.x < p.m.zone + p.m.w - 0.06: await tap(p._tie.get_global_rect().get_center()); await wait(0.1)
 		else: for r in p._lesson() if kind == "xep" else p._plan.duplicate(): await tap(on * r.get_center()); await wait(0.1)
 	check(p.m.ok, "%s: làm theo bàn tay mẫu mà không xong" % kind); await wait(1.6); check(not p.visible, "%s: xong mà bảng không cất" % kind)

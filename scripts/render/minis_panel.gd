@@ -146,9 +146,9 @@ func _square(c: Vector2i) -> Rect2: return Rect2(Vector2(c) * (_cell + _gap), Ve
 func _tray(i: int) -> Rect2: return Rect2(Vector2(i * 82, Minis.B * (_cell + _gap) + 6), Vector2(74, 64))
 
 
-func _box(bg: Color, edge := 2, line := Color(Style.INK, 0.6)) -> StyleBoxFlat:
-	var key := [bg, edge, line]
-	if not _boxes.has(key): var b := StyleBoxFlat.new(); b.bg_color = bg; b.set_corner_radius_all(9); b.set_border_width_all(edge); b.border_color = line; _boxes[key] = b
+func _box(bg: Color, edge := 2, line := Color(Style.INK, 0.6), curve := 9) -> StyleBoxFlat:
+	var key := [bg, edge, line, curve]
+	if not _boxes.has(key): var b := StyleBoxFlat.new(); b.bg_color = bg; b.set_corner_radius_all(curve); b.set_border_width_all(edge); b.border_color = line; _boxes[key] = b
 	return _boxes[key]
 
 
@@ -170,7 +170,7 @@ func _paint() -> void:
 			for i in m.pieces.size():
 				var r := _tray(i); _table.draw_style_box(_box(Style.SUN if i == _piece else Color.WHITE), r); var far := Vector2.ZERO
 				for e in m.pieces[i]: far = far.max(Vector2(e))
-				for e in m.pieces[i]: _table.draw_style_box(_box(WOOD), Rect2(r.get_center() + (Vector2(e) - far / 2.0) * 22.0 - Vector2.ONE * 10.0, Vector2.ONE * 20.0))
+				for e in m.pieces[i]: _table.draw_style_box(_box(WOOD, 2, Color(Style.INK, 0.6), 5), Rect2(r.get_center() + (Vector2(e) - far / 2.0) * 22.0 - Vector2.ONE * 10.0, Vector2.ONE * 20.0))
 		"nut": Style.swing(_table, m.x, [m.zone, m.zone + m.w])
 	var beat := 0.5 + 0.5 * sin(_hand * 6.0)
 	for r: Rect2 in _show: _table.draw_style_box(_box(Color.TRANSPARENT, 4, LIT), r.grow(1.0 + beat * 4.0))

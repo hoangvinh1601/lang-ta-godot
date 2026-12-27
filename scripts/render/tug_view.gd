@@ -92,7 +92,8 @@ func _pull() -> void:
 	if how == "slip": _say("Trượt chân!", Color("#eb4b3d")); _lead("Hết hơi rồi: giữ Ghì để lấy hơi", 3.0); return
 	_mark = me.at; _good = how in ["perfect", "good"]; _offs = 0 if _good else _offs + 1
 	if _good: _say("Chuẩn!" if how == "perfect" else "Được!", Color("#2f9a40") if how == "perfect" else Color("#2f80ed")); _shake = 0.25 if how == "perfect" else 0.0; _sfx("drop", 0.6); _guide_t = 0.0
-	elif how == "twice": if _offs > 2: _lead("Mỗi nhịp chỉ bấm một lần, chờ chấm quay lại")
+	elif how == "twice":
+		if _offs > 2: _lead("Mỗi nhịp chỉ bấm một lần, chờ chấm quay lại")
 	elif _offs > 1: _lead("Hơi sớm: chờ chấm vào ô xanh" if me.at < 0.0 else "Hơi trễ: bấm sớm hơn một chút")
 	if was > 0 and g.s.ready <= 0: _go()
 

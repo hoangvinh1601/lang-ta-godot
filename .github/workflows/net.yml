@@ -25,8 +25,29 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: "net-${{ matrix.which }}-${{ matrix.part }}", path: net, retention-days: 5 }
+  goi:
+    if: contains(github.event.head_commit.message, '[net]')
+    runs-on: ubuntu-24.04
+    strategy: { fail-fast: false, matrix: { which: [truoc, sau] } }
+    env: { GODOT: /opt/godot/godot }
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: do-net }
+      - uses: actions/checkout@v4
+        with: { path: ban, ref: "${{ matrix.which == 'truoc' && 'main' || 'do-net' }}" }
+      - uses: ./do-net/.github/godot
+        with: { templates: "yes" }
+      - run: |
+          mkdir -p net; (cd ban && tools/gate.sh export dist > /tmp/x.txt 2>&1 || tail -20 /tmp/x.txt); cp do-net/tests/perf/games.mjs ban/tests/perf/
+          npm --prefix ban/tests/visual i --no-audit --no-fund -s; (cd ban/tests/visual && npx playwright install --only-shell chromium > /dev/null)
+          cp do-net/tests/visual/net-mo.mjs ban/tests/visual/; export CHROMIUM=$(find ~/.cache/ms-playwright -type f -name "*headless*shell" -perm -u+x | head -1)
+          cd ban; r=$(mktemp); $GODOT --headless --path . -s tests/perf/route.gd -- "$r" > /dev/null 2>&1; (node tests/visual/net-mo.mjs dist; node tests/perf/games.mjs rounds dist "$r" /tmp/o) 2>&1 | tee ../net/goi.txt || true
+        timeout-minutes: 20
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: "net-${{ matrix.which }}-goi", path: net, retention-days: 5 }
   gom: # as the "soi" branch does: where the pictures can be fetched from
-    needs: net
+    needs: [net, goi]
     if: ${{ !cancelled() && contains(github.event.head_commit.message, '[net]') }}
     runs-on: ubuntu-24.04
     permissions: { contents: write }

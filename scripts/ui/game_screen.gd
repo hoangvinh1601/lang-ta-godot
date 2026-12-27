@@ -89,15 +89,15 @@ func _physics_process(dt: float) -> void: if told.visible: _told_for -= dt; told
 
 
 ## Room once needed for the words stays theirs until the window changes: a longer line must not move the board under your finger.
-var _top := 0.0; var _shape := Vector2.ZERO
+var _words := 0.0; var _window := Vector2.ZERO
 func _fit() -> void:
 	var room := size.x - 24
 	for c in head.get_children(): if c != top: room -= c.get_combined_minimum_size().x + 4
 	for c in [hint, note]: Fit.wrap(c, room)
 	Fit.wrap(status, room - 58) # beside the way out
 	if _result: _result.custom_minimum_size.x = minf(_wide, size.x - 24)
-	if _shape != size: _shape = size; _top = 0.0
-	_top = maxf(_top, head.position.y + top.size.y + 6); stage.offset_top = _top
+	if _window != size: _window = size; _words = 0.0
+	_words = maxf(_words, head.position.y + top.size.y + 6); stage.offset_top = _words
 	var beside := _result != null and size.x > size.y; stage.offset_right = -_result.size.x - 20 if beside else 0.0
 	stage.offset_bottom = -_result.size.y - 20 if _result and not beside else 0.0
 

@@ -58,7 +58,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: net-sau-mo, path: net, retention-days: 5 }
-  tay: # one shape of window played eight times: which press goes astray
+  tay: # every shape of window, twice each: which press goes astray
     if: contains(github.event.head_commit.message, '[tay]')
     runs-on: ubuntu-24.04
     env: { GODOT: /opt/godot/godot }
@@ -67,7 +67,7 @@ jobs:
       - uses: ./.github/godot
       - run: |
           $GODOT --headless --path . --import > /dev/null 2>&1 || true
-          for k in 1 2; do for i in 1 2 3 4; do mkdir -p /tmp/$i; (XDG_DATA_HOME=/tmp/$i timeout 600 $GODOT --headless --path . --fixed-fps 60 -s tests/screens.gd -- 0 2>&1 | grep -E "FAIL|hỏng") & done; wait; done
+          for k in 1 2; do for i in 1 2 3 4; do mkdir -p /tmp/$i; (XDG_DATA_HOME=/tmp/$i timeout 600 $GODOT --headless --path . --fixed-fps 60 -s tests/screens.gd -- $((i - 1)) 2>&1 | grep -E "FAIL|hỏng") & done; wait; done
         timeout-minutes: 25
   gom: # as the "soi" branch does: where the pictures can be fetched from
     needs: [net, mo]

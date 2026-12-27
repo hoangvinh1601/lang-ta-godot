@@ -85,19 +85,24 @@ func tell(text: String, at := Vector2.ZERO) -> void:
 	create_tween().tween_property(told, "scale", Vector2.ONE, 0.15).from(Vector2.ONE * 0.85)
 
 
-func _physics_process(dt: float) -> void: if told.visible: _told_for -= dt; told.visible = _told_for > 0.0
+func _physics_process(dt: float) -> void:
+	_still += 1; if _still == 6: _kept = maxf(_kept, _need)
+	if told.visible: _told_for -= dt; told.visible = _told_for > 0.0
 
 
 ## Room once needed for the words stays theirs until the window changes: a longer line must not move the board under your finger.
-var _words := 0.0; var _window := Vector2.ZERO
+## Kept once it has stood for a tenth of a second: while a line is being laid out it can be as tall as the window for a frame.
+var _need := 0.0; var _kept := 0.0; var _still := 0; var _window := Vector2.ZERO
 func _fit() -> void:
 	var room := size.x - 24
 	for c in head.get_children(): if c != top: room -= c.get_combined_minimum_size().x + 4
 	for c in [hint, note]: Fit.wrap(c, room)
 	Fit.wrap(status, room - 58) # beside the way out
 	if _result: _result.custom_minimum_size.x = minf(_wide, size.x - 24)
-	if _window != size: _window = size; _words = 0.0
-	_words = maxf(_words, head.position.y + top.size.y + 6); stage.offset_top = _words
+	var need := head.position.y + top.size.y + 6
+	if _window != size: _window = size; _kept = 0.0; _still = 0
+	if _need != need: _need = need; _still = 0
+	stage.offset_top = maxf(_kept, need)
 	var beside := _result != null and size.x > size.y; stage.offset_right = -_result.size.x - 20 if beside else 0.0
 	stage.offset_bottom = -_result.size.y - 20 if _result and not beside else 0.0
 

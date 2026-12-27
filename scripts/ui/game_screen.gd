@@ -71,17 +71,21 @@ func tip(usual: String) -> String:
 
 ## What the rules did by themselves, or somebody else did: said in words for a moment, or a turn seems to vanish.
 var _said := 0
-func say(text: String, seconds := 3.5) -> void:
-	note.text = text; note.visible = true; _said += 1; var now := _said; _fit(); await get_tree().create_timer(seconds).timeout
+func say(text: String, seconds := 3.5) -> void: # INF: until something else is said
+	note.text = text; note.visible = true; _said += 1; var now := _said; _fit(); if seconds == INF: return
+	await get_tree().create_timer(seconds).timeout
 	if now == _said: note.visible = false
 
 
-## A few words beside the place you pressed, or where something just happened: never silence. "": away with them.
+## A few words by the place you pressed, or where something just happened: never silence. "": away with them. board: what they must not
+## lie on, for that is where you play: they stand under it, or over it where the window ends with it.
 var _told_for := 0.0
-func tell(text: String, at := Vector2.ZERO) -> void:
+func tell(text: String, at := Vector2.ZERO, board := Rect2()) -> void:
 	told.visible = text != ""; if text == "": return
 	told.tell(text); _told_for = 1.0 + text.length() * 0.045; told.pivot_offset = told.size / 2.0
-	told.position = Vector2(clampf(at.x - told.size.x / 2.0, 12.0, maxf(12.0, size.x - told.size.x - 12.0)), clampf(at.y - told.size.y - 14.0, stage.offset_top, maxf(stage.offset_top, size.y - told.size.y - 12.0))).round()
+	var y := at.y - told.size.y - 14.0
+	if board.has_area(): y = board.end.y + 10.0 if board.end.y + told.size.y + 18.0 <= size.y else board.position.y - told.size.y - 10.0
+	told.position = Vector2(clampf(at.x - told.size.x / 2.0, 12.0, maxf(12.0, size.x - told.size.x - 12.0)), clampf(y, stage.offset_top, maxf(stage.offset_top, size.y - told.size.y - 12.0))).round()
 	create_tween().tween_property(told, "scale", Vector2.ONE, 0.15).from(Vector2.ONE * 0.85)
 
 
@@ -100,7 +104,7 @@ func _fit() -> void:
 	Fit.wrap(status, room - 58) # beside the way out
 	if _result: _result.custom_minimum_size.x = minf(_wide, size.x - 24)
 	var need := head.position.y + top.size.y + 6
-	if _window != size: _window = size; _kept = 0.0; _still = 0
+	if _window != size: _window = size; _kept = 0.0; _still = 0; told.visible = false
 	if _need != need: _need = need; _still = 0
 	stage.offset_top = maxf(_kept, need)
 	var beside := _result != null and size.x > size.y; stage.offset_right = -_result.size.x - 20 if beside else 0.0

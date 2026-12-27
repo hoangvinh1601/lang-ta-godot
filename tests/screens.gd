@@ -239,6 +239,7 @@ func board(game: String, on: String, whole: bool) -> void:
 	await enter(game, "Đấu với máy", on); if on == "Bàn 3D": in_the_village(main.screen.board.cam, main.screen.board._corners.map(func(q): return main.screen.board.to_global(q)))
 	var tag := ("oaq" if game[0] == "Ô" else "ganh") + ("-3d" if on == "Bàn 3D" else "-giay"); await look(tag); var m = main.screen; var n := 0
 	while not m.g.over and n < (200 if whole else 1):
+		if on == "Bàn 3D": off_the_board()
 		if m.g.turn != 1 or m.board.busy() or (on == "Bàn 3D" and m.board._seen != m.g.move_no): # their move is in, but not yet on the board
 			await wait(0.1)
 			if m.board.busy(): await tap(root.get_visible_rect().size * Vector2(0.5, 0.45)) # see it quickly
@@ -292,7 +293,15 @@ func by_hand(b: Node3D, game: String, m: Dictionary, n: int) -> void:
 
 
 ## Beside the place of the last press a line says why nothing happened.
-func told(words: String, when: String) -> void: var t: Label = main.screen.told; check(t.visible and words in t.text.replace("\n", " "), "%s mà không nói \"%s\": %s" % [when, words, t.text if t.visible else "im lặng"])
+func told(words: String, when: String) -> void: var t: Label = main.screen.told; off_the_board(); check(t.visible and words in t.text.replace("\n", " "), "%s mà không nói \"%s\": %s" % [when, words, t.text if t.visible else "im lặng"])
+
+
+## No such line lies on the board, or it hides what you are to press.
+func off_the_board() -> void:
+	var t: Label = main.screen.told; var b = main.screen.board; if not t.visible: return
+	var r := Rect2(t.position, t.size); var table := PackedVector2Array([0, 1, 3, 2].map(func(k): return b.cam.unproject_position(b.to_global(b._corners[k]))))
+	check(Geometry2D.intersect_polygons(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), table).is_empty(), "lời \"%s\" nằm trên mặt bàn" % t.text.replace("\n", " "))
+	check(Rect2(Vector2.ZERO, root.get_visible_rect().size).encloses(r) and not main.screen.top.get_global_rect().intersects(r), "lời \"%s\" ra ngoài màn hay đè dòng trên cùng" % t.text.replace("\n", " "))
 
 
 ## The phone is turned, or the window made smaller, in the middle of a game, and then back: everything finds its place.
@@ -369,7 +378,8 @@ func first_pull(y: Node3D) -> void:
 
 
 func mini_game(y: Node3D, kind: String) -> void:
-	await y._open_mini(kind); await look("keo-co-" + kind); if kind == "xep": await turned("keo-co-xep-xoay")
+	y.g.s.ready = 0; y.g.s.next = 0.0; for i in 30: if not y.panel.visible: await process_frame # as in a match: everybody stops for it
+	y.me.mini = kind; await y._open_mini(kind); check(main.screen.status.text == "Mini game" and main.screen.note.visible and "Nghỉ kéo" in main.screen.note.text, "đang mini game mà dòng trên cùng nói: %s, %s" % [main.screen.status.text, main.screen.note.text]); await look("keo-co-" + kind); if kind == "xep": await turned("keo-co-xep-xoay")
 	var p = y.panel; await wait(2.0); check(p.m.left == p.Minis.TIME[kind], "%s: chưa bấm mà đồng hồ đã chạy" % kind); var on: Transform2D = p._table.get_global_transform()
 	if kind == "ghep": await tap(on * p._square(Vector2i(0, 0)).get_center()); await tap(on * p._square(Vector2i(4, 4)).get_center()); check("cạnh nhau" in p._info.text, "đổi hai món xa nhau mà không nói gì")
 	if kind == "xep": await tap(on * p._square(Vector2i(0, 0)).get_center()); check("mảnh" in p._info.text, "chưa chọn mảnh mà không nói gì")

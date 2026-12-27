@@ -148,7 +148,7 @@ func _process(dt: float) -> void:
 		var bits: PackedStringArray = e.split(":")
 		if bits[0] == "mini" and bits[1] == "me": _open_mini(bits[2])
 		elif e == "freeze":
-			hud.say("Nghỉ kéo: ai cũng làm mini game, xong thì được thêm sức", 4.0)
+			hud.say("Nghỉ kéo: ai cũng làm mini game, xong thì được thêm sức", INF)
 		elif e == "resume":
 			if panel.visible: _busy_hands(false) # time is up for the cards still open
 			hud.say("Kéo tiếp!", 1.5)

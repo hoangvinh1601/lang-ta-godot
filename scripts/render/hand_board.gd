@@ -93,8 +93,15 @@ func saying() -> String: return _oaq_words() if oaq else "" if not _my_turn() el
 var _last := "" # what the other side has just done
 
 
-## Words beside a place on the board: why nothing happened there, or what has.
-func tell(text: String, at: Vector3) -> void: hud.tell(text, cam.unproject_position(to_global(Vector3(at.x, TOP + 0.5, at.z))))
+## Words for a place on the board, why nothing happened there or what has: beside the board, never on it.
+func tell(text: String, at: Vector3) -> void: hud.tell(text, cam.unproject_position(to_global(Vector3(at.x, TOP + 0.5, at.z))), on_screen(_corners + ([_heaps[1].tag.position + Vector3(0, 0, 0.35)] if oaq else [])))
+
+
+## The part of the window these places take.
+func on_screen(places: Array) -> Rect2:
+	var r := Rect2(cam.unproject_position(to_global(places[0])), Vector2.ZERO)
+	for p: Vector3 in places: r = r.expand(cam.unproject_position(to_global(p)))
+	return r
 
 
 # --- your finger or mouse ---------------------------------------------------------------------------

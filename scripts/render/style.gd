@@ -65,7 +65,7 @@ static func theme() -> Theme:
 
 ## The round knob of a slider, a fingertip's worth.
 static func _knob() -> ImageTexture:
-	var im := Image.create(30, 30, false, Image.FORMAT_RGBA8)
+	var im := Image.create_empty(30, 30, false, Image.FORMAT_RGBA8)
 	for y in 30: for x in 30: var r := Vector2(x - 14.5, y - 14.5).length(); im.set_pixel(x, y, Color(INK.lerp(Color.WHITE, clampf(13.0 - r, 0.0, 1.0)), clampf(15.0 - r, 0.0, 1.0)))
 	return ImageTexture.create_from_image(im)
 

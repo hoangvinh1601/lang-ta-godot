@@ -50,10 +50,11 @@ jobs:
           open(p, 'w').write(s); print(sys.argv, len(s))
           P
           ban() { d=$1; shift; cp $T /dev/null; (cd $d; python3 /tmp/dau.py "$@"; tools/gate.sh export "../goi-$d-${1:-goc}" > /tmp/x.txt 2>&1 || tail -20 /tmp/x.txt; git checkout -q -- . ); }
-          ban truoc; ban do-net; ban do-net bong; ban do-net troi; ban do-net an; for v in yes no; do cp loi/$v.zip $T; ban do-net $v; done; cp /tmp/that.zip $T
+          ban do-net; for v in yes no; do cp loi/$v.zip $T; ban do-net $v; done; cp /tmp/that.zip $T
           npm --prefix do-net/tests/visual i --no-audit --no-fund -s; (cd do-net/tests/visual && npx playwright install --only-shell chromium > /dev/null)
           export CHROMIUM=$(find ~/.cache/ms-playwright -type f -name "*headless*shell" -perm -u+x | head -1); cd do-net
-          for v in truoc-goc do-net-goc do-net-bong do-net-troi do-net-an truoc-goc do-net-goc do-net-yes do-net-no; do echo "== $v"; timeout 200 node tests/visual/net-mo.mjs ../goi-$v 2>&1 | grep -v "^{" | head -12; done 2>&1 | tee ../net/mo.txt
+          for v in goc yes no goc yes no; do echo "== $v"; timeout 200 node tests/visual/net-mo.mjs ../goi-do-net-$v ../net/$v.png 2>&1 | grep -v "^{" | head -12; done 2>&1 | tee ../net/mo.txt
+          r=$(mktemp); $GODOT --headless --path . -s tests/perf/route.gd -- "$r" > /dev/null 2>&1; for v in goc yes no; do echo "== $v"; node tests/perf/games.mjs games ../goi-do-net-$v "$r" /tmp/o 2>&1; done | tee ../net/mo-tro.txt
         timeout-minutes: 40
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}

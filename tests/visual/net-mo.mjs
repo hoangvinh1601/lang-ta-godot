@@ -8,7 +8,7 @@ for (let k = 0; k < 2; k++) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), out = [];
   for (const visit of ['lần đầu', 'lần sau']) {
     const page = await ctx.newPage(), marks = []; page.on('crash', () => console.log('trang sập')); page.on('pageerror', (e) => console.log('lỗi trang', String(e.stack).slice(0, 600))); page.on('console', (c) => c.type() === 'error' && console.log('lỗi', c.text().slice(0, 600))); page.on('console', (c) => c.text().startsWith('T ') && marks.push(c.text().slice(2))); const cdp = await ctx.newCDPSession(page); await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 60, downloadThroughput: 9e6 / 8, uploadThroughput: 3e6 / 8 });
-    bytes = 0; const t = Date.now(); await page.goto(`http://localhost:${server.address().port}/`); await page.waitForFunction(() => window.langtaOpen, null, { timeout: 120000, polling: 100 }); out.push(`${visit} ${((Date.now() - t) / 1000).toFixed(1)} giây, ${(bytes / 1e6).toFixed(1)} MB (${marks.join(', ')})`); await page.close();
+    bytes = 0; const t = Date.now(); await page.goto(`http://localhost:${server.address().port}/`); await page.waitForFunction(() => window.langtaOpen, null, { timeout: 120000, polling: 100 }); out.push(`${visit} ${((Date.now() - t) / 1000).toFixed(1)} giây, ${(bytes / 1e6).toFixed(1)} MB (${marks.join(', ')})`); if (process.argv[3] && visit === 'lần sau') await page.screenshot({ path: process.argv[3] }); await page.close();
   }
   console.log('Mở', out.join('; ')); await ctx.close();
 }

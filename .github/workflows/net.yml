@@ -25,30 +25,39 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: "net-${{ matrix.which }}-${{ matrix.part }}", path: net, retention-days: 5 }
-  goi:
-    if: contains(github.event.head_commit.message, '[net]')
+  mo: # the first visit, all on one machine: main, this branch, and this branch with each of the slim engines
+    if: contains(github.event.head_commit.message, '[mo]')
     runs-on: ubuntu-24.04
-    strategy: { fail-fast: false, matrix: { which: [truoc, sau] } }
-    env: { GODOT: /opt/godot/godot }
+    env: { GODOT: /opt/godot/godot, GH_TOKEN: "${{ github.token }}" }
+    permissions: { contents: read, actions: read }
     steps:
       - uses: actions/checkout@v4
         with: { path: do-net }
       - uses: actions/checkout@v4
-        with: { path: ban, ref: "${{ matrix.which == 'truoc' && 'main' || 'do-net' }}" }
+        with: { path: truoc, ref: main }
       - uses: ./do-net/.github/godot
         with: { templates: "yes" }
       - run: |
-          mkdir -p net; (cd ban && tools/gate.sh export dist > /tmp/x.txt 2>&1 || tail -20 /tmp/x.txt); cp do-net/tests/perf/games.mjs ban/tests/perf/
-          npm --prefix ban/tests/visual i --no-audit --no-fund -s; (cd ban/tests/visual && npx playwright install --only-shell chromium > /dev/null)
-          cp do-net/tests/visual/net-mo.mjs ban/tests/visual/; export CHROMIUM=$(find ~/.cache/ms-playwright -type f -name "*headless*shell" -perm -u+x | head -1)
-          cd ban; r=$(mktemp); $GODOT --headless --path . -s tests/perf/route.gd -- "$r" > /dev/null 2>&1; (node tests/visual/net-mo.mjs dist; node tests/perf/games.mjs rounds dist "$r" /tmp/o) 2>&1 | tee ../net/goi.txt || true
-        timeout-minutes: 20
+          mkdir -p net; T=~/.local/share/godot/export_templates/4.3.stable/web_nothreads_release.zip; cp $T /tmp/that.zip; gh run download 52132962560 -R $GITHUB_REPOSITORY -n loi-no -D loi
+          for d in truoc do-net; do (cd $d; python3 - <<'P'
+          p = 'scripts/village/village_view.gd'; s = open(p).read()
+          s = s.replace("if world.build(pos.x, pos.z, 10.0): return", "if _warm_up == null and not world._todo.is_empty() and not has_meta('T'): set_meta('T', 1); print('T dung ', Time.get_ticks_msec())\n\tif world.build(pos.x, pos.z, 10.0): return")
+          s = s.replace("if _warm_up == null:\n", "if _warm_up == null:\n\t\tprint('T am ', Time.get_ticks_msec())\n", 1).replace("_warm_up = null; open = true", "_warm_up = null; open = true; print('T xong ', Time.get_ticks_msec())")
+          open(p, 'w').write(s)
+          P
+          tools/gate.sh export ../goi-$d > /tmp/x.txt 2>&1 || tail -20 /tmp/x.txt); done
+          for v in no; do cp loi/web_nothreads_release_$v.zip $T; (cd do-net; tools/gate.sh export ../goi-$v > /tmp/x.txt 2>&1 || tail -20 /tmp/x.txt); done; cp /tmp/that.zip $T
+          npm --prefix do-net/tests/visual i --no-audit --no-fund -s; (cd do-net/tests/visual && npx playwright install --only-shell chromium > /dev/null)
+          export CHROMIUM=$(find ~/.cache/ms-playwright -type f -name "*headless*shell" -perm -u+x | head -1); cd do-net; r=$(mktemp); $GODOT --headless --path . -s tests/perf/route.gd -- "$r" > /dev/null 2>&1
+          for v in truoc do-net no truoc do-net no; do echo "== $v"; node tests/visual/net-mo.mjs ../goi-$v; done 2>&1 | tee ../net/mo.txt
+          for v in do-net no; do echo "== $v"; node tests/perf/games.mjs games ../goi-$v "$r" /tmp/o; done 2>&1 | tee ../net/mo-tro.txt
+        timeout-minutes: 40
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
-        with: { name: "net-${{ matrix.which }}-goi", path: net, retention-days: 5 }
+        with: { name: net-sau-mo, path: net, retention-days: 5 }
   gom: # as the "soi" branch does: where the pictures can be fetched from
-    needs: [net, goi]
-    if: ${{ !cancelled() && contains(github.event.head_commit.message, '[net]') }}
+    needs: [net, mo]
+    if: ${{ !cancelled() && (contains(github.event.head_commit.message, '[net]') || contains(github.event.head_commit.message, '[mo]')) }}
     runs-on: ubuntu-24.04
     permissions: { contents: write }
     steps:

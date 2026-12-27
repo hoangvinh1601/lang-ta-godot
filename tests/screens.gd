@@ -239,7 +239,7 @@ func board(game: String, on: String, whole: bool) -> void:
 	await enter(game, "Đấu với máy", on); if on == "Bàn 3D": in_the_village(main.screen.board.cam, main.screen.board._corners.map(func(q): return main.screen.board.to_global(q)))
 	var tag := ("oaq" if game[0] == "Ô" else "ganh") + ("-3d" if on == "Bàn 3D" else "-giay"); await look(tag); var m = main.screen; var n := 0
 	while not m.g.over and n < (200 if whole else 1):
-		if m.g.turn != 1 or m.board.busy():
+		if m.g.turn != 1 or m.board.busy() or (on == "Bàn 3D" and m.board._seen != m.g.move_no): # their move is in, but not yet on the board
 			await wait(0.1)
 			if m.board.busy(): await tap(root.get_visible_rect().size * Vector2(0.5, 0.45)) # see it quickly
 			continue

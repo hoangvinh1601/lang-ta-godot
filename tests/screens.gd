@@ -283,7 +283,8 @@ func by_hand(b: Node3D, game: String, m: Dictionary, n: int) -> void:
 	if n == 1:
 		await tap(at.call(b._pit(9))); told("Hàng này của máy", "bấm hàng của máy"); await tap(at.call(b._pit(6))); told("Ô quan", "bấm ô quan")
 		var other: int = 1 if m.pit != 1 else 2; await tap(at.call(b._pit(other))); check(b._pit_on == other and b.busy() == false, "bấm một ô mà không chọn")
-	await tap(at.call(b._pit(m.pit) + Vector3(0.45, 0, -0.4))); check(b._pit_on == m.pit, "bấm lệch trong ô %d mà không chọn ô đó" % m.pit)
+	if b._pit_on != m.pit: await tap(at.call(b._pit(m.pit) + Vector3(0.45, 0, -0.4))) # hurrying their move along may have pressed it already
+	check(b._pit_on == m.pit, "bấm lệch trong ô %d mà không chọn ô đó" % m.pit)
 	if n == 1: await look("oaq-3d-chon"); await turned("oaq-3d-xoay")
 	await tap(at.call(b._way_at(m.dir).at + Vector3(0.2, 0, 0.15)))
 	if n == 1: await wait(1.2); check(b.busy(), "bấm mũi tên mà tay không rải"); await look("oaq-3d-rai"); short_sleeve(b)

@@ -6,11 +6,14 @@ runs:
   using: composite
   steps:
     - uses: actions/cache@v4
-      with: { path: "/opt/godot\n~/.local/share/godot/export_templates", key: "godot-4.3-${{ inputs.templates }}" }
+      with: { path: "/opt/godot\n~/.local/share/godot/export_templates", key: "godot-4.3-${{ inputs.templates && '627b5d4' }}" }
     - shell: bash
       run: |
         base=https://github.com/godotengine/godot/releases/download/4.3-stable; to=~/.local/share/godot/export_templates/4.3.stable
         sudo mkdir -p /opt/godot && sudo chown "$USER" /opt/godot
         [ -x /opt/godot/godot ] || { curl -sfL -o /tmp/g.zip $base/Godot_v4.3-stable_linux.x86_64.zip && unzip -q /tmp/g.zip -d /tmp/g && mv /tmp/g/Godot* /opt/godot/godot; }
-        if [ -n "${{ inputs.templates }}" ] && [ ! -f $to/version.txt ]; then curl -sfL -o /tmp/t.tpz $base/Godot_v4.3-stable_export_templates.tpz && mkdir -p $to && unzip -q -j /tmp/t.tpz 'templates/web_nothreads_*' 'templates/windows_release_x86_64.exe' 'templates/version.txt' -d $to; fi
+        if [ -n "${{ inputs.templates }}" ] && [ ! -f $to/version.txt ]; then curl -sfL -o /tmp/t.tpz $base/Godot_v4.3-stable_export_templates.tpz && mkdir -p $to && unzip -q -j /tmp/t.tpz 'templates/web_nothreads_*' 'templates/windows_release_x86_64.exe' 'templates/version.txt' -d $to # for the browser our own slim engine (.github/workflows/loi.yml): its commit is in the cache's key too
+          curl -sfL -o $to/web_nothreads_release.zip https://raw.githubusercontent.com/$GITHUB_REPOSITORY/627b5d477e945ac8737c367607fb729debfb8f49/web_nothreads_release.zip
+          echo "5506674d12b50716cb62fac91e28b77ff81efcf8e02572cfbcf93908ec932635  $to/web_nothreads_release.zip" | sha256sum -c || { rm -rf $to; exit 1; }
+        fi
         sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libxcursor1 libxinerama1 libxi6 libxrandr2 zip > /dev/null

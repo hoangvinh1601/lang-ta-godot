@@ -48,6 +48,7 @@ func tick(t: float, dt: float, you: Vector3, reach: float, wet: bool) -> void:
 	for e in _boats:
 		var q := lap(e.b, e.d); var far := Vector2(q.x, q.y).distance_to(at); if not (wet and far < 4.0): e.d += e.b.speed * dt # it waits for who swims in its way
 		e.g.visible = far < reach * 1.4; if not e.g.visible: continue
+		e.who.visible = far < reach; e.oar.visible = e.who.visible # as everybody: further off a boat is a boat
 		var pull := sin(e.d * 2.4); e.g.position = Vector3(q.x, 0.1 + sin(t * 1.3 + e.d) * 0.025, q.y); e.g.rotation = Vector3(sin(t * 1.1) * 0.012, q.z, sin(t * 0.9) * 0.025)
 		e.who.rotation.x = 0.1 + pull * 0.09; e.oar.rotation = Vector3(0.35 + pull * 0.4, 0, 0.22)
 	var D: Dictionary = _d.ducks; _ducks.visible = Vector2(D.x, D.z).distance_to(at) < 40.0
@@ -58,6 +59,7 @@ func tick(t: float, dt: float, you: Vector3, reach: float, wet: bool) -> void:
 		_birds.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, -a).scaled(Vector3.ONE * 1.7), Vector3(E.x + cos(a) * r, E.h + sin(a * 3.0) * 1.4 - row * 0.12, E.z + sin(a) * r)))
 	for e in _kites:
 		var K: Dictionary = e.K; var a: float = t * 0.5 + K.color * 2.1; var q := Vector3(K.x + K.dx + sin(a) * 1.8, K.y + sin(a * 1.7) * 0.9, K.z + K.dz + cos(a * 0.8) * 1.4); var hand := Vector3(K.x, 1.1, K.z); var way := q - hand
+		e.l.visible = Vector2(K.x, K.z).distance_to(at) < 45.0 # further off it is thinner than a point of the screen
 		e.o.transform = Transform3D(Basis.from_euler(Vector3(-0.5, atan2(-way.x, -way.z), sin(a * 1.3) * 0.3)), q); e.l.transform = Transform3D(Basis(way, Vector3.DOWN, Vector3(way.z, 0, -way.x).normalized() * 0.015), hand)
 	var W: Array = _d.wheels.at; var per: int = _d.wheels.per; _wheels.visible = W.any(func(w): return Vector2(w[0], w[2]).distance_to(at) < 45.0)
 	if _wheels.visible: for i in W.size(): var w: Array = W[i]; var j := i % per; _wheels.multimesh.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(0, w[3], -t * (2.2 + ((i / per * 5 + j) % 4) * 0.5) - sin(t * 0.4 + j) * 1.5)), Vector3(w[0], w[1], w[2])))

@@ -8,12 +8,12 @@ const [dir, route] = process.argv.slice(2), R = JSON.parse(readFileSync(route)),
 const is = (got, want, what) => { const ok = JSON.stringify(got) === JSON.stringify(want); console.log(ok ? 'ok   ' : 'HỎNG ', what, JSON.stringify(got)); if (!ok) wrong.push(what); };
 // Nothing is drawn once the village is open: only the save is looked at. A player who has been here before stands in the village
 let tabs = 0;
-async function tab(ctx) {
-  const page = await ctx.newPage(); page.on('pageerror', (e) => wrong.push(e.message)); await page.addInitScript(ownClock); await page.addInitScript((n) => { while (n--) Math.random(); for (const f of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'clear', 'clearBufferfv']) { const P = WebGL2RenderingContext.prototype, o = P[f]; P[f] = function (...a) { if (!window.langtaOpen) return o.apply(this, a); }; } }, ++tabs); await page.goto(site.url); await into(page); return page;
+async function tab(ctx, enters = 2) {
+  const page = await ctx.newPage(); page.on('pageerror', (e) => wrong.push(e.message)); await page.addInitScript(ownClock); await page.addInitScript((n) => { while (n--) Math.random(); for (const f of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'clear', 'clearBufferfv']) { const P = WebGL2RenderingContext.prototype, o = P[f]; P[f] = function (...a) { if (!window.langtaOpen) return o.apply(this, a); }; } }, ++tabs); await page.goto(site.url); await into(page, enters); return page;
 }
-async function into(page) {
+async function into(page, enters = 2) {
   for (let i = 0; !(await page.evaluate(() => { globalThis.__step?.(2, 0); return !!window.langtaOpen; }).catch(() => false)); i++) { if (i > 900) throw new Error('không mở được game'); await page.waitForTimeout(50); }
-  for (let i = 0; i < 2; i++) { await page.keyboard.press('Enter'); await run(page, 0.7); }
+  for (let i = 0; i < enters; i++) { await page.keyboard.press('Enter'); await run(page, 0.7); }
 }
 const run = (page, secs) => page.evaluate((n) => __step(n, 0), Math.round(secs * 60));
 const hold = async (page, key, secs) => { await page.keyboard.down(key); await run(page, secs); await page.keyboard.up(key); await run(page, 0.1); };
@@ -40,4 +40,8 @@ const front = async (page) => { await page.waitForSelector('.guard'); await page
     all.put({ timestamp: new Date(), mode: 0o100666, contents: new TextEncoder().encode('{"xu":77,"bag":{}}') }, `${at.join('/')}/life.json`); await new Promise((ok) => { t.oncomplete = ok; });
   });
   await a.close(); const b = await tab(ctx); is((await life(b)).xu, 77, 'bản lưu của phiên bản trước vẫn đọc được, xu'); await ctx.close(); }
+{ const ctx = await fresh(), a = await tab(ctx, 1), cdp = await ctx.newCDPSession(a); await click(a, [860, 103]); await a.keyboard.press('End'); // who comes for the first time gives a name: letters with their marks as the two kinds of keyboard helpers send them
+  for (const key of ' Hưởng') { await a.evaluate((key) => document.querySelector('canvas').dispatchEvent(new KeyboardEvent('keydown', { key, code: '', bubbles: true, cancelable: true })), key); await run(a, 0.05); } // one key that is the letter
+  await a.keyboard.press('Space'); await run(a, 0.05); for (const text of ['e', 'ê', 'ễ']) { await cdp.send('Input.imeSetComposition', { text, selectionStart: 1, selectionEnd: 1 }); await run(a, 0.05); } await cdp.send('Input.insertText', { text: 'ễ' }); await run(a, 0.1); // a letter made under your eyes
+  await click(a, [850, 676]); await run(a, 0.5); is(await a.evaluate(() => JSON.parse(localStorage['langta-godot.avatar'] || '{}').name), 'Bạn Hưởng ễ', 'gõ tên có dấu'); await ctx.close(); }
 await browser.close(); site.close(); process.exit(wrong.length ? 1 : 0);

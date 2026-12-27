@@ -38,19 +38,22 @@ jobs:
       - uses: ./do-net/.github/godot
         with: { templates: "yes" }
       - run: |
-          mkdir -p net; T=~/.local/share/godot/export_templates/4.3.stable/web_nothreads_release.zip; cp $T /tmp/that.zip; gh run download 52132962560 -R $GITHUB_REPOSITORY -n loi-no -D loi
-          for d in truoc do-net; do (cd $d; python3 - <<'P'
-          p = 'scripts/village/village_view.gd'; s = open(p).read()
-          s = s.replace("if world.build(pos.x, pos.z, 10.0): return", "if _warm_up == null and not world._todo.is_empty() and not has_meta('T'): set_meta('T', 1); print('T dung ', Time.get_ticks_msec())\n\tif world.build(pos.x, pos.z, 10.0): return")
-          s = s.replace("if _warm_up == null:\n", "if _warm_up == null:\n\t\tprint('T am ', Time.get_ticks_msec())\n", 1).replace("_warm_up = null; open = true", "_warm_up = null; open = true; print('T xong ', Time.get_ticks_msec())")
-          open(p, 'w').write(s)
+          mkdir -p net; T=~/.local/share/godot/export_templates/4.3.stable/web_nothreads_release.zip; cp $T /tmp/that.zip; mkdir -p loi; for v in yes no; do curl -sfL -o loi/$v.zip https://raw.githubusercontent.com/$GITHUB_REPOSITORY/loi/tam/web_nothreads_release_$v.zip; done; ls -la loi
+          cat > /tmp/dau.py <<'P'
+          import sys
+          p = 'scripts/village/village_view.gd'; s = open(p).read(); told = "print('T %s ', Time.get_ticks_msec(), 'ms khung ', Engine.get_process_frames(), ' vẽ ', Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), ' tam giác ', Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))"
+          s = s.replace("if world.build(pos.x, pos.z, 10.0): return", "if _warm_up == null and not world._todo.is_empty() and not has_meta('T'): set_meta('T', 1); " + told % 'dựng' + "\n\tif world.build(pos.x, pos.z, 10.0): return")
+          s = s.replace("if _warm_up == null:\n", "if _warm_up == null:\n\t\t" + told % 'ấm' + "\n", 1).replace("_warm_up = null; open = true", "_warm_up = null; open = true; " + told % 'xong')
+          if 'bong' in sys.argv: s = s.replace("\t_stand_firm()\n\n", "\t_stand_firm(); if _stands: _stands.visible_instance_count = 0\n\n", 1)
+          if 'troi' in sys.argv: s = s.replace("\tif not open: _open_up()", "\tdrift.visible = open; burst.visible = open\n\tif not open: _open_up()")
+          if 'an' in sys.argv: s = s.replace("\tif not open: _open_up()", "\tworld.visible = open or _warm_up != null\n\tif not open: _open_up()")
+          open(p, 'w').write(s); print(sys.argv, len(s))
           P
-          tools/gate.sh export ../goi-$d > /tmp/x.txt 2>&1 || tail -20 /tmp/x.txt); done
-          for v in no; do cp loi/web_nothreads_release_$v.zip $T; (cd do-net; tools/gate.sh export ../goi-$v > /tmp/x.txt 2>&1 || tail -20 /tmp/x.txt); done; cp /tmp/that.zip $T
+          ban() { d=$1; shift; cp $T /dev/null; (cd $d; python3 /tmp/dau.py "$@"; tools/gate.sh export "../goi-$d-${1:-goc}" > /tmp/x.txt 2>&1 || tail -20 /tmp/x.txt; git checkout -q -- . ); }
+          ban truoc; ban do-net; ban do-net bong; ban do-net troi; ban do-net an; for v in yes no; do cp loi/$v.zip $T; ban do-net $v; done; cp /tmp/that.zip $T
           npm --prefix do-net/tests/visual i --no-audit --no-fund -s; (cd do-net/tests/visual && npx playwright install --only-shell chromium > /dev/null)
-          export CHROMIUM=$(find ~/.cache/ms-playwright -type f -name "*headless*shell" -perm -u+x | head -1); cd do-net; r=$(mktemp); $GODOT --headless --path . -s tests/perf/route.gd -- "$r" > /dev/null 2>&1
-          for v in truoc do-net no truoc do-net no; do echo "== $v"; node tests/visual/net-mo.mjs ../goi-$v; done 2>&1 | tee ../net/mo.txt
-          for v in do-net no; do echo "== $v"; node tests/perf/games.mjs games ../goi-$v "$r" /tmp/o; done 2>&1 | tee ../net/mo-tro.txt
+          export CHROMIUM=$(find ~/.cache/ms-playwright -type f -name "*headless*shell" -perm -u+x | head -1); cd do-net
+          for v in truoc-goc do-net-goc do-net-bong do-net-troi do-net-an truoc-goc do-net-goc do-net-yes do-net-no; do echo "== $v"; timeout 200 node tests/visual/net-mo.mjs ../goi-$v 2>&1 | grep -v "^{" | head -12; done 2>&1 | tee ../net/mo.txt
         timeout-minutes: 40
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}

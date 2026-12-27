@@ -4,10 +4,10 @@ const root = process.argv[2], T = { '.html': 'text/html', '.js': 'text/javascrip
 const server = http.createServer(async (q, r) => { const p = decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html'); try { if (!kept.has(p)) { const b = await readFile(join(root, p)); kept.set(p, /png|mp3/.test(p) ? [b] : [gzipSync(b, { level: 6 }), 'gzip']); } const [b, z] = kept.get(p); if (q.headers['if-none-match']) { r.writeHead(304, { etag: '"a"', 'cache-control': 'max-age=600' }); return r.end(); } bytes += b.length; by[p] = b.length; r.writeHead(200, { 'content-type': T[extname(p)] || 'application/octet-stream', 'content-length': b.length, etag: '"a"', 'cache-control': 'max-age=600', ...(z ? { 'content-encoding': z } : {}) }); r.end(b); } catch { r.writeHead(404); r.end(); } });
 await new Promise((ok) => server.listen(0, ok)); for (const f of ['/index.wasm', '/index.pck']) await fetch(`http://localhost:${server.address().port}${f}`); // packed before the clock runs
 const browser = await launch();
-for (let k = 0; k < 3; k++) {
+for (let k = 0; k < 2; k++) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), out = [];
   for (const visit of ['lần đầu', 'lần sau']) {
-    const page = await ctx.newPage(), marks = []; page.on('console', (c) => c.text().startsWith('T ') && marks.push(c.text().slice(2))); const cdp = await ctx.newCDPSession(page); await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 60, downloadThroughput: 9e6 / 8, uploadThroughput: 3e6 / 8 });
+    const page = await ctx.newPage(), marks = []; page.on('crash', () => console.log('trang sập')); page.on('pageerror', (e) => console.log('lỗi trang', String(e.stack).slice(0, 600))); page.on('console', (c) => c.type() === 'error' && console.log('lỗi', c.text().slice(0, 600))); page.on('console', (c) => c.text().startsWith('T ') && marks.push(c.text().slice(2))); const cdp = await ctx.newCDPSession(page); await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 60, downloadThroughput: 9e6 / 8, uploadThroughput: 3e6 / 8 });
     bytes = 0; const t = Date.now(); await page.goto(`http://localhost:${server.address().port}/`); await page.waitForFunction(() => window.langtaOpen, null, { timeout: 120000, polling: 100 }); out.push(`${visit} ${((Date.now() - t) / 1000).toFixed(1)} giây, ${(bytes / 1e6).toFixed(1)} MB (${marks.join(', ')})`); await page.close();
   }
   console.log('Mở', out.join('; ')); await ctx.close();

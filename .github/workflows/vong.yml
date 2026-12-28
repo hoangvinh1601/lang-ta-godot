@@ -1,0 +1,39 @@
+name: vong
+on: { push: { branches: [vong-28-12] } }
+jobs:
+  chup:
+    if: contains(github.event.head_commit.message, '[chup')
+    runs-on: ubuntu-24.04
+    strategy: { fail-fast: false, matrix: { which: [truoc, sau], nr: [0, 1, 2, 3] } }
+    env: { GODOT: /opt/godot/godot }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - if: ${{ matrix.which == 'sau' || contains(github.event.head_commit.message, '[chup truoc]') }}
+        uses: ./.github/godot
+      - if: ${{ matrix.which == 'sau' || contains(github.event.head_commit.message, '[chup truoc]') }}
+        run: |
+          [ ${{ matrix.which }} = sau ] || { git rm -rqf scripts assets web scenes; git checkout -q 3b06e91 -- scripts assets web scenes export_presets.cfg; }
+          mkdir -p vong; $GODOT --headless --path . --import > /dev/null 2>&1 || true
+          timeout 1100 xvfb-run -a -s '-screen 0 1920x1920x24' $GODOT --audio-driver Dummy --rendering-driver opengl3 --rendering-method gl_compatibility --path . --fixed-fps 60 -s tests/visual/vong.gd -- ${{ matrix.nr }} "$PWD/vong" > vong/log-${{ matrix.nr }}.txt 2>&1 || true
+          pip install -q pillow; python3 - <<'P'
+          import glob, os; from PIL import Image
+          for f in glob.glob('vong/*.png'): Image.open(f).convert('RGB').save(f[:-3] + 'jpg', quality=88); os.remove(f)
+          P
+          tail -80 vong/log-${{ matrix.nr }}.txt
+        timeout-minutes: 25
+      - if: ${{ matrix.which == 'sau' || contains(github.event.head_commit.message, '[chup truoc]') }}
+        uses: actions/upload-artifact@v4
+        with: { name: "vong-${{ matrix.which }}-${{ matrix.nr }}", path: vong, retention-days: 5 }
+  gom: # to where the pictures can be fetched from
+    needs: chup
+    if: ${{ !cancelled() && contains(github.event.head_commit.message, '[chup') }}
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "vong-*", path: tam }
+      - run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git checkout -q --orphan anh-vong && git rm -rqf --cached . && git add -f tam && git commit -qm "Pictures of ${GITHUB_SHA::7}" && git push -qf origin anh-vong

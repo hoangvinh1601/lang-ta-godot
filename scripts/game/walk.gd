@@ -3,15 +3,17 @@ extends RefCounted
 ## build's src/game/village.js (walk, stepPlayer, npcPos, activity); tests/walk_cases.json holds both to the same steps.
 
 const Ground := preload("res://scripts/game/ground.gd")
+const River := preload("res://scripts/game/drift.gd")
 const HAT := 1.0 # nón lá brim: keep it clear of trunks and walls
 const BODY := 0.7 # radius of a person
 const ROPE := 2.6 # radius of the turning rope around the jumper
 const SQUARE := 6.0
 
 var data: Dictionary
+var river: River # what floats by, where there is any
 var earth: Ground
 ## x, z, vx, vz (pace, eased), kx, kz (knocked back), sprint, ride; hop: jump now; air: how high your feet are off the ground, or null,
-## and up how fast they rise; on: the ground under you (a SOIL) or "", swim and wade say it of water; hit: what you walked into, {npc} or a solid thing, or {}
+## and up how fast they rise; face: which way you go; on: the ground under you (a SOIL) or "", swim and wade say it of water; hit: what you walked into, {npc} or a solid thing, or {}
 var me := {}
 var _squares := {} # the solid things you could touch from each 6 m square: a step tries a few dozen, not all 1,400
 
@@ -49,7 +51,7 @@ func furnish(i: int, list: Array) -> void:
 
 
 func put(x: float, z: float) -> void:
-	me = {"x": x, "z": z, "vx": 0.0, "vz": 0.0, "kx": 0.0, "kz": 0.0, "sprint": false, "ride": me.get("ride", false), "hop": false, "air": null, "up": 0.0, "on": "", "swim": false, "wade": false, "hit": {}}
+	me = {"x": x, "z": z, "vx": 0.0, "vz": 0.0, "kx": 0.0, "kz": 0.0, "sprint": false, "ride": me.get("ride", false), "hop": false, "face": me.get("face", 0.0), "air": null, "up": 0.0, "on": "", "swim": false, "wade": false, "hit": {}}
 
 
 ## Standing (or in the water) at another place, and nothing else.
@@ -87,7 +89,8 @@ func _top() -> float:
 
 
 func _step(dt: float, t: float) -> String:
-	var from := Vector2(me.x, me.z); var v := Vector2(me.vx, me.vz).limit_length(1.0); var going := v.length() > 0.3; v *= _top(); var hit := ""; me.hit = {}
+	var from := Vector2(me.x, me.z); var v := Vector2(me.vx, me.vz).limit_length(1.0); var going := v.length() > 0.3; if v.length() > 0.05: me.face = atan2(v.x, v.y)
+	v *= _top(); var hit := ""; me.hit = {}
 	if me.hop and me.air == null and not me.swim and not me.ride: me.air = maxf(0.0, earth.y(me.x, me.z)); me.up = data.JUMP.up * (0.75 if me.wade else 1.0)
 	me.hop = false
 	me.x += (v.x + me.kx) * dt; me.z += (v.y + me.kz) * dt
@@ -102,6 +105,11 @@ func _step(dt: float, t: float) -> String:
 			_push_out(s.x, s.y, ROPE); d = d.normalized() * 9.0; me.kx = d.x; me.kz = d.y; hit = n.id
 		elif _push_out(s.x, s.y, BODY * 2.0) and going: me.hit = {"npc": n.id}
 	_keep_ashore()
+	if me.swim: # you lie in the water, your head ahead of you: what stops it stops all of you
+		for c in solids_near(me.x, me.z) + (river.afloat(me.x, me.z) if river else []):
+			if c.get("kind") != "rail": for k in [0.0, River.AHEAD]:
+				var to := Vector2(sin(me.face), cos(me.face)) * k; me.x += to.x; me.z += to.y; if _push_out(c.x, c.z, c.r + 0.45) and going: me.hit = c
+				me.x -= to.x; me.z -= to.y
 	if _shut(me.x, me.z): # along it, where that is free
 		if not _shut(me.x, from.y): me.z = from.y
 		elif not _shut(from.x, me.z): me.x = from.x

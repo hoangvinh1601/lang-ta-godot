@@ -11,11 +11,12 @@ const Verdict := preload("res://scripts/game/verdict.gd")
 const HowTo := preload("res://scripts/ui/howto.gd")
 const Bubble := preload("res://scripts/render/bubble.gd")
 const LOOK := 1.4 # seconds to see how it ended before the result comes up
+const CALM := 0.9 # and for as long it takes no press: those are the last ones on the button of the game, not its answer
 
 signal left ## back to the village
 signal finished(won: bool)
 signal again ## the same game once more
-signal practice ## the same with only its main thing
+signal practice ## the same, the easy one
 
 var outdoors := false ## played out in the village, which stays in the picture round it
 var stage := Control.new() ## where a flat board goes; it makes room for the result
@@ -117,10 +118,10 @@ func _fit() -> void:
 	if _need != need: _need = need; _still = 0
 	if _kept == 0.0: stage.offset_top = need
 	var beside := _result != null and size.x > size.y; stage.offset_right = -_result.size.x - 20 if beside else 0.0
-	stage.offset_bottom = -_result.size.y - 20 if _result and not beside else 0.0
+	stage.offset_bottom = -_result.size.y - (116 if thumb() else 20) if _result and not beside else 0.0
 
 
-## s: how the match stands (winner, and what verdict.gd reads). players: [{name, team, bot, points}], unit: what a player's points are.
+## s: how the match stands (winner, and what verdict.gd reads). players: [{name, team, bot, points}], unit: what a player's points are, "": they say nothing.
 ## won: you get the reward. The winners stand first, whatever each one's own points are.
 func over(s: Dictionary, won: bool, players: Array, unit := "điểm") -> void:
 	finished.emit(won); hint.visible = false; ended()
@@ -138,13 +139,15 @@ func over(s: Dictionary, won: bool, players: Array, unit := "điểm") -> void:
 		var mates := players.filter(func(p): return int(p.team) == team); mates.sort_custom(func(a, b): return a.points > b.points)
 		for p in mates:
 			var row := HBoxContainer.new(); var name := Style.label("%s%s" % [p.name, " (máy)" if p.bot else ""], small, false); name.add_theme_color_override("font_color", Modes.TEAM_COLORS[team]); name.clip_text = true
-			var pts := Style.label("%d %s" % [p.points, unit], small, false); pts.size_flags_horizontal = Control.SIZE_SHRINK_END; row.add_child(name); row.add_child(pts); list.add_child(row)
+			var pts := Style.label("%d %s" % [p.points, unit] if unit else "", small, false); pts.size_flags_horizontal = Control.SIZE_SHRINK_END; row.add_child(name); row.add_child(pts); list.add_child(row)
 	var row := HBoxContainer.new(); row.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_theme_constant_override("separation", 10); box.add_child(row)
 	if can_repeat(): row.add_child(Style.button("Chơi lại", again.emit, true))
 	row.add_child(Style.button("Về làng", left.emit))
-	Style.pin(_result, self, func(): return Control.PRESET_CENTER_RIGHT if size.x > size.y else Control.PRESET_CENTER_BOTTOM); _result.resized.connect(_fit); _fit()
+	var calm := Control.new(); _result.add_child(calm); get_tree().create_timer(CALM).timeout.connect(calm.queue_free)
+	Style.pin(_result, self, func(): return Control.PRESET_CENTER_RIGHT if size.x > size.y else Control.PRESET_CENTER_BOTTOM, func(): return 108 if size.y > size.x and thumb() else 12); _result.resized.connect(_fit); _fit()
 	if _walks: _walks.strolling.emit()
 
 
 func can_repeat() -> bool: return true ## not in an online room
+func thumb() -> bool: return false ## it is played with one big button, low in the middle: the result comes up above where that was
 func ended() -> void: pass ## it is over: put away what you played with

@@ -16,17 +16,6 @@ func pic(what: String, cross := Vector2.INF) -> void:
 	im.save_png("%s/%d-%s.png" % [shots, nr, what])
 
 
-## The middle of a thing as it lies on the screen, from the shape that is drawn.
-func seen(cam: Camera3D, node: Node3D) -> Vector2:
-	var r := Rect2(); var on := false
-	for m: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
-		if m.mesh is BoxMesh or m.mesh is CylinderMesh and m.mesh.bottom_radius < 0.1: continue
-		var b := m.mesh.get_aabb()
-		for i in 8:
-			var p := cam.unproject_position(m.global_transform * b.get_endpoint(i)); r = r.expand(p) if on else Rect2(p, Vector2.ZERO); on = true
-	return r.get_center()
-
-
 func words(m) -> String: return m.told.text.replace("\n", " ") if "told" in m and m.told is Label and m.told.visible else m.hint.text
 
 

@@ -38,6 +38,7 @@ func _init() -> void:
 		"test_page_carries_its_scripts", "test_walking_is_the_same_as_on_the_web", "test_wipe_leaves_no_name_behind", "test_credits_name_what_must_be_named",
 		"test_acts_same_as_web", "test_own_house_has_a_door", "test_furniture_stands_in_the_way",
 		"test_the_village_answers", "test_what_you_do_becomes_a_word", "test_animals_move_by_themselves", "test_people_round_a_game", "test_about_the_yard",
+		"test_every_tug_has_a_mini_game", "test_rope_lives", "test_ganh_easy_is_easy", "test_boats_are_solid", "test_ducks_make_way",
 	]:
 		_count += 1; seed(1) # each test draws the same lots every time, whatever ran before it
 		call(t)
@@ -302,7 +303,7 @@ func _arena_case(c: Dictionary) -> Dictionary:
 func _action_case(c: Dictionary) -> Dictionary:
 	var g := Action.create(c.game, 2, 1); var ids := ["a", "b", "c", "d"]
 	for i in 4: g.players[i].id = ids[i]; g.players[i].bot = false
-	if c.game == "keo-co": g.s.next = 1e9
+	if c.game == "keo-co": g.s.merge({"stops": 1, "next": 1e9}, true)
 	for k in int(c.ticks):
 		for i in 4:
 			if c.taps.has(ids[i]) and k % int(c.taps[ids[i]]) == int(c.taps[ids[i]]) - 1: Action.act(g, g.players[i], {"tap": true})
@@ -405,7 +406,7 @@ func test_rope_bots_miss() -> void:
 ## Kéo co: pulling on the beat moves the rope further than mashing, which runs you out of breath.
 func _tug_human(style: String) -> float:
 	var g := Action.create("keo-co", 1, 1); g.players[1].bot = false # nobody on the other side
-	g.s.next = 999.0
+	g.s.merge({"stops": 1, "next": 999.0}, true) # as after the mini game
 	var me: Dictionary = g.players[0]; var t := 0.0
 	while t < 12.0:
 		var ph: float = fmod(g.s.beat, 1.0)
@@ -445,12 +446,12 @@ func test_tug_minis_random_and_distinct() -> void:
 
 
 func test_tug_harder_bots_win_more() -> void:
-	var idle := Action.create("keo-co", 1, 2); idle.s.next = 999.0
+	var idle := Action.create("keo-co", 1, 2); idle.s.merge({"stops": 1, "next": 999.0}, true)
 	while not idle.over: Action.step(idle, 0.05)
 	check(idle.winner == 2, "standing still loses to the bot")
 	var won := 0
 	for r in 5:
-		var g := Action.create("keo-co", 1, 1); var me: Dictionary = g.players[0]; g.s.next = 999.0
+		var g := Action.create("keo-co", 1, 1); var me: Dictionary = g.players[0]; g.s.merge({"stops": 1, "next": 999.0}, true)
 		while not g.over:
 			var ph: float = fmod(g.s.beat, 1.0)
 			if ph < 0.03 or ph > 0.985: Action.act(g, me, {"tap": true})
@@ -459,7 +460,7 @@ func test_tug_harder_bots_win_more() -> void:
 	check(won == 5, "pulling on the beat beats easy bots (%d/5)" % won)
 
 
-## The first match waits until you have caught the beat twice, has no mini game, and somebody 0.22 s late wins it; drumming wins nothing.
+## The first match waits until you have caught the beat twice, and somebody 0.22 s late who makes nothing of the mini game wins it; drumming wins nothing.
 func test_tug_first_match() -> void:
 	var won := 0; var drummed := 0
 	for r in 20:
@@ -468,10 +469,11 @@ func test_tug_first_match() -> void:
 		check(g.s.pulled == 0.0 and g.s.rope == 0.0, "the pull waits for you")
 		while not g.over:
 			var late: float = g.s.beat - 0.22 / Tug.beat_of(g).period
-			if floori(late) > b: b = floori(late); Action.act(g, me, {"tap": true})
+			if me.mini != "": Action.act(g, me, {"mini": false})
+			elif floori(late) > b: b = floori(late); Action.act(g, me, {"tap": true})
 			ev.append_array(Action.step(g, 1.0 / 60.0))
-		won += int(g.winner == 1); check(not ev.any(func(e): return e.begins_with("mini")), "a mini game in the first match")
-		var d := Action.create("keo-co", 1, 1); d.s.next = INF; var t := 0.0
+		won += int(g.winner == 1); check(g.s.stops == 1, "%d mini games in the first match" % g.s.stops)
+		var d := Action.create("keo-co", 1, 1); d.s.merge({"stops": 1, "next": INF}, true); var t := 0.0
 		while not d.over:
 			t += 0.05; if fmod(t, 0.15) < 0.05: Action.act(d, d.players[0], {"tap": true})
 			Action.step(d, 0.05)
@@ -809,3 +811,85 @@ func test_round_three() -> void:
 	for o in ["ao-dai", "tu-than"]: check(not "than" in L.pieces({"body": "nam", "outfit": o, "swim": true}), "a long dress comes off in the water")
 	check("than" in L.pieces({"body": "nam", "outfit": "ba-ba", "swim": true}), "a man swims in his shirt")
 	for r in D.PLAYGROUND.CHEERS: if r.on == "won": for l: String in r.say: check("{đội}" in l, "they do not say which side won: %s" % l)
+
+
+## Whoever plays and however well, there is a mini game, told of ahead, before anybody has won.
+func test_every_tug_has_a_mini_game() -> void:
+	for q in [[1, true], [1, false], [2, false], [3, false]]: for late in [0.0, 0.2, 9.0]: for r in 15:
+		seed(r + 1); var g := Action.create("keo-co", 1, q[0], q[1]); var me: Dictionary = g.players[0]; var b := -1; var told := 0.0; if q[1]: g.s.ready = 0
+		for k in 4000:
+			if g.over: break
+			if me.mini != "": Action.act(g, me, {"mini": true})
+			elif g.s.stops == 0 and Tug.soon(g.s) > 0: told += 0.05
+			var now := roundi(g.s.beat); if now != b and g.s.beat - now >= late: b = now; Action.act(g, me, {"tap": true})
+			Action.step(g, 0.05)
+		check(g.over and g.s.stops > 0 and told > 1.9, "level %d, first %s, %.1f late, %d: %d mini games, told of for %.1f s" % [q[0], q[1], late, r, g.s.stops, told])
+
+
+## Nhảy dây at Dễ: three lives, told each time, and landing a moment too early still counts; at Khó, and for the computer, neither.
+func test_rope_lives() -> void:
+	var alone := func(level: int) -> Dictionary: var g := Action.create("nhay-day", 1, level); g.players[1].bot = false; g.players[1].id = "you"; return g
+	var g: Dictionary = alone.call(1); var ev := []
+	for k in 108: ev.append_array(Action.step(g, 0.05))
+	check(ev.filter(func(e): return e.begins_with("trip:me")) == ["trip:me:late:2", "trip:me:late:1"] and not g.s.out.has("me"), "said %s" % [ev])
+	for k in 44: Action.step(g, 0.05)
+	check(g.s.out.has("me"), "a fourth life")
+	for level in [1, 2]:
+		var h: Dictionary = alone.call(level); var done := false
+		for k in 72:
+			if not done and (1.0 - h.s.phase) * h.s.period <= Action.JUMP + 0.08: done = true; Action.act(h, h.players[0], {"tap": true})
+			Action.step(h, 0.05)
+		check(h.s.out.has("me") == (level == 2) and not h.s.trips.has("me"), "level %d, a moment early: out %s, trips %s" % [level, h.s.out, h.s.trips])
+
+
+## Somebody new, who sees one capture in three, wins one match in four at least at Dễ; who sees most of them wins most.
+func test_ganh_easy_is_easy() -> void:
+	var wins := func(sees: float) -> float:
+		var won := 0
+		for i in 80:
+			var g := Ganh.initial(); var t := 1
+			while not Ganh.is_over(g):
+				var l := Ganh.legal(g, t); if l.is_empty(): break
+				Ganh.apply(g, t, Ganh.ai_move(g, t, 1) if t == 2 else Ganh.ai_move(g, t, 3) if randf() < sees else l.pick_random()); t = 3 - t
+			won += int(Ganh.count(g, 1) > Ganh.count(g, 2))
+		return won / 80.0
+	var few: float = wins.call(0.33); var most: float = wins.call(0.7); check(few > 0.25 and most > 0.55, "won %.2f and %.2f" % [few, most])
+
+
+func _river() -> Array: # [walk, river] with what floats by, as the village has it
+	var world = load("res://scripts/village/world.gd").new(false); var w = load("res://scripts/game/walk.gd").new(_data()); w.river = w.River.new(world.head.drift); world.free(); return [w, w.river]
+
+
+## The same as tests/drift.test.js of the web build. A swimmer comes up against every boat from all sides, and neither head nor body goes into it.
+func test_boats_are_solid() -> void:
+	var a := _river(); var w = a[0]; var river = a[1]; var rim := [[-2.3, 0.44], [-1.5, 0.64], [-0.3, 0.68], [0.9, 0.6], [1.9, 0.36], [2.75, 0.02]]; var R: Dictionary = w.data.RIVER; var worst := 0.0; var missed := []; var what := []
+	var wide := func(z: float) -> float:
+		for i in range(1, rim.size()): if z >= rim[i - 1][0] and z <= rim[i][0]: return lerpf(rim[i - 1][1], rim[i][1], inverse_lerp(rim[i - 1][0], rim[i][0], z))
+		return -1.0
+	for P in w.data.PROPS: if P.kind == "boat" and P.x < 45: what.append([func(): return Vector3(P.x, P.z, P.get("rot", 0.0)), func(z: float): return 0.96 * sqrt(1.0 - (z / 2.56) ** 2) if absf(z) < 2.56 else -1.0])
+	for i in river.boats.size(): what.append([river.boat_at.bind(i), wide])
+	for e in what: for k in 12:
+		var c: Vector3 = e[0].call(); var turn := k * PI / 6; var hit := false; w.stand_at(clampf(c.x + sin(turn) * 4.0, R.x0 + 0.2, R.x1 - 0.2), c.y + cos(turn) * 4.0, true)
+		for i in 220:
+			var q: Vector3 = e[0].call(); river.row(1 / 60.0, Vector2(w.me.x, w.me.z), true); w.walk(q.x - w.me.x, q.y - w.me.z, 1 / 60.0, k * 3 + i / 60.0); if not w.me.swim: break
+			hit = hit or w.me.hit.get("kind") == "boat"; q = e[0].call()
+			for part in [[0.0, 0.3], [0.62, 0.36]]:
+				var d := Vector2(w.me.x + sin(w.me.face) * part[0] - q.x, w.me.z + cos(w.me.face) * part[0] - q.y); var x := absf(d.x * cos(q.z) - d.y * sin(q.z)); var z := d.x * sin(q.z) + d.y * cos(q.z); var far := 0.0 if x < e[1].call(z) else 9.0
+				for s in 57: var h: float = e[1].call(s * 0.1 - 2.8); if h >= 0.0: far = minf(far, Vector2(maxf(0.0, x - h), z - s * 0.1 + 2.8).length())
+				worst = maxf(worst, part[1] - far)
+		if not hit and w.me.swim: missed.append([what.find(e), k])
+	check(what.size() >= 4 and worst < 0.05 and missed.is_empty(), "%d boats: %.2f m into one; never reached %s" % [what.size(), worst, missed])
+
+
+## From the bank nearest the bridge you get into the river at any moment; the ducks are out of your way, in the water.
+func test_ducks_make_way() -> void:
+	var a := _river(); var w = a[0]; var river = a[1]; var R: Dictionary = w.data.RIVER; var bad := {}
+	for k in 20: for q in [[37.0, 5.5, 1.0, 0.0], [37.0, 9.0, 1.0, 0.0], [37.0, 12.0, 1.0, 0.0], [41.6, 9.0, -1.0, 0.0], [39.7, 15.0, 0.0, -1.0]]:
+		w.stand_at(q[0], q[1], true); var from := Vector2(w.me.x, w.me.z)
+		for i in 120:
+			var t: float = k * 1.3 + (i + 1) / 60.0; w.walk(q[2], q[3], 1 / 60.0, t); var way := Vector2(sin(w.me.face), cos(w.me.face)); var you := Vector2(w.me.x, w.me.z)
+			for j in int(river.ducks.n):
+				var d: Vector2 = river.shy(river.duckling(j, t), Vector3(you.x, you.y, w.me.face)); if d.x <= R.x0 + 0.4 or d.x >= R.x1 - 0.4: bad["ashore"] = d
+				for ahead in [0.0, river.AHEAD]: if d.distance_to(you + way * ahead) < river.CLEAR - 0.3: bad["on you"] = [d, you]
+		if Vector2(w.me.x, w.me.z).distance_to(from) < 1.9: bad["stopped"] = q
+	check(bad.is_empty(), "the ducks: %s" % bad)

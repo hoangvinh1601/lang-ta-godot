@@ -83,7 +83,7 @@ func _ready() -> void:
 	if not full: shade = Shade.new(world); add_child(shade); world.others.append(_paint); _paint.set_shader_parameter("shade", shade.get_texture())
 	air = Air.new(world, data, prefs); places = Places.new(world, door, data, _paint); folk = Folk.new(world, door, data, _paint)
 	beasts = Beasts.new(world, door, data, react, _paint); moments = Moments.new(world, door, data, react, folk, _paint, prefs); moments.home = func() -> Dictionary: return home
-	drift = Drift.new(world, _paint); burst = Burst.new(world.head.drift.paper); for o in [air, places, folk, beasts, moments, drift, burst]: add_child(o)
+	drift = Drift.new(world, _paint); walk.river = drift.river; burst = Burst.new(world.head.drift.paper); for o in [air, places, folk, beasts, moments, drift, burst]: add_child(o)
 	player = folk.me; add_child(player); anim = Folk.Look.player_of(player)
 	cam = Camera3D.new(); cam.fov = 50; cam.near = 0.15; cam.far = 260; add_child(cam)
 	var over := CanvasLayer.new(); over.layer = -1; _blink = ColorRect.new(); _blink.color = Color("#2b1d13", 0.0); _blink.set_anchors_preset(Control.PRESET_FULL_RECT); _blink.mouse_filter = Control.MOUSE_FILTER_IGNORE; over.add_child(_blink); add_child(over)
@@ -300,7 +300,7 @@ func _process(raw_dt: float) -> void:
 	air.tick(dt, pos)
 	places.tick(t, pos, cam.global_position)
 	if _room == null:
-		drift.tick(t, dt, pos, _reach(), swimming); burst.tick(dt)
+		drift.tick(t, dt, pos, _reach(), swimming, face); burst.tick(dt)
 		for e in beasts.tick(t, dt, pos, _reach(), me.sprint and moving, swimming or seat_y > 0.0): moments.heard(e[0], e[1])
 		moments.show_you(me, face, t, dt, moving, seated == "" and seat_y == 0.0)
 		if awake: moments.chatter(me, t)

@@ -17,7 +17,7 @@ const HINT := {
 ## Walking about the yard while the game goes on without you, and once you do.
 const ABOUT := {"off": "Rảnh tay thì đi một vòng quanh sân: kéo cần (W A S D)", "seat": "Chờ bạn cờ đi thì đứng dậy dạo quanh sân một vòng cũng được", "on": "Ghé bà con cổ vũ đi! Phím cách: nhảy, Enter: về chỗ"}
 const STEPS := {
-	"keo-co": ["Chấm tròn chạy trên thanh. Bấm Kéo! (phím cách) khi chấm nằm trong ô xanh: mỗi nhịp một lần.", "Kéo dải đỏ qua vạch 3 m về phía đội bạn là thắng. Hết 45 giây thì đội đang lợi hơn thắng."],
+	"keo-co": ["Chấm tròn chạy trên thanh. Bấm Kéo! (phím cách) khi chấm nằm trong ô xanh: mỗi nhịp một lần.", "Kéo dải đỏ qua vạch 3 m về phía đội bạn là thắng. Hết 45 giây thì đội đang lợi hơn thắng.", "Giữa trận có mini game: hai đội nghỉ kéo, bạn làm xong thì đội được thêm sức, chưa xong cũng không sao."],
 	"nem-con": ["Mỗi người ném 3 lần, lần lượt từng đội. Tới lượt ai thì tên hiện ở trên.", "Khi tới lượt bạn, kim chạy qua lại trên thanh sức. Bấm Ném! (phím cách) khi kim nằm trong vùng xanh.", "Quả còn bay lọt vòng đỏ trên ngọn tre là trúng. Đội trúng nhiều hơn thắng."],
 	"nhay-day": ["Hai người quay một sợi dây dài, cả hai đội cùng nhảy.", "Bấm Nhảy! (phím cách) khi dây sắp quét sát đất: nút sáng lên là lúc nhảy.", "Dây quay nhanh dần. Vấp dây là ra ngoài; đội còn người nhảy lâu hơn thắng."],
 }
@@ -26,7 +26,7 @@ const STEPS := {
 ## Kéo co says more by what the match is made of (games/tug.gd).
 static func steps(game: String, first: bool, level: int) -> Array:
 	if game != "keo-co": return STEPS[game]
-	return STEPS[game] + (["Bấm trúng hai nhịp thì trận mới bắt đầu, cứ thử thoải mái."] if first else ["Giữa trận có một mini game. Làm xong thì đội được thêm sức, chưa xong cũng không bị trừ."] if level == 1 else ["Kéo thì mệt. Hết hơi là trượt chân: giữ Ghì (Shift) để lấy hơi.", "Thỉnh thoảng có mini game. Làm xong thì đội được thêm sức."])
+	return STEPS[game] + (["Bấm trúng hai nhịp thì trận mới bắt đầu, cứ thử thoải mái."] if first else ["Kéo thì mệt. Hết hơi là trượt chân: giữ Ghì (Shift) để lấy hơi."] if level > 1 else [])
 
 
 ## more: a second button, [words, what it does], or [].

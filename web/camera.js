@@ -19,14 +19,35 @@ function lap({ x, z, len, r }, d) {
   if (d < len) return { x: x + s * r, z: z + s * (d - L), face: back ? Math.PI : 0 };
   const a = (d - len) / r; return { x: x + s * Math.cos(a) * r, z: z + s * (L + Math.sin(a) * r), face: (back ? Math.PI : 0) - a };
 }
+const duckling = (i, t) => lap(DUCKS, t * DUCKS.speed - i * DUCKS.gap - (i ? 0.25 : 0)); // the first is their mother
+// Ducks are nobody's wall: they paddle out of your way, clear of you from head (AHEAD of your middle as you swim, by the clip in chibi.glb) to foot, and never up the bank.
+const AHEAD = 0.62, CLEAR = 0.95;
+function shy(q, you) {
+  const s = Math.sin(you.face || 0), c = Math.cos(you.face || 0), k = Math.max(0, Math.min(AHEAD, (q.x - you.x) * s + (q.z - you.z) * c)), x = you.x + s * k, z = you.z + c * k, dx = q.x - x, dz = q.z - z, d = Math.hypot(dx, dz);
+  if (d >= CLEAR) return q; const to = d > 1e-3 ? x + dx / d * CLEAR : x + CLEAR, at = Math.max(38.45, Math.min(43.55, to)), side = Math.sqrt(Math.max(0, CLEAR ** 2 - (at - x) ** 2));
+  return { ...q, x: at, z: z + (dz < 0 ? -side : side) };
+}
+// How far each boat has been rowed. It waits for who swims in its way.
+const rowed = BOATS.map((B) => B.from);
+const boatAt = (i) => ({ ...lap(BOATS[i], rowed[i]), d: rowed[i] });
+const row = (dt, you) => BOATS.forEach((B, i) => { const q = boatAt(i); if (!(you.wet && Math.hypot(q.x - you.x, q.z - you.z) < 4)) rowed[i] += B.speed * dt; });
+// A hull as discs along its keel, [metres from its middle, radius]: the rowed ones, and those tied up (village.js)
+const SAMPAN = [[-1.9, 0.5], [-1.3, 0.65], [-0.6, 0.68], [0.1, 0.67], [0.8, 0.62], [1.4, 0.48], [2, 0.34], [2.5, 0.15]];
+const MOORED = [[0, 0.96], [0.7, 0.92], [1.4, 0.8], [2, 0.6], [2.35, 0.35]].flatMap(([z, r]) => (z ? [[0, z, r], [0, -z, r]] : [[0, z, r]]));
+// What floats by near you just now, as solid as what stands (village.js, stepPlayer)
+function afloat(x, z) {
+  const out = []; if (Math.abs(x - 41) > 5) return out;
+  BOATS.forEach((_, i) => { const q = boatAt(i); if (Math.abs(q.z - z) < 5) for (const [k, r] of SAMPAN) out.push({ kind: 'boat', x: q.x + Math.sin(q.face) * k, z: q.z + Math.cos(q.face) * k, r, thin: true }); });
+  return out;
+}
 // the birds fly in a wedge round the village: i counts from the one in front
 function egret(i, t) {
   const E = EGRETS, side = i % 2 ? 1 : -1, row = Math.ceil(i / 2), a = (t * E.speed - row * 1.5) / E.r, r = E.r + side * row * 1.1;
   return { x: E.x + Math.cos(a) * r, y: E.h + Math.sin(a * 3) * 1.4 - row * 0.12, z: E.z + Math.sin(a) * r, face: -a };
 }
 
-return { BOATS, DUCKS, EGRETS, FLAGS, KITES, WHEELS, kite, lap, egret }; })();
-F['game/village.js'] = (() => { const { KITES, WHEELS } = F['game/drift.js'];
+return { BOATS, DUCKS, EGRETS, FLAGS, KITES, WHEELS, kite, lap, duckling, AHEAD, shy, boatAt, row, MOORED, afloat, egret }; })();
+F['game/village.js'] = (() => { const { KITES, WHEELS, MOORED, AHEAD, afloat } = F['game/drift.js'];
 // Village map (1975–2000 countryside): layout, villagers, their daily activities, collisions.
 // Pure data + maths so it runs in tests and in every client. World units are metres; x east, z south.
 
@@ -200,7 +221,7 @@ const FOOT = { gom: row(0.8, 0.5), 'ban-viet': row(0.6, 0.35), 'ban-caro': row(0
    'ban-ghe': row(1.6, 0.55), 'chong-tre': row(1.1, 0.65), 'ban-tho': row(0.95, 0.4), 'binh-hoa': row(0.25, 0.25) };
 const FURNISHED = { house: [[row(1.25, 0.9), -1.75, -1.15], [row(1.2, 0.3), 1.75, -1.75], [row(0.6, 0.25), 2.3, 0.2]], dinh: [[row(1.8, 0.7), 0, -2.75], [row(0.55, 0.5), 3.9, -2]],
   school: [-3, 0, 3].flatMap((x) => [0.4, -0.8].map((z) => [row(0.65, 0.44), x, z + 0.19])),
-  boat: [[[-1.4, -0.7, 0, 0.7, 1.4].map((z) => [0, z, 0.6]), 0, 0]], chong: [[row(1, 0.5), 0, 0]], bench: [[row(1, 0.5), 0, 0]], swing: [-1.2, 1.2].map((x) => [[-0.6, -0.3, 0, 0.3, 0.6].map((z) => [0, z, 0.12]), x, 0]) }; // and what stands outdoors on legs of its own
+  boat: [[MOORED, 0, 0]], chong: [[row(1, 0.5), 0, 0]], bench: [[row(1, 0.5), 0, 0]], swing: [-1.2, 1.2].map((x) => [[-0.6, -0.3, 0, 0.3, 0.6].map((z) => [0, z, 0.12]), x, 0]) }; // and what stands outdoors on legs of its own
 const feet = (list) => list.map(({ item, x, z, turn }) => [FOOT[item] || [], x, z, turn]);
 const things = (p, list) => list.flatMap(([foot, x, z, turn = 0]) => foot.map(([a, b, r]) => ({ kind: WALLED[p.kind] ? 'thing' : p.kind, ...world(p, x + a * Math.cos(turn) + b * Math.sin(turn), z - a * Math.sin(turn) + b * Math.cos(turn)), r, thin: true, of: PROPS.indexOf(p) })));
 // Everything you can stand on, once, in its own frame: [x from, to, z from, to, height]. With two more, a slope: the height
@@ -538,6 +559,9 @@ function stepPlayer(p, mx, mz, dt, t = 0) {
   }
   const d = Math.hypot(q.x, q.z);
   if (d > RADIUS) { q.x *= RADIUS / d; q.z *= RADIUS / d; }
+  if (p.swim) for (const o of [...solidNear(q.x, q.z), ...afloat(q.x, q.z)]) if (o.kind !== 'rail') for (const k of [0, AHEAD]) { // you lie in the water, your head ahead of you: what stops it stops all of you
+    const h = { x: q.x + Math.sin(q.face) * k, z: q.z + Math.cos(q.face) * k }, { x, z } = h; if (pushOut(h, o.x, o.z, o.r + 0.45)) { q.x += h.x - x; q.z += h.z - z; into(o); }
+  }
   if (shut(p, q.x, q.z)) { if (!shut(p, q.x, p.z)) q.z = p.z; else if (!shut(p, p.x, q.z)) q.x = p.x; else { q.x = p.x; q.z = p.z; } } // along it, where that is free
   if (q.air != null) { q.up -= JUMP.fall * dt; q.air += q.up * dt; if (q.up < 0 && q.air <= Math.max(0, groundY(q.x, q.z))) q.air = q.up = null; }
   q.on = q.air == null ? (p.swim && soilAt(q.x, q.z, true)?.kind === 'deep' ? 'deep' : soilAt(q.x, q.z)?.kind ?? null) : null;

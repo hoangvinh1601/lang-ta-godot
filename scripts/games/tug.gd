@@ -1,12 +1,12 @@
 extends RefCounted
-## Kéo co v4, the same rules as the web build (src/game/tug.js). One thing at a time: has(g) says what this match is made of.
-##   the first match (g.first)  only the beat, and it starts once you have caught it twice
+## Kéo co v4, the same rules as the web build (src/game/tug.js). Every match has the beat and at least one mini game, told of a few seconds ahead (SOON).
+##   the first match (g.first)  Dễ, and it starts once you have caught the beat twice
 ##   Dễ                         the beat, slower and wider, and one mini game
-##   Vừa, Khó                   also breath and "Ghì", and mini games at random times
+##   Vừa, Khó                   also breath and "Ghì" (has_breath), and mini games at random times
 ## Pull on the beat for full strength. Each beat takes one press: a press off the beat is weak and that beat is gone, so drumming
 ## on the button never beats listening. Hold "Ghì" to dig in: you stop pulling, get your breath back and soak up the other
 ## side's pull. Run out of breath and you slip.
-## Mini games come for everyone at once: both teams stop and hold the rope still (nobody has the hands to pull and play), each
+## The first mini game comes at the latest when the ribbon is half way, and nobody wins before it. They come for everyone at once: both teams stop and hold the rope still (nobody has the hands to pull and play), each
 ## player gets a random kind (never the same as a teammate's), and when all are done or time is up the winners give their team
 ## a jolt and their role's boost for a few seconds. Team roles: kéo (pulls harder), trụ (digs in harder), hô (wider beat).
 
@@ -14,6 +14,7 @@ const WIN := 3.0            # metres the red ribbon must cross
 const SECONDS := 45.0       # pulling time; the mini game pauses don't count
 const MINIS := ["ghep", "xep", "nut"]
 const MINI_TIME := 13.0     # longest a pause lasts, from your first touch
+const SOON := 3.0           # seconds ahead that a mini game is told of
 const ROLES := ["keo", "tru", "ho", "keo"]
 const ROLE_NAME := {"keo": "Người kéo", "tru": "Người trụ", "ho": "Người hô"}
 const BOOST := {"keo": "Sức kéo x1.6", "tru": "Trụ chắc hơn", "ho": "Nhịp rộng hơn"}
@@ -23,16 +24,15 @@ const BEAT := {1: {"period": 1.3, "best": 0.08, "good": 0.2}, 2: {"period": 1.1,
 const LEVELS := {0: {"noise": 0.48, "mini": 0.0, "rest": false}, 1: {"noise": 0.24, "mini": 0.3, "rest": false}, 2: {"noise": 0.16, "mini": 0.5, "rest": true}, 3: {"noise": 0.08, "mini": 0.7, "rest": true}} # 0: the first match
 
 
-static func has_minis(g: Dictionary) -> bool: return not g.first
 static func has_breath(g: Dictionary) -> bool: return not g.first and int(g.level) > 1
 static func beat_of(g: Dictionary) -> Dictionary: return BEAT.get(1 if g.first else int(g.level), BEAT[2])
 
 
 ## ready: beats still to come before the pull starts, or in the first match beats you have still to catch; pause: seconds left of a
-## mini game stop (0 = pulling); pulled: pulling time so far; next: when the next stop comes
+## mini game stop (0 = pulling); pulled: pulling time so far; next: when the next stop comes, stops: how many there were
 static func setup(g: Dictionary) -> void:
-	g.s = {"rope": 0.0, "beat": 0.25, "F": {1: 0.0, 2: 0.0}, "tension": 0.0, "ready": 2 if g.first else 3, "pause": 0.0, "pulled": 0.0,
-		"next": INF if g.first else randf_range(13.0, 18.0) if int(g.level) == 1 else randf_range(7.0, 12.0)}
+	g.s = {"rope": 0.0, "beat": 0.25, "F": {1: 0.0, 2: 0.0}, "tension": 0.0, "ready": 2 if g.first else 3, "pause": 0.0, "pulled": 0.0, "stops": 0,
+		"next": 10.0 if g.first else randf_range(13.0, 18.0) if int(g.level) == 1 else randf_range(7.0, 12.0)}
 	for t in [1, 2]:
 		var mates: Array = g.players.filter(func(p): return p.team == t)
 		for i in mates.size():
@@ -43,6 +43,10 @@ static func setup(g: Dictionary) -> void:
 
 static func paused(g: Dictionary) -> bool:
 	return g.s.pause > 0.0
+
+
+## Seconds until the mini game, once it is near; else 0.
+static func soon(s: Dictionary) -> int: return maxi(1, ceili(s.next - s.pulled)) if s.pause <= 0.0 and s.next - s.pulled <= SOON and s.next < SECONDS - 3.0 else 0
 
 
 static func _lv(g: Dictionary) -> Dictionary:
@@ -93,7 +97,7 @@ static func _mini_done(g: Dictionary, p: Dictionary, ok: bool) -> String:
 
 ## Everyone stops: each team's members get different kinds, picked at random.
 static func _start_minis(g: Dictionary, ev: Array) -> void:
-	g.s.pause = MINI_TIME; g.s.F = {1: 0.0, 2: 0.0}
+	g.s.pause = MINI_TIME; g.s.stops += 1; g.s.F = {1: 0.0, 2: 0.0}
 	for t in [1, 2]:
 		var kinds: Array = MINIS.duplicate(); kinds.shuffle()
 		var mates: Array = g.players.filter(func(o): return o.team == t)
@@ -106,7 +110,7 @@ static func _start_minis(g: Dictionary, ev: Array) -> void:
 
 
 static func _end_minis(g: Dictionary, ev: Array) -> void:
-	g.s.pause = 0.0; g.s.next = INF if int(g.level) == 1 else g.s.pulled + randf_range(10.0, 16.0)
+	g.s.pause = 0.0; g.s.next = INF if g.first or int(g.level) == 1 else g.s.pulled + randf_range(10.0, 16.0)
 	for p in g.players:
 		if p.mini != "": _mini_done(g, p, false)
 		if p.won:
@@ -173,7 +177,8 @@ static func step(g: Dictionary, dt: float) -> Array:
 		p.stam = minf(1.0, p.stam + dt * (0.32 if p.brace else 0.07))
 		if p.bot: _bot(g, p, dt, ev)
 	var net: float = s.F[1] * (1.0 - _resist(g, 2)) - s.F[2] * (1.0 - _resist(g, 1))
-	s.rope = clampf(s.rope - net * 0.55 * dt, -WIN, WIN)
+	var far := WIN if s.stops else WIN - 0.3; s.rope = clampf(s.rope - net * 0.55 * dt, -far, far)
+	if not s.stops and absf(s.rope) > WIN / 2.0: s.next = minf(s.next, s.pulled + SOON)
 	s.tension = lerpf(s.tension, clampf((s.F[1] + s.F[2]) / (g.players.size() * 1.2), 0.0, 1.0), minf(1.0, dt * 4.0))
 	for t in [1, 2]: s.F[t] *= exp(-2.5 * dt)
 	return ev.filter(func(e): return e != "")

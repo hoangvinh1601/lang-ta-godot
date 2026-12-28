@@ -237,7 +237,7 @@ func yard_walk() -> void:
 
 func board(game: String, on: String, whole: bool) -> void:
 	await enter(game, "Đấu với máy", on); if on == "Bàn 3D": in_the_village(main.screen.board.cam, main.screen.board._corners.map(func(q): return main.screen.board.to_global(q)))
-	var tag := ("oaq" if game[0] == "Ô" else "ganh") + ("-3d" if on == "Bàn 3D" else "-giay"); await look(tag); var m = main.screen; var n := 0
+	var tag := ("oaq" if game[0] == "Ô" else "ganh") + ("-3d" if on == "Bàn 3D" else "-giay"); await look(tag); var m = main.screen; var n := 0; if tag == "ganh-3d": await by_sight(m)
 	while not m.g.over and n < (200 if whole else 1):
 		if on == "Bàn 3D": off_the_board()
 		if m.g.turn != 1 or m.board.busy() or (on == "Bàn 3D" and m.board._seen != m.g.move_no): # their move is in, but not yet on the board
@@ -251,6 +251,30 @@ func board(game: String, on: String, whole: bool) -> void:
 		await wait(0.1); if not check(m.g.move_no > no, "đi %s mà bàn không nhận" % move): break
 	if whole: check(m.g.over, "%d nước chưa hết ván" % n); await home(tag)
 	else: await press("‹")
+
+
+## The middle of a thing as it lies on the screen, from the shape that is drawn.
+func seen(cam: Camera3D, node: Node3D) -> Vector2:
+	var r := Rect2(); var on := false
+	for m: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false): for i in 8: var p := cam.unproject_position(m.global_transform * m.mesh.get_aabb().get_endpoint(i)); r = r.expand(p) if on else Rect2(p, Vector2.ZERO); on = true
+	return r.get_center()
+
+
+## Played by what is seen, on every row: the piece in your hand is under the pointer, near a spot it lies on that spot, and let go it is down there.
+func by_sight(m: Control) -> void:
+	var b: Node3D = m.board; name = "Cờ gánh nhìn mà đặt"
+	for row in 5:
+		var c := 1 if row % 2 else 2; var from := (row + 1) * 5 + c if row < 4 else 15 + c; var to := row * 5 + c; while m.g.turn != 1 or b.busy(): await process_frame
+		var B := []; B.resize(25); B.fill(0); for i in [from, 24 if row < 3 else 0]: B[i] = 1
+		for i in [4, 9] if row > 1 else [20, 15]: B[i] = 2
+		m.g.s = {"b": B, "moves": 0}; b._shown = {}; b._held = {}; await wait(0.1); var spot: Vector2 = seen(b.cam, b._pieces[from]); await touch(spot, true); await wait(0.1); if not check(not b._held.is_empty(), "hàng %d: không cầm được" % row): await touch(spot, false); continue
+		var at := func(i: int) -> Vector2: return b.cam.unproject_position(b.to_global(b._at(i) + Vector3(0, 0.03, 0)))
+		spot = at.call(to); var step: float = at.call(row * 5).distance_to(at.call(row * 5 + 1)); var off := at.call(24 if row < 3 else 0) as Vector2; await slide(off); await wait(0.4)
+		check(seen(b.cam, b._held.node).distance_to(off) < step * 0.1, "hàng %d: quân đang cầm cách con trỏ %.0f điểm, ô rộng %.0f" % [row, seen(b.cam, b._held.node).distance_to(off), step])
+		off = spot + Vector2(0.33, 0.12 if row % 2 else -0.15) * step; await slide(off); await wait(0.4); check(seen(b.cam, b._held.node).distance_to(spot) < step * 0.1, "hàng %d: con trỏ gần chấm mà quân nằm cách chấm %.0f điểm, ô rộng %.0f" % [row, seen(b.cam, b._held.node).distance_to(spot), step])
+		var no: int = m.g.move_no; await touch(off, false); await wait(0.1); check(m.g.move_no > no and m.g.last.move.to == to, "hàng %d: thả ở chấm đang sáng mà quân không xuống" % row)
+	while m.g.turn != 1 or b.busy(): await process_frame
+	m.g.s = Ganh.initial(); b._shown = {}; await wait(0.1); name = "Cờ gánh"
 
 
 func on_paper(b: Control, game: String, m: Dictionary) -> void:
@@ -355,7 +379,7 @@ func action(game: String, whole: bool) -> void:
 		match tag:
 			"nem-con" when s.ball.is_empty() and y.Action.current(y.g).id == "me" and y._power > 0.52 and y._power < 0.57: await press("Ném!")
 			"nhay-day" when y.Action.jump_now(y.g) and not s.air.get("me", 0.0) > 0 and not s.out.get("me", false): await press("Nhảy!")
-	check(y.g.over, "chưa hết ván"); await home(tag)
+	check(y.g.over, "chưa hết ván"); await drum((y.pull_btn if tag == "keo-co" else y.button).get_global_rect().get_center()); await home(tag)
 	if tag == "keo-co": # the next one has a mini game in it, and the way back to the simple match
 		await enter(game, "Đấu đội"); check(button("Ván tập") != null, "ván sau không có nút Ván tập"); await press("Bắt đầu"); y = main.screen.yard; var most := 60 * 40
 		while not y.panel.visible and most > 0: most -= 1; await on_beat(y)
@@ -363,18 +387,28 @@ func action(game: String, whole: bool) -> void:
 		await press("‹")
 
 
+## A finger that was pressing goes on for five seconds: the result stands there and nothing has been answered.
+func drum(at: Vector2) -> void:
+	var s = main.screen; for k in 12: await wait(0.4); await tap(at)
+	check(main.screen == s and s._result != null and s._result.visible, "bấm tiếp theo đà thì mất bảng kết quả")
+
+
 ## Presses once a beat, the few frames late that a finger takes: that wins every first match. (Later still wins 98 of 100: run_tests.gd counts those.)
 var _beat := -1
 func on_beat(y: Node3D) -> void: var b: float = y.g.s.beat; await process_frame; if floori(b) != _beat and fposmod(b, 1.0) < 0.1 and not y.pull_btn.disabled: _beat = floori(b); await press("Kéo!")
 
 
-## Somebody's first match: nothing but the beat, it waits for them, hammering is told off, and pulling a little late wins it.
+## Somebody's first match: the beat and one mini game, it waits for them, hammering is told off, and pulling a little late wins it.
 func first_pull(y: Node3D) -> void:
 	check(y.g.first and not y.brace_btn.visible and not y.breath.visible, "ván đầu đã có Ghì hay hơi sức"); await wait(4.0); check(y.g.s.pulled == 0.0, "chưa bấm trúng nhịp nào mà trận đã chạy")
 	for k in 9: await press("Kéo!"); await wait(0.1)
 	check("nhịp" in main.screen.hint.text or "sớm" in main.screen.hint.text or "trễ" in main.screen.hint.text, "bấm loạn mà không có lời: " + main.screen.hint.text); var t := 0
-	while not y.g.over and t < 60 * 90: t += 1; await on_beat(y)
-	check(y.g.winner == 1, "ván đầu bấm theo nhịp mà không thắng")
+	var minis := 0; var soon := false
+	while not y.g.over and t < 60 * 90:
+		t += 1; soon = soon or main.screen.note.visible and "Mini game sau" in main.screen.note.text
+		if y.panel.visible: minis += 1; await look("keo-co-van-dau"); await follow_hand(y)
+		else: await on_beat(y)
+	check(y.g.winner == 1, "ván đầu bấm theo nhịp mà không thắng"); check(minis == 1 and soon, "ván đầu có %d mini game, báo trước: %s" % [minis, soon])
 
 
 ## The lines at the top say that nobody pulls while the mini games are open.
@@ -393,7 +427,7 @@ func mini_game(y: Node3D, kind: String) -> void:
 
 ## Does what the showing hand does, and that is enough to win.
 func follow_hand(y: Node3D) -> void:
-	var p = y.panel; var kind: String = p.m.kind; var t := 0
+	var p = y.panel; var kind: String = p.m.kind; var t := 0; while p._early(): await process_frame # the last pulls are not its answer
 	while not p.m.done and t < 400:
 		t += 1; var on: Transform2D = p._table.get_global_transform()
 		if kind == "nut":

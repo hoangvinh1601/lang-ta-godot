@@ -25,7 +25,7 @@ signal strolling # loose or about has changed: the screen shows other buttons
 var game := ""
 var per_side := 1
 var level := 1
-var first := false # your first match of this game: only its main thing
+var first := false # your first match of this game: the easy one
 var village: Node3D # village_view.gd: it goes on round the game
 var prefs: Node:
 	get: return village.prefs
@@ -194,7 +194,7 @@ func buttons() -> VBoxContainer:
 func show_card() -> void:
 	low.visible = false
 	for i in 2: await get_tree().process_frame
-	_card = HowTo.card(hud, game, func(): started = true, first, level, ["Ván tập: chỉ bấm nhịp", hud.practice.emit] if game == "keo-co" and not first else []); _card.tree_exited.connect(func(): low.visible = true)
+	_card = HowTo.card(hud, game, func(): started = true, first, level, ["Ván tập", hud.practice.emit] if game == "keo-co" and not first else []); _card.tree_exited.connect(func(): low.visible = true)
 
 
 ## The space bar on the how-to card; false once the game runs.

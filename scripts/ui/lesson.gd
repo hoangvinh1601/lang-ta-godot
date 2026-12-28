@@ -17,7 +17,7 @@ const STEPS := {
 		["Mỗi lượt bạn đi một quân sang điểm trống ngay bên cạnh, theo đường kẻ (có cả đường chéo). Chạm vào quân, rồi chạm điểm vàng.", null, 22],
 		["Gánh: đi vào đúng giữa hai quân đối thủ nằm thẳng hàng, hai quân đó đổi thành quân của bạn.", [[2, 1, 2], [2, 3, 2], [3, 2, 1], [4, 2, 1], [0, 2, 2]], {"from": 17, "to": 12}],
 		["Vây (chẹt): quân đối thủ bị bao kín, không còn đường đi, cũng đổi thành quân của bạn.", [[0, 0, 2], [0, 1, 1], [1, 0, 1], [2, 2, 1], [4, 4, 2]], {"from": 12, "to": 6}],
-		["Đối thủ hết quân là bạn thắng. Sau 200 nước mà chưa ai hết quân thì bên nhiều quân hơn thắng.", [[1, 1, 1], [2, 2, 1], [3, 3, 1], [0, 4, 1]], null],
+		["Đối thủ hết quân là bạn thắng. Sau 100 nước mà chưa ai hết quân thì bên nhiều quân hơn thắng.", [[1, 1, 1], [2, 2, 1], [3, 3, 1], [0, 4, 1]], null],
 	],
 	"o-an-quan": [
 		["Bàn có 10 ô dân, mỗi ô 5 viên sỏi, và 2 ô quan ở hai đầu, mỗi ô một hòn đá quan (đáng 10 điểm). Hàng dưới là của bạn.", null, null],

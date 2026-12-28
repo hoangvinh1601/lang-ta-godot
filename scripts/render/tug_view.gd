@@ -1,7 +1,7 @@
 extends "res://scripts/render/yard.gd"
 ## The Kéo co yard: a sagging straw rope that tightens as both sides heave, villagers leaning back, and a bar with a dot that runs
-## into the green in time with the "Dô ta" beat, when you press. Only what this match is made of is there to see (games/tug.gd):
-## breath, Ghì (dig in) and the mini game cards come later.
+## into the green in time with the "Dô ta" beat, when you press; praise, and what a mini game won you, right over that bar, where your eyes are.
+## Only what this match is made of is there to see: breath and Ghì (dig in) come later (games/tug.gd).
 
 const Tug := preload("res://scripts/games/tug.gd")
 const MiniPanel := preload("res://scripts/render/minis_panel.gd")
@@ -49,8 +49,7 @@ func _hud() -> void:
 	brace_btn.button_up.connect(func(): Action.act(g, me, {"brace": false}))
 	pull_btn = Style.button(HowTo.BUTTON[game], func(): pass, true); pull_btn.button_down.connect(_pull); pull_btn.custom_minimum_size = Vector2(190, 76); pull_btn.add_theme_font_size_override("font_size", 26); row.add_child(pull_btn) # as the finger comes down: on the beat, not when it lets go
 	breath.visible = Tug.has_breath(g); brace_btn.visible = Tug.has_breath(g)
-	pop = Label.new(); pop.add_theme_font_size_override("font_size", 34); pop.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; pop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pop.add_theme_color_override("font_outline_color", Color.WHITE); pop.add_theme_constant_override("outline_size", 10); Style.pin(pop, hud, Control.PRESET_CENTER)
+	pop = Style.chip("", 26); lane.add_child(pop); pop.resized.connect(func(): pop.position = Vector2((lane.size.x - pop.size.x) / 2.0, -pop.size.y - 8.0))
 	panel = MiniPanel.new(); panel.visible = false; hud.add_child(panel)
 	show_card()
 
@@ -76,7 +75,8 @@ func _green() -> bool: var ph := fposmod(g.s.beat, 1.0); return minf(ph, 1.0 - p
 
 
 func _draw_lane() -> void:
-	var w := lane.size.x; var h := lane.size.y; var B := Tug.beat_of(g); lane.draw_style_box(Style._bar(Color("#fffdf5"), 3), Rect2(0, 0, w, h))
+	var w := lane.size.x; var h := lane.size.y; var B := Tug.beat_of(g); if _strong(): lane.draw_style_box(Style._bar(Color("#ffc21a")), Rect2(-7, -7, w + 14, h + 14))
+	lane.draw_style_box(Style._bar(Color("#fffdf5"), 3), Rect2(0, 0, w, h))
 	for z in [[B.good, Color("#9be07f")], [B.best, Color("#3fae4f")]]: lane.draw_rect(Rect2(w * (0.5 - z[0]), 3, w * z[0] * 2.0, h - 6), z[1])
 	if not is_nan(_mark): lane.draw_rect(Rect2(clampf(0.5 + _mark, 0.01, 0.99) * w - 3, 3, 6, h - 6), Color("#14521f") if _good else Color("#eb4b3d"))
 	var at := Vector2(clampf(fposmod(g.s.beat + 0.5, 1.0) * w, 14, w - 14), h / 2.0); lane.draw_circle(at, 13, Style.INK); lane.draw_circle(at, 10, Color.WHITE if _green() else Color("#ff8f1f"))
@@ -98,6 +98,9 @@ func _pull() -> void:
 	if was > 0 and g.s.ready <= 0: _go()
 
 
+func _strong() -> bool: return me.buff > 0.0 and not Tug.paused(g) and not g.over ## what the mini game won you: golden for as long as it lasts
+
+
 func _go() -> void: _say("Dô ta! Kéo!", Color("#eb4b3d"))
 
 
@@ -105,8 +108,8 @@ func _sfx(k: String, v: float) -> void:
 	if prefs: prefs.sfx(k, v)
 
 
-func _say(t: String, c: Color) -> void:
-	pop.text = t; pop.add_theme_color_override("font_color", c); _pop_t = 0.8
+func _say(t: String, c: Color, seconds := 0.8) -> void:
+	pop.text = t; pop.reset_size(); pop.add_theme_color_override("font_color", c); _pop_t = seconds
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -121,7 +124,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 
 func _open_mini(kind: String) -> void:
 	var old := panel; panel = MiniPanel.new(); old.get_parent().add_child(panel); old.queue_free()
-	panel.sound = _sfx; panel.start(kind, level); panel.finished.connect(_mini_done); panel.touched.connect(func(): Action.act(g, me, {"go": true})); _sfx("page", 0.6)
+	panel.sound = _sfx; panel.start(kind, 1 if first else level); panel.finished.connect(_mini_done); panel.touched.connect(func(): Action.act(g, me, {"go": true})); _sfx("page", 0.6)
 	for i in 2: await get_tree().process_frame # until its lines have found their width the card is no size to go by
 	if panel.visible: _busy_hands(true)
 
@@ -141,7 +144,7 @@ func _mini_done(ok: bool) -> void:
 func furthest(c: Node3D) -> Transform3D: return Transform3D(Basis.from_euler(Vector3(-0.12 - g.s.tension * 0.4 - SLIP, c.rotation.y, 0)), c.position)
 
 
-var _fell := 0.0
+var _fell := 0.0; var _soon := 0
 func _process(dt: float) -> void:
 	round_it(dt); var was: int = g.s.ready
 	for e in (Action.step(g, dt) if started else []):
@@ -159,6 +162,8 @@ func _process(dt: float) -> void:
 			hud.say(("Bạn cùng đội" if p.team == 1 else "Đội kia") + " thắng mini game: " + Tug.BOOST[p.role], 2.5)
 		elif e == "beat" and me.mini == "": _sfx("drum", 0.35)
 	if was > 0 and g.s.ready <= 0: _go()
+	var soon := Tug.soon(g.s) if started and not g.over else 0
+	if soon != _soon: _soon = soon; if soon: hud.say("Mini game sau %d giây: làm xong thì đội bạn thêm sức" % soon, INF); _sfx("drum", 0.6)
 	var s: Dictionary = g.s; var ten: float = s.tension
 	# people: leaning back harder as the rope tightens; digging in crouches, a slip sits you down
 	var side := {1: 0, 2: 0}; var hands := {}; if g.over: _fell = minf(1.0, _fell + dt * 1.6)
@@ -183,10 +188,11 @@ func _process(dt: float) -> void:
 	var mid: float = s.rope; var mv := clampf((mid - a) / maxf(0.01, b - a), 0.0, 1.0)
 	ribbon.position = Vector3(mid, lerpf(0.76 - sag * 4.0 * mv * (1.0 - mv) - 0.25, 0.1, fall), 0); ribbon.rotation.z = fall * 1.5
 	aim(Vector3(0, 4.2, 10.5), Vector3(0, 1, 0)); _shake = maxf(0.0, _shake - dt); if not about: cam.h_offset += randf_range(-0.04, 0.04) * _shake * 4.0
-	_pop_t -= dt; pop.modulate.a = clampf(_pop_t / 0.3, 0.0, 1.0)
+	_pop_t -= dt; if _strong() and _pop_t <= 0.0: _say("Đang được thêm sức: %d giây" % ceili(me.buff), Color("#8a5a00"), 0.3)
+	pop.modulate.a = clampf(_pop_t / 0.3, 0.0, 1.0)
 	var hold := Tug.paused(g)
 	pull_btn.disabled = hold or me.slip > 0; brace_btn.disabled = hold
-	pull_btn.text = "Đang giữ dây" if hold else "Trượt chân…" if me.slip > 0 else "Đang ghì" if me.brace else HowTo.BUTTON[game]; pull_btn.modulate = Color("#b6ff8f") if _green() and not me.brace else Color.WHITE
+	pull_btn.text = "Đang giữ dây" if hold else "Trượt chân…" if me.slip > 0 else "Đang ghì" if me.brace else HowTo.BUTTON[game]; pull_btn.modulate = Color("#b6ff8f") if _green() and not me.brace else Style.SUN if _strong() else Color.WHITE
 	for c in [meter, lane, breath]: c.queue_redraw()
 	if not g.over:
 		_guide_t -= dt; hud.hint.visible = not hold and started
@@ -194,5 +200,4 @@ func _process(dt: float) -> void:
 		hud.hint.text = _guide if _guide_t > 0.0 else plain
 		hud.status.text = ("Mini game còn %ds" % maxi(0, ceili(s.pause)) if me.go else "Mini game") if hold else "Sắp vào trận" if s.ready > 0 else "Còn %ds" % ceili(Tug.left(g))
 	elif just_ended():
-		panel.visible = false; meter.visible = false
-		_say("Đội bạn thắng!" if g.winner == 1 else "Đội kia thắng" if g.winner == 2 else "Hòa", Color("#3fae4f") if g.winner == 1 else Color("#eb4b3d"))
+		panel.visible = false; meter.visible = false; hud.say("Đội bạn thắng!" if g.winner == 1 else "Đội kia thắng" if g.winner == 2 else "Hòa")

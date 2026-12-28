@@ -20,9 +20,10 @@ func before() -> void: yard.players()
 
 func _ready() -> void:
 	open_hud(); add_child(yard); move_child(yard, 0); walk_about(yard, false); yard.strolling.connect(func(): hint.text = tip(HowTo.HINT[yard.game]); hint.visible = not yard.g.over)
-	yard.done.connect(func(): over(yard.g, yard.g.winner == 1, _players()))
+	yard.done.connect(func(): over(yard.g, yard.g.winner == 1, _players(), "" if yard.game == "keo-co" and _config.teamSize == 1 else "điểm"))
 
 
+func thumb() -> bool: return true
 func ended() -> void: yard.low.visible = false
 
 

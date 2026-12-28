@@ -85,10 +85,10 @@ static func swing(on: Control, k: float, zone: Array) -> void:
 
 ## Puts c at an edge, a corner or the middle of parent, a little in, and lets it grow away from there. The one way to do it:
 ## an offset set by hand means one place before the control joins the screen and another after (the stick was off the screen so).
-## preset: a Control.LayoutPreset, or a function that says which one for the window as it is just now: a phone may be turned.
-static func pin(c: Control, parent: Node, preset: Variant, margin := 12) -> Control:
+## preset: a Control.LayoutPreset, or a function that says which one for the window as it is just now: a phone may be turned. So may margin be.
+static func pin(c: Control, parent: Node, preset: Variant, margin: Variant = 12) -> Control:
 	var place := func():
-		c.set_anchors_and_offsets_preset(preset.call() if preset is Callable else preset, Control.PRESET_MODE_MINSIZE, margin)
+		c.set_anchors_and_offsets_preset(preset.call() if preset is Callable else preset, Control.PRESET_MODE_MINSIZE, margin.call() if margin is Callable else margin)
 		c.grow_horizontal = _away(c.anchor_left, c.anchor_right); c.grow_vertical = _away(c.anchor_top, c.anchor_bottom)
 	if c.get_parent() == null: parent.add_child(c)
 	place.call(); c.minimum_size_changed.connect(place, CONNECT_DEFERRED) # it may get smaller too

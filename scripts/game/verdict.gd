@@ -12,7 +12,7 @@ static func of(s: Dictionary) -> String:
 	match s.get("game", ""):
 		"keo-co":
 			var m := absf(S.rope)
-			return (("Dải đỏ qua vạch %d m về phía %s." % [int(Tug.WIN), who]) if m >= Tug.WIN - 0.001 else "Hết giờ, dây lệch %s m về phía %s." % [("%.1f" % m).replace(".", ","), who] if W else "Hết giờ, dây còn ở giữa.") + " Mỗi nhịp trúng ô xanh 1 điểm%s." % (", mini game 3 điểm" if s.get("players", []).any(func(p): return p.get("last", "") != "") else "")
+			return (("Dải đỏ qua vạch %d m về phía %s." % [int(Tug.WIN), who]) if m >= Tug.WIN - 0.001 else "Hết giờ, dây lệch %s m về phía %s." % [("%.1f" % m).replace(".", ","), who] if W else "Hết giờ, dây còn ở giữa.") + (" Mỗi nhịp trúng ô xanh 1 điểm, mini game 3 điểm." if s.get("players", []).size() > 2 else "")
 		"nem-con": return "Ném trúng vòng: %s." % _both(func(t): return S.throws.filter(func(x): return x.team == t and x.hit).size())
 		"nhay-day":
 			var left := func(t: int) -> int: return s.players.filter(func(p): return int(p.team) == t and not S.out.has(p.id)).size()

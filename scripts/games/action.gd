@@ -6,6 +6,8 @@ extends RefCounted
 const Tug := preload("res://scripts/games/tug.gd")
 const SECONDS := 60.0 # Nhảy dây; Kéo co keeps its own time (tug.gd), Ném còn ends with the last throw
 const JUMP := 0.55 # seconds in the air, for the rules and for the picture
+const LIVES := 3 # Nhảy dây at Dễ, for people: trips until you are out
+const SOFT := 0.12 # and how many seconds after landing the rope still lets you off
 const THROWS := 3
 const D := 7.0 # the còn pole is 7 m away
 const H := 6.0 # and the ring 6 m up
@@ -13,7 +15,7 @@ const FLIGHT := 1.1 # seconds to the ring; the throw counts when it gets there, 
 const HIT := 0.9 # the paper inside the ring is big: powers 0.47-0.62 go through
 
 
-static func create(game: String, per_side: int, level: int, first := false) -> Dictionary: # first: your first match of this game, only its main thing (kéo co)
+static func create(game: String, per_side: int, level: int, first := false) -> Dictionary: # first: your first match of this game, the easy one (kéo co)
 	var players := []
 	for t in [1, 2]:
 		for i in per_side:
@@ -23,7 +25,7 @@ static func create(game: String, per_side: int, level: int, first := false) -> D
 	match game:
 		"keo-co": s = {"rope": 0.0}
 		"nem-con": s = {"turn": 0, "throws": [], "ball": {}}
-		"nhay-day": s = {"phase": -0.7, "period": 2.0, "jumps": 0, "air": {}, "out": {}, "tried": {}, "went": {}} # a calm start, and the first sweep is only to watch
+		"nhay-day": s = {"phase": -0.7, "period": 2.0, "jumps": 0, "air": {}, "out": {}, "tried": {}, "went": {}, "trips": {}} # a calm start, and the first sweep is only to watch
 	var g := {"game": game, "level": level, "first": first, "players": players, "s": s, "time": 0.0, "over": false, "winner": 0, "wait": 0.0}
 	if game == "keo-co": Tug.setup(g)
 	return g
@@ -77,7 +79,7 @@ static func _bot(g: Dictionary, p: Dictionary, dt: float) -> void:
 			if randf() < (0.985 if g.level == 2 else 0.95): act(g, p, {"tap": true})
 
 
-## Advance the game; returns events like "out:<id>:early", "throw:<id>:high".
+## Advance the game; returns events like "out:<id>:early", "trip:<id>:late:<lives left>", "throw:<id>:high".
 static func step(g: Dictionary, dt: float) -> Array:
 	var ev := []
 	if g.over: return ev
@@ -108,8 +110,10 @@ static func step(g: Dictionary, dt: float) -> Array:
 				s.jumps += 1; s.period = maxf(1.1, s.period * 0.985) # speeds up gently, never faster than 1.1 s
 				for p in g.players:
 					if s.out.get(p.id, false): continue
-					if float(s.air.get(p.id, 0.0)) > 0: p.points += 1
-					else: s.out[p.id] = true; ev.append("out:%s:%s" % [p.id, "early" if s.phase - s.went.get(p.id, -9.0) < 0.7 else "late"])
+					var easy: bool = int(g.level) == 1 and not p.bot; var trips: int = s.trips.get(p.id, 0) + 1; var when := "early" if s.phase - s.went.get(p.id, -9.0) < 0.7 else "late"
+					if float(s.air.get(p.id, 0.0)) > (-SOFT if easy else 0.0): p.points += 1
+					elif easy and trips < LIVES: s.trips[p.id] = trips; ev.append("trip:%s:%s:%d" % [p.id, when, LIVES - trips])
+					else: s.out[p.id] = true; ev.append("out:%s:%s" % [p.id, when])
 			var alive := func(t): return g.players.any(func(p): return p.team == t and not s.out.get(p.id, false))
 			if not alive.call(1) or not alive.call(2): w = 1 if alive.call(1) else (2 if alive.call(2) else -1)
 	if w != 0:

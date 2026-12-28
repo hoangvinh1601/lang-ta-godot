@@ -1,7 +1,7 @@
 extends "res://scripts/render/yard.gd"
 ## Cờ gánh and Ô ăn quan on a low wooden bed in a yard, played with your hand, as the web build's board3d.js.
-## Cờ gánh: take a piece and put it on a yellow spot, by two presses or by carrying it there; captured pieces turn over to the
-## other side's colour. Ô ăn quan: press a square, then one of the two arrows; the hand sows by itself, yours and theirs alike.
+## Cờ gánh: take a piece and put it on a yellow spot, by two presses or by carrying it there: it is right under the pointer, and near a
+## yellow spot that spot lights up and the piece lies over it (_lit). Captured pieces turn over to the other side's colour. Ô ăn quan: press a square, then one of the two arrows; the hand sows by itself, yours and theirs alike.
 ## Whatever you press, something happens on the board or a line beside it says why not (tell). The villager across the table plays
 ## the same way. The same use as flat_board.gd: show_state(g, team, dt), busy(), shown(), moved(move); saying(): the line at the top.
 
@@ -19,7 +19,7 @@ signal moved(move: Dictionary)
 
 var mine: Hand
 var theirs: Hand
-var point := Vector3.ZERO # where your finger or mouse is on the board
+var point := Vector3.ZERO # where your finger or mouse is on the board, reckoned at the height where what stands there looks to be (_eye_level): on the bare board behind it is already the next row
 var pointing := false
 var _across: Node3D; var _bones: Skeleton3D
 var _shown := {}          # the board as it lies there now; it runs behind the rules while hands are moving
@@ -111,7 +111,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		for d in [-1, 1]: if _way_at(d).turn == (0.0 if e.keycode == KEY_RIGHT else PI): _by_key = true; _sow(d); return
 	if not (e is InputEventMouse): return # a finger comes as the mouse too
 	var from := to_local(cam.project_ray_origin(e.position)); var way := cam.project_ray_normal(e.position)
-	if way.y < -0.01: point = from + way * ((TOP - from.y) / way.y); pointing = true
+	if way.y < -0.01: point = from + way * ((TOP + _eye_level() - from.y) / way.y); pointing = true
 	if not (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT) or g.is_empty() or g.over: return
 	if e.pressed:
 		hud.tell("")
@@ -129,7 +129,7 @@ func keys_taken() -> bool:
 	_by_key = _by_key and (Input.is_physical_key_pressed(KEY_LEFT) or Input.is_physical_key_pressed(KEY_RIGHT)); return _by_key or _pit_on >= 0
 
 
-func _my_turn() -> bool: return not about and not g.is_empty() and not g.over and g.turn == 1 and g.move_no == _seen and not busy()
+func _my_turn() -> bool: return not about and not g.is_empty() and not g.over and g.turn == 1 and not busy()
 
 
 func show_state(state: Dictionary, _team: int, dt: float) -> void:
@@ -154,16 +154,22 @@ func _their_arm() -> void:
 	theirs.reach(_bones.global_transform * _bones.get_bone_global_pose(_bones.find_bone(use)).origin)
 
 
-## Your fingertips are where you point, or your hand waits beside the board. up: the height of the hand, low: of what is in it, which
-## stands on the line from your eye to the spot you point at, so on the screen it is on it.
-func _my_hand(up: float, low: float, grip: float, dt: float) -> void:
-	if not pointing and _held: point = _at(_held.from) # it waits over its place
-	if pointing or _held: var q := point.lerp(cam.position, low / maxf(1.0, cam.position.y - TOP)); mine.steer(Vector3(q.x, TOP + up, q.z + TIPS), grip, dt, 20.0)
-	else: mine.steer(mine.rest, grip, dt)
+func _eye_level() -> float: return 0.12 if oaq else 0.16
+
+
+## The point so high over the board on the line from your eye to where you point: on the screen it lies under the pointer.
+func _sight(up: float) -> Vector3:
+	var eye := to_local(cam.get_camera_transform().origin); return point.lerp(eye, (TOP + up - point.y) / maxf(0.1, eye.y - point.y))
+
+
+## Your fingertips are where you point; the hand waits beside the board while there is nothing for it to do, out of the way of what you look at.
+func _my_hand(ready: bool, up: float, dt: float) -> void:
+	if ready and pointing: mine.steer(_sight(up) + Vector3(0, 0, TIPS), 0.0, dt, 20.0)
+	else: mine.steer(mine.rest, 0.0, dt)
 
 
 func shown() -> Dictionary: return _shown
-func busy() -> bool: return not _steps.is_empty() if oaq else not _go.is_empty()
+func busy() -> bool: return not (_steps if oaq else _go).is_empty() or not g.is_empty() and g.move_no > _seen # or there is a move still to show
 
 
 func _skip() -> void: _fast = 3.0
@@ -177,7 +183,9 @@ func _lay() -> void:
 
 # ---------- Cờ gánh ----------
 var _pieces := {}   # point -> what stands on it
-var _held := {}     # {from, node}: the piece in your hand
+var _held := {}     # the piece in your hand: {from, node, fresh: the press that took it is still on, away: it has left its place, over: the point it leans to, k: by how much}
+var _nudge := 0.0   # the spots jump: you let go of it elsewhere
+const MID := 0.08   # from a piece's foot to what looks like its middle, seen from above
 var _go := {}       # a move being shown: {t, from, to, node, turned, after, foe}
 
 
@@ -196,7 +204,6 @@ func _ganh_board() -> void:
 	var line := BoxMesh.new(); line.size = Vector3(0.12, 0.05, 1.0); _marks["dot"] = [_ring(20, 0.0), 0, []]; _marks["link"] = [line, 0, []]
 
 
-func _dot(at: Vector3) -> void: _mark(at, YELLOW, 0.3, "dot", 0.11)
 func _link(a: Vector3, b: Vector3) -> void: _mark((a + b) / 2.0, RED, 1.0, "link", 0.13); var M: Array = _marks.link; M[2][M[1] - 1].basis = Basis.looking_at(b - a) * Basis.from_scale(Vector3(1, 1, a.distance_to(b)))
 
 
@@ -225,14 +232,20 @@ func _ganh_lay() -> void:
 	for i in 25: if _shown.b[i]: _pieces[i] = _piece(_shown.b[i]); _pieces[i].position = _at(i)
 
 
-## The point nearest to a place: half way to the next on the slant, so each spot on the board belongs to one point; -1: off the board.
-func _nearest(p: Vector3) -> int:
-	var best := -1; var least := STEP * 0.72
-	for i in 25: var d := Vector2(p.x - _at(i).x, p.z - _at(i).z).length(); if d < least: least = d; best = i
+## The point nearest to a place, half a step from it or a little more; -1: none is.
+func _nearest(p: Vector3, among: Array = range(25)) -> int:
+	var best := -1; var least := STEP * 0.75
+	for i: int in among: var d := Vector2(p.x - _at(i).x, p.z - _at(i).z).length(); if d < least: least = d; best = i
 	return best
 
 
 func _ways(i: int) -> Array: return Ganh.neighbours(i).map(func(n): return n.to).filter(func(to): return _shown.b[to] == 0)
+
+
+## The yellow spot that is lit: it is drawn so, and letting go puts the piece there. Nearer to a piece than to the spot, it is not the spot you mean.
+func _lit() -> int:
+	if _held.is_empty() or not pointing: return -1
+	var i := _nearest(point); return -1 if i >= 0 and _shown.b[i] else _nearest(point, _ways(_held.from))
 
 
 func _ganh_press() -> void:
@@ -245,22 +258,21 @@ func _ganh_press() -> void:
 
 func _take(i: int) -> void:
 	if _ways(i).is_empty(): tell("Quân này hết đường, chọn quân khác", _at(i))
-	else: _held = {"from": i, "node": _pieces[i], "fresh": _down} # fresh: the press that took it is still on
+	else: _held = {"from": i, "node": _pieces[i], "fresh": _down, "away": false, "over": _at(i), "k": 1.0}
 
 
 func _put_back() -> void: _held.node.position = _at(_held.from); _held = {}
 
 
-## The piece stays in your hand until it is down, wherever you let go.
+## Down on the spot that is lit; with none lit it stays in your hand and nothing is played.
 func _ganh_release() -> void:
 	if _held.is_empty(): return
-	var from: int = _held.from; var to := _nearest(point); var fresh: bool = _held.fresh; _held.fresh = false
-	if to == from:
-		if not fresh: _put_back() # the first press only takes it; press it again to put it back
-	elif to < 0: tell("Thả vào một chấm vàng nha", point)
-	elif to in _ways(from): _held.node.position = _at(to); _pieces.erase(from); _pieces[to] = _held.node; _shown.b[to] = 1; _shown.b[from] = 0; _held = {}; _by_hand += 1; moved.emit({"from": from, "to": to}) # it is down; the rules then turn the captured ones
-	elif _shown.b[to] == 1 and not fresh: _put_back(); _take(to)
-	else: tell("Điểm này có quân rồi" if _shown.b[to] else "Chỉ đi một bước theo đường kẻ, tới chấm vàng", _at(to))
+	var from: int = _held.from; var i := _nearest(point); var to := _lit(); var fresh: bool = _held.fresh; _held.fresh = false
+	if to >= 0: _held.node.position = _at(to); _pieces.erase(from); _pieces[to] = _held.node; _shown.b[to] = 1; _shown.b[from] = 0; _held = {}; _by_hand += 1; moved.emit({"from": from, "to": to}) # it is down; the rules then turn the captured ones
+	elif i == from:
+		if not fresh or _held.away: _put_back() # the first press only takes it; press it again, or bring it back, to put it down there
+	elif i >= 0 and _shown.b[i] == 1 and not fresh: _put_back(); _take(i)
+	else: _nudge = 1.0; tell("Thả vào một chấm vàng nha" if i < 0 else "Điểm này có quân rồi" if _shown.b[i] else "Chỉ đi một bước theo đường kẻ, tới chấm vàng", point)
 
 
 func _ganh_step(dt: float) -> void:
@@ -271,11 +283,16 @@ func _ganh_step(dt: float) -> void:
 		var turned := Folk.turned(g.last.before, after); var how := "Gánh" if turned.any(func(i): return turned.has(2 * m.to - i) and Ganh.neighbours(m.to).any(func(n): return n.to == i)) else "Vây"
 		_go = {"t": 0.9 if done else 0.0, "from": _at(m.from), "to": _at(m.to), "node": _pieces[m.to if done else m.from], "turned": turned, "after": after, "foe": not done, "words": "%s! Lật %d quân" % [how, turned.size()] if turned else ""}
 		_last = "" if g.last.team == 1 or not turned else "Máy %s mất %d quân. " % [how.to_lower(), turned.size()]
-	_my_hand(1.05 if _held else 1.2, 0.3 if _held else 0.7, 1.0 if _held else 0.0, dt)
-	if _held:
-		_held.node.position = Vector3(mine.position.x, TOP + 0.35, mine.position.z - TIPS)
-		for to in _ways(_held.from): _mark(_at(to), Color("#ffb300"), 0.52); _dot(_at(to))
-	elif _my_turn(): for i in 25: if _shown.b[i] == 1 and _ways(i): _mark(_at(i), WHITE, 0.72 + sin(_t * 4.0) * 0.03)
+	var at := _nearest(point) if pointing else -1; var to := _lit(); _nudge = maxf(0.0, _nudge - dt * 1.6)
+	if _held: # carried: under the pointer, or leaning over to the spot that is lit; a finger has left the glass: it waits over its own place
+		_held.away = _held.away or pointing and at != _held.from
+		if to >= 0 or not pointing: _held.over = _at(to if to >= 0 else _held.from)
+		_held.k = lerpf(_held.k, float(to >= 0 or not pointing), minf(1.0, dt * 18.0)); var p := _sight(0.7).lerp(_held.over + Vector3(0, 0.14, 0), _held.k); p.y -= MID; _held.node.position = p
+		mine.steer(p + Vector3(0.45, 0.5, 0.1 + TIPS), 1.0, dt, 40.0)
+		for i in _ways(_held.from): var k := 1.35 if i == to else 1.0 + _nudge * 0.35 * absf(sin(_nudge * 9.0)); _mark(_at(i), Color("#ffb300"), 0.6 * k); _mark(_at(i), Color("#fff176") if i == to else YELLOW, 0.34 * k, "dot", 0.11)
+	else:
+		_my_hand(_my_turn(), 0.7, dt)
+		if _my_turn(): for i in 25: if _shown.b[i] == 1 and _ways(i): _mark(_at(i), WHITE, 0.84 if i == at else 0.72 + sin(_t * 4.0) * 0.03)
 	if _go.is_empty(): theirs.steer(theirs.rest, 0.0, dt); return
 	_go.t += dt * _fast
 	if _go.foe: # reach (half a second), carry, let go
@@ -420,7 +437,7 @@ func _oaq_step(dt: float) -> void:
 				if _gain: tell("%s ăn được %d!" % ["Bạn" if yours else "Máy", _gain], p)
 				_last = "" if yours else "Máy ăn %d. " % _gain if _gain else "Máy chưa ăn được. "
 	if hand != theirs: theirs.steer(theirs.rest, 0.0, dt)
-	if hand != mine: _my_hand(1.0, 0.5, 0.0, dt)
+	if hand != mine: _my_hand(_my_turn() and _pit_on < 0, 0.5, dt)
 	if _pit_on >= 0 and (not _my_turn() or not _full(_pit_on)): _pit_on = -1
 	if _my_turn(): for i in Oaq.PITS[1]: if _full(i): _mark(_pit(i), YELLOW if i == _pit_on else WHITE, 0.95)
 	for d in WAYS:

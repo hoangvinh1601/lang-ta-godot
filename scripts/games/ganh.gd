@@ -4,7 +4,7 @@ extends RefCounted
 ## "Vây": an enemy group with nowhere to move turns too. Lose every piece and you lose.
 
 const SIZE := 5
-const MAX_MOVES := 200
+const MAX_MOVES := 100 # 50 each, some five minutes
 
 
 static func neighbours(i: int) -> Array:
@@ -96,8 +96,9 @@ static func clone(g: Dictionary) -> Dictionary:
 
 
 static func ai_move(g: Dictionary, team: int, level := 1) -> Dictionary:
-	var best := -1e9; var move := {}
-	for m in legal(g, team):
+	var all := legal(g, team); var best := -1e9; var move := {}
+	if level == 1 and not all.is_empty() and randf() < 0.65: return all.pick_random() # Dễ sees a capture one time in three, or somebody new never wins (2 in 100)
+	for m in all:
 		var h := clone(g); apply(h, team, m)
 		var v := float(count(h, team) - count(h, 3 - team))
 		if level == 2 and winner(h) == 0:
@@ -106,7 +107,7 @@ static func ai_move(g: Dictionary, team: int, level := 1) -> Dictionary:
 				var k := clone(h); apply(k, 3 - team, r); worst = minf(worst, count(k, team) - count(k, 3 - team))
 			if worst < 1e9:
 				v = worst
-		v += randf() * (0.3 if level == 2 else 2.0)
+		v += randf() * 0.3
 		if v > best:
 			best = v; move = m
 	return move

@@ -1,6 +1,7 @@
 extends PanelContainer
 ## The card of one kéo co mini game (ghép ba, xếp gạch, thắt nút). A hand plays the right move over and over until you begin, and
-## again when you stand still; the clock waits for your first touch (touched). What does nothing says why. Emits finished(ok) once.
+## again when you stand still; the clock waits for your first touch (touched). What does nothing says why. Things are pressed one after the other or drawn
+## to where they go. It comes up where the beat was: that is where you are looking. Emits finished(ok) once.
 
 const Minis := preload("res://scripts/games/minis.gd")
 const Style := preload("res://scripts/render/style.gd")
@@ -25,6 +26,8 @@ var _sel := Vector2i(-1, -1)
 var _down := Vector2i(-1, -1)
 var _ghost := Vector2i(-1, -1)
 var _piece := -1
+var _carry := -1         # the piece a finger has gone down on, and carries up to the wall
+var _seen := 0.0         # for how long the card has been up
 var _idle := 9.0         # seconds since you last did something
 var _hand := 0.0
 var _show: Array = []    # what the hand presses, one after the other: rectangles on the table
@@ -36,14 +39,14 @@ var _boxes := {}
 
 func start(kind: String, level := 3) -> void:
 	m = Minis.create(kind, level); _icons = ITEMS.map(func(i): return load("res://assets/icons/mini/%s.svg" % i[0])); _tay = load("res://assets/icons/mini/tay.svg")
-	_lay(); get_parent().resized.connect(_lay); Style.pin(self, get_parent(), func(): return PRESET_CENTER_RIGHT if get_parent().size.x > get_parent().size.y else PRESET_CENTER_BOTTOM)
+	_lay(); get_parent().resized.connect(_lay); Style.pin(self, get_parent(), func(): return PRESET_BOTTOM_RIGHT if get_parent().size.y < 520 else PRESET_CENTER_BOTTOM)
 
 
 ## The card for the window as it is, made anew when a phone is turned: the game on it goes on.
 func _lay() -> void:
-	var view: Vector2 = get_parent().size; var low := view.y < 520; var kind: String = m.kind # a phone on its side: the words beside the table, not above it
+	var view: Vector2 = get_parent().size; var low := view.x >= 560; var kind: String = m.kind # wider than a phone held upright: the words beside the table, not above it
 	for c in get_children(): remove_child(c); c.queue_free()
-	_cell = clampf((view.y - (60.0 if low else 270.0)) / (5.2 if kind == "ghep" else 8.0), 36.0, 54.0 if kind == "ghep" else 46.0)
+	_cell = clampf((view.y - (60.0 if view.y < 520 else 270.0)) / (5.2 if kind == "ghep" else 8.0), 36.0, 54.0 if kind == "ghep" else 46.0)
 	var box := BoxContainer.new(); box.vertical = not low; box.add_theme_constant_override("separation", 10); add_child(box)
 	var words := VBoxContainer.new(); words.custom_minimum_size.x = 210 if low else 300; words.add_theme_constant_override("separation", 6); box.add_child(words)
 	var head := HBoxContainer.new(); words.add_child(head); head.add_child(Style.label(Minis.NAME[kind], 20, false)); var goal := Control.new(); goal.custom_minimum_size = Vector2(m.goal * 20.0, 20); goal.size_flags_vertical = SIZE_SHRINK_CENTER; head.add_child(goal)
@@ -70,17 +73,22 @@ func _wrong(text: String) -> void:
 func _noise(kind: String) -> void: if sound.is_valid(): sound.call(kind, 0.5)
 
 
+func _early() -> bool: return _seen < 0.6 ## a press still meant for the rope, which was where the card came up
+
+
 func _finger(e: InputEvent) -> void:
-	if m.done or not (e is InputEventMouse): return
-	var c := _cell_at(e.position); _ghost = Vector2i(-1, -1)
+	if m.done or _early() or not (e is InputEventMouse): return
+	var c := _cell_at(e.position); _ghost = Vector2i(-1, -1); if _carry >= 0 and c.x >= 0 and _piece != _carry: _begin(); _piece = _carry; _say()
 	if m.kind == "xep" and _piece >= 0 and c.x >= 0: var to = Minis.over(m, _piece, c); _ghost = to if to != null else _ghost
 	if not (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT): return
-	if e.pressed: _down = c; return
-	if m.kind == "ghep" and c.x >= 0 and _down.x >= 0: _pair(_down, c) if _down != c else _pick(c) # drawn from one to the next, or pressed
+	if e.pressed:
+		_down = c; if m.kind == "xep": for i in m.pieces.size(): if _tray(i).has_point(e.position): _carry = i
+		return
+	if m.kind == "ghep" and c.x >= 0 and _down.x >= 0: var way := c - _down; _pair(_down, _down + (Vector2i(signi(way.x), 0) if absi(way.x) >= absi(way.y) else Vector2i(0, signi(way.y)))) if way != Vector2i.ZERO else _pick(c) # drawn towards its neighbour, however far the finger runs on, or pressed
 	elif m.kind == "xep":
 		if c.x >= 0: _put(c)
 		else: for i in m.pieces.size(): if _tray(i).has_point(e.position): _begin(); _piece = -1 if _piece == i else i; _say()
-	_down = Vector2i(-1, -1)
+	_down = Vector2i(-1, -1); _carry = -1
 
 
 func _cell_at(p: Vector2) -> Vector2i:
@@ -111,7 +119,7 @@ func _put(c: Vector2i) -> void:
 
 ## Also the space bar (tug_view.gd).
 func tie() -> void:
-	if m.get("kind") != "nut" or m.done: return
+	if m.get("kind") != "nut" or m.done or _early(): return
 	_begin(); if Minis.tap(m): _noise("knock"); _say()
 	else: _wrong("Trượt rồi: chờ vạch trắng vào dải xanh")
 
@@ -125,7 +133,7 @@ func _say() -> void:
 # --- how it looks ----------------------------------------------------------------------------------------
 func _process(dt: float) -> void:
 	if m.is_empty() or _left <= 0.0: return
-	var was: bool = m.done; Minis.step(m, dt); _time.value = m.left; _idle += dt; _hand += dt
+	var was: bool = m.done; Minis.step(m, dt); _time.value = m.left; _idle += dt; _hand += dt; _seen += dt
 	if m.done and not was: _say()
 	_show = [] if m.done or m.go and _idle < 3.0 else _lesson() if m.kind == "nut" else _plan; _table.queue_redraw(); _over.queue_redraw()
 	if m.done: _left -= dt; if _left <= 0.0: finished.emit(m.ok)

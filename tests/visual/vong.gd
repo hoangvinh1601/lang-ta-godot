@@ -16,7 +16,7 @@ func pic(what: String, cross := Vector2.INF) -> void:
 	im.save_png("%s/%d-%s.png" % [shots, nr, what])
 
 
-func words(m) -> String: return m.told.text.replace("\n", " ") if "told" in m and m.told is Label and m.told.visible else m.hint.text
+func words(m) -> String: return m.told.text.replace("\n", " ") if "told" in m and m.told.visible else m.hint.text
 
 
 func ganh() -> void:

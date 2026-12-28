@@ -1,7 +1,7 @@
 extends Control
 ## Classic paper board. With mini = true it is the arena minimap (shows the item ring and players).
 
-signal cell_tapped(cell: int)
+signal cell_tapped(cell: int) ## taken or not
 
 const ItemDraw := preload("res://scripts/render/item_draw.gd")
 const MARGIN := preload("res://scripts/game/arena_state.gd").MARGIN
@@ -26,12 +26,18 @@ func _layout() -> Array: # [origin, cell size]
 	return [origin, cell]
 
 
+## On a square where nothing can go the board shakes its head.
+var _no := 0.0
+func refuse() -> void: _no = 0.35
+func _process(dt: float) -> void: _no = maxf(0.0, _no - dt)
+
+
 func _draw() -> void:
 	if s.is_empty():
 		return
 	var n: int = s.n
 	var lay := _layout()
-	var o: Vector2 = lay[0]
+	var o: Vector2 = lay[0] + Vector2(sin(_no * 50.0) * _no * 24.0, 0)
 	var cell: float = lay[1]
 	if mini:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.5, 0.8, 0.43, 0.85))
@@ -40,7 +46,7 @@ func _draw() -> void:
 	for i in n + 1:
 		draw_line(o + Vector2(i * cell, 0), o + Vector2(i * cell, n * cell), grid)
 		draw_line(o + Vector2(0, i * cell), o + Vector2(n * cell, i * cell), grid)
-	if _on >= 0:
+	if _on >= 0 and int(s.board[_on]) == 0:
 		for r in [Rect2(o + Vector2(_on % n, 0) * cell, Vector2(1, n) * cell), Rect2(o + Vector2(0, _on / n) * cell, Vector2(n, 1) * cell)]: draw_rect(r, Color("#ffd54a", 0.4))
 	var win: Array = s.line
 	for i in n * n:

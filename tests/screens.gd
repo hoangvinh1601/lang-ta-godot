@@ -290,24 +290,24 @@ func by_hand(b: Node3D, game: String, m: Dictionary, n: int) -> void:
 	if game[0] != "Ô":
 		var from: Vector3 = b._at(m.from); var to: Vector3 = b._at(m.to); var off := Vector3(0.5, 0, 0.1) * (1 if n / 4 % 2 == 0 else -1)
 		if n == 1:
-			await tap(at.call(b._at(12))); told("quân của bạn", "bấm ô trống lúc tay không")
-			await tap(at.call(b._at(range(25).filter(func(i): return b._shown.b[i] == 2)[0]))); told("quân của máy", "bấm quân của máy")
+			await tap(at.call(b._at(12))); await told("quân của bạn", "bấm ô trống lúc tay không")
+			await tap(at.call(b._at(range(25).filter(func(i): return b._shown.b[i] == 2)[0]))); await told("quân của máy", "bấm quân của máy")
 		match n % 4:
 			0:
 				await touch(at.call(from), true); await slide(at.call(to + off)); await touch(at.call(to + off), false)
 			1:
 				await tap(at.call(from + off)); check(b._held.get("from", -1) == m.from, "bấm một cái mà không cầm quân"); await turned("ganh-3d-xoay", n == 1); await tap(at.call(to + off))
 			2:
-				await touch(at.call(from), true); await slide(at.call(Vector3(0, 0, 4.25))); await touch(at.call(Vector3(0, 0, 4.25)), false); told("chấm vàng", "thả ra ngoài bàn"); check(not b._held.is_empty(), "thả lệch ra ngoài thì mất quân đang cầm")
+				await touch(at.call(from), true); await slide(at.call(Vector3(0, 0, 4.25))); await touch(at.call(Vector3(0, 0, 4.25)), false); await told("chấm vàng", "thả ra ngoài bàn"); check(not b._held.is_empty(), "thả lệch ra ngoài thì mất quân đang cầm")
 				if n == 2: await look("ganh-3d-cam"); short_sleeve(b)
 				await tap(at.call(to))
 			3:
 				await tap(at.call(from)); await wait(2.0); var far := range(25).filter(func(i): return b._shown.b[i] == 0 and not i in b._ways(m.from))
-				if far: await tap(at.call(b._at(far[0]))); told("một bước", "đi quá một bước")
+				if far: await tap(at.call(b._at(far[0]))); await told("một bước", "đi quá một bước")
 				await tap(at.call(to))
 		return
 	if n == 1:
-		await tap(at.call(b._pit(9))); told("Hàng này của máy", "bấm hàng của máy"); await tap(at.call(b._pit(6))); told("Ô quan", "bấm ô quan")
+		await tap(at.call(b._pit(9))); await told("Hàng này của máy", "bấm hàng của máy"); await tap(at.call(b._pit(6))); await told("Ô quan", "bấm ô quan")
 		var other: int = 1 if m.pit != 1 else 2; await tap(at.call(b._pit(other))); check(b._pit_on == other and b.busy() == false, "bấm một ô mà không chọn")
 	if b._pit_on != m.pit: await tap(at.call(b._pit(m.pit) + Vector3(0.45, 0, -0.4))) # hurrying their move along may have pressed it already
 	check(b._pit_on == m.pit, "bấm lệch trong ô %d mà không chọn ô đó" % m.pit)
@@ -316,16 +316,14 @@ func by_hand(b: Node3D, game: String, m: Dictionary, n: int) -> void:
 	if n == 1: await wait(1.2); check(b.busy(), "bấm mũi tên mà tay không rải"); await look("oaq-3d-rai"); short_sleeve(b)
 
 
-## Beside the place of the last press a line says why nothing happened.
-func told(words: String, when: String) -> void: var t: Label = main.screen.told; off_the_board(); check(t.visible and words in t.text.replace("\n", " "), "%s mà không nói \"%s\": %s" % [when, words, t.text if t.visible else "im lặng"])
+## The line at the top says for a moment why nothing happened.
+func told(words: String, when: String) -> void: var t: Label = main.screen.hint; await process_frame; off_the_board(); check(t.is_visible_in_tree() and main.screen._told != "" and words in t.text, "%s mà không nói \"%s\": %s" % [when, words, t.text])
 
 
-## No such line lies on the board, or it hides what you are to press.
+## No words lie on the board, or they hide what you are to press.
 func off_the_board() -> void:
-	var t: Label = main.screen.told; var b = main.screen.board; if not t.visible: return
-	var r := Rect2(t.position, t.size); var table := PackedVector2Array([0, 1, 3, 2].map(func(k): return b.cam.unproject_position(b.to_global(b._corners[k]))))
-	check(Geometry2D.intersect_polygons(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), table).is_empty(), "lời \"%s\" nằm trên mặt bàn: %s, bàn %s, từ %d" % [t.text.replace("\n", " "), r, table, main.screen.stage.offset_top])
-	check(Rect2(Vector2.ZERO, root.get_visible_rect().size).encloses(r) and not main.screen.top.get_global_rect().intersects(r), "lời \"%s\" ra ngoài màn hay đè dòng trên cùng: %s, %s" % [t.text.replace("\n", " "), r, main.screen.top.get_global_rect()])
+	var b = main.screen.board; var r: Rect2 = main.screen.top.get_global_rect(); var table := PackedVector2Array([0, 1, 3, 2].map(func(k): return b.cam.unproject_position(b.to_global(b._corners[k]))))
+	check(Geometry2D.intersect_polygons(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), table).is_empty(), "lời \"%s\" nằm trên mặt bàn: %s, bàn %s" % [main.screen.hint.text, r, table])
 
 
 ## The phone is turned, or the window made smaller, in the middle of a game, and then back: everything finds its place.

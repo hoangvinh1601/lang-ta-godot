@@ -88,8 +88,8 @@ func draw(s: Dictionary, me: String, dt: float) -> void:
 		if piece:
 			piece.position.y = 0.45 + absf(sin(_t * 5.0)) * 0.3
 	if mine:
-		var cx := floori(mine.position.x)
-		var cz := floori(mine.position.z)
+		var cx := floori(my_p.x) # the square the piece goes to, not the one your picture has got to
+		var cz := floori(my_p.z)
 		_cursor.visible = my_p.carry != "" and int(s.turn) == int(my_p.team) and cx >= 0 and cz >= 0 and cx < n and cz < n and int(s.board[cz * n + cx]) == 0
 		_cursor.position = Vector3(cx + 0.5, 0.12, cz + 0.5)
 		_place_camera(mine.position)

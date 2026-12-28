@@ -9,7 +9,6 @@ const Keys := preload("res://scripts/render/keys.gd")
 const Joystick := preload("res://scripts/ui/joystick.gd")
 const Verdict := preload("res://scripts/game/verdict.gd")
 const HowTo := preload("res://scripts/ui/howto.gd")
-const Bubble := preload("res://scripts/render/bubble.gd")
 const LOOK := 1.4 # seconds to see how it ended before the result comes up
 const CALM := 0.9 # and for as long it takes no press: those are the last ones on the button of the game, not its answer
 
@@ -25,7 +24,6 @@ var top := HFlowContainer.new()
 var status := Style.chip()
 var hint := Style.chip("", 16)
 var note := Style.chip("", 16) ## what has just happened, for a moment (say)
-var told := Bubble.new() ## the same, beside the place on the picture where it did (tell)
 var _result: PanelContainer; var _wide := 0.0 # and how wide it would like to be
 
 
@@ -34,7 +32,6 @@ func _init() -> void:
 	top.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; head.add_child(top)
 	top.add_theme_constant_override("h_separation", 10); top.add_theme_constant_override("v_separation", 8)
 	var out := Style.button("‹", left.emit); out.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; top.add_child(out); top.add_child(status); top.add_child(hint); top.add_child(note); note.visible = false
-	told.add_theme_stylebox_override("normal", Style._box(Style.INK)); told.add_theme_color_override("font_color", Color.WHITE)
 
 
 ## What can be made before the game is shown.
@@ -44,7 +41,7 @@ func before() -> void: pass
 ## Call after the game's own picture is in, so that the buttons lie on top of it.
 func open_hud() -> void:
 	add_child(stage); stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(told); Style.pin(head, self, Control.PRESET_TOP_WIDE); resized.connect(_fit); top.resized.connect(_fit); _fit()
+	Style.pin(head, self, Control.PRESET_TOP_WIDE); resized.connect(_fit); top.resized.connect(_fit); _fit()
 
 
 ## Your walk about the yard (yard.gd): the stick, the way back to your place, and at a board, where a stick would lie on it, a button to get up.
@@ -78,30 +75,21 @@ func say(text: String, seconds := 3.5) -> void: # INF: until something else is s
 	if now == _said: note.visible = false
 
 
-## A few words by the place you pressed, or where something just happened: never silence. "": away with them. board() -> Rect2: where you
-## play, and so where they must not lie: under it, else over it (on longer lines where it is low there), else in the corner of the window on that side.
-var _told_for := 0.0; var _told_at := Vector2.ZERO; var _board := Callable()
-func tell(text: String, at := Vector2.ZERO, board := Callable()) -> void:
-	told.visible = text != ""; if text == "": return
-	told.tell(text); _told_for = 1.0 + text.length() * 0.045; _told_at = at; _board = board; _place(); told.pivot_offset = told.size / 2.0
-	create_tween().tween_property(told, "scale", Vector2.ONE, 0.15).from(Vector2.ONE * 0.85)
+## A few words when you press, or when something happens: never silence. They take the place of the line that says what to do, for a moment
+## and in dark: one line, one place, never over the board. "": away with them.
+var _told := ""; var _told_for := 0.0; var _dark := false
+func tell(text: String) -> void: _told = text; _told_for = 1.0 + text.length() * 0.045
 
 
-func _place() -> void:
-	var top_y := stage.offset_top; var y := _told_at.y - told.size.y - 14.0; var corner := false
-	if _board.is_valid():
-		var b: Rect2 = _board.call(); told.tell(told.words); y = b.end.y + 10.0
-		if y + told.size.y + 8.0 > size.y:
-			if b.position.y - told.size.y - 8.0 < top_y: told.tell(told.words, Bubble.WIDE * 2.0)
-			y = b.position.y - told.size.y - 8.0; corner = y < top_y
-			if corner: told.tell(told.words); y = top_y
-	var x := (0.0 if _told_at.x < size.x / 2.0 else size.x) if corner else _told_at.x - told.size.x / 2.0
-	told.position = Vector2(clampf(x, 12.0, maxf(12.0, size.x - told.size.x - 12.0)), clampf(y, top_y, maxf(top_y, size.y - told.size.y - 12.0))).round()
+## What to do, on that line, where nothing is being told. longest: the most it will ever say here, whose room it takes before it says anything.
+func guide(usual: String, longest := "") -> void:
+	hint.modulate.a = 0.0 if longest and _kept == 0.0 else 1.0; hint.text = longest if longest and _kept == 0.0 else _told if _told else usual
+	if _dark != (_told != ""): _dark = not _dark; hint.add_theme_stylebox_override("normal", Style._box(Style.INK if _dark else Color.WHITE)); hint.add_theme_color_override("font_color", Color.WHITE if _dark else Style.INK)
 
 
 func _physics_process(dt: float) -> void:
 	_still += 1; if _still == 6: _kept = maxf(_kept, _need); stage.offset_top = _kept
-	if told.visible: _told_for -= dt; told.visible = _told_for > 0.0; _place() # the board moves when the window or the words at the top change
+	_told_for -= dt; if _told_for <= 0.0: _told = ""
 
 
 ## Room once needed for the words stays theirs until the window changes: a longer line must not move the board under your finger.

@@ -160,13 +160,13 @@ func show_near(x: float, z: float, level: int) -> void:
 func board(k: String) -> MeshInstance3D: return _words(head.boards[k][0], head.boards[k][1])
 
 
-## The room of a building, as a place of its own (door.gd): floor and furniture, then the right, left, front and back wall,
+## The room of a building, as a place of its own (door.gd): floor and furniture, then the right, left, front and back wall, and the mat where you go out,
 ## each by itself, so the ones between you and the camera can be left out. Kept once made: one for each kind of building, one of its own for a
 ## house with things of its own (PROPS[].has). decor: what is in your own house, instead of all that; made anew each time.
 func room(P: Dictionary, floor_y := 0.0, decor = null) -> Node3D:
 	var k := "housetile" if P.kind == "home" else str(P.kind) + str(P.get("roof", "")); var id := "%s %s %s" % [k, P.x, P.z] if P.has("has") else k; var o: Node3D = _rooms.get(id) if decor == null else null
 	if o == null:
-		o = Node3D.new(); for m in (head.rooms[k] if decor == null else head.rooms[k].slice(0, 5)): o.add_child(piece(int(m)))
+		o = Node3D.new(); for m in (head.rooms[k] if decor == null else head.rooms[k].slice(0, 5) + head.rooms[k].slice(6)): o.add_child(piece(int(m)))
 		var own: Array = P.get("has", []) if decor == null else decor
 		if own: o.add_child(group(own.map(func(d): return [int(head.furniture[d.item]), Transform3D(Basis(Vector3.UP, d.turn), Vector3(d.x, floor_y + d.y, d.z))])))
 		if decor == null: _rooms[id] = o

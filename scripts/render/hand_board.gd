@@ -93,15 +93,8 @@ func saying() -> String: return _oaq_words() if oaq else "" if not _my_turn() el
 var _last := "" # what the other side has just done
 
 
-## Words for a place on the board, why nothing happened there or what has: beside the board, never on it.
-func tell(text: String, at: Vector3) -> void: hud.tell(text, cam.unproject_position(to_global(Vector3(at.x, TOP + 0.5, at.z))), table_on_screen)
-
-
-## The part of the window the board takes, with your score that lies before it.
-func table_on_screen() -> Rect2:
-	var places: Array = _corners.slice(0, 4).map(func(p): return cam.unproject_position(to_global(p))); var r := Rect2(places[0], Vector2.ZERO)
-	for p: Vector2 in places: r = r.expand(p)
-	return r.expand(cam.unproject_position(to_global(_heaps[1].tag.position + Vector3(0, 0, 0.35)))) if oaq else r
+## Why nothing happened where you pressed, or what has: in place of that line for a moment (game_screen.gd).
+func tell(text: String) -> void: hud.tell(text)
 
 
 # --- your finger or mouse ---------------------------------------------------------------------------
@@ -250,14 +243,14 @@ func _lit() -> int:
 
 func _ganh_press() -> void:
 	var i := _nearest(point)
-	if not _my_turn(): tell("Chờ máy đi xong", point); return
+	if not _my_turn(): tell("Chờ máy đi xong"); return
 	if _held or i < 0: return
 	if _shown.b[i] == 1: _take(i)
-	else: tell("Đó là quân của máy" if _shown.b[i] else "Bấm một quân của bạn trước", _at(i))
+	else: tell("Đó là quân của máy" if _shown.b[i] else "Bấm một quân của bạn trước")
 
 
 func _take(i: int) -> void:
-	if _ways(i).is_empty(): tell("Quân này hết đường, chọn quân khác", _at(i))
+	if _ways(i).is_empty(): tell("Quân này hết đường, chọn quân khác")
 	else: _held = {"from": i, "node": _pieces[i], "fresh": _down, "away": false, "over": _at(i), "k": 1.0}
 
 
@@ -272,7 +265,7 @@ func _ganh_release() -> void:
 	elif i == from:
 		if not fresh or _held.away: _put_back() # the first press only takes it; press it again, or bring it back, to put it down there
 	elif i >= 0 and _shown.b[i] == 1 and not fresh: _put_back(); _take(i)
-	else: _nudge = 1.0; tell("Thả vào một chấm vàng nha" if i < 0 else "Điểm này có quân rồi" if _shown.b[i] else "Chỉ đi một bước theo đường kẻ, tới chấm vàng", point)
+	else: _nudge = 1.0; tell("Thả vào một chấm vàng nha" if i < 0 else "Điểm này có quân rồi" if _shown.b[i] else "Chỉ đi một bước theo đường kẻ, tới chấm vàng")
 
 
 func _ganh_step(dt: float) -> void:
@@ -300,7 +293,7 @@ func _ganh_step(dt: float) -> void:
 		theirs.steer(Vector3(p.x, TOP + up + 0.4, p.z - TIPS), 1.0 if _go.t > 0.4 and _go.t < 1.3 else 0.0, dt)
 		if _go.t >= 1.3: _go.node.position = _go.to
 		elif _go.t >= 0.5: _go.node.position = Vector3(theirs.position.x, maxf(TOP + 0.08, theirs.position.y - 0.7), theirs.position.z + TIPS)
-	if _go.t > 1.3 and _go.words != "": tell(_go.words, _go.to); _go.words = ""
+	if _go.t > 1.3 and _go.words != "": tell(_go.words); _go.words = ""
 	var flip := clampf((_go.t - 1.3) / 0.5, 0.0, 1.0)
 	for i in _go.turned: # a red line from the piece that turned them
 		_mark(_at(i), RED, 0.8); _pieces[i].rotation.z = flip * PI; _pieces[i].position.y = TOP + 0.08 + sin(flip * PI) * 0.9
@@ -397,11 +390,11 @@ func _sow(d: int) -> void: var m := {"pit": _pit_on, "dir": d}; _pit_on = -1; mo
 
 func _oaq_press() -> void:
 	var i := _square(point)
-	if not _my_turn(): tell("Chờ máy rải xong", point); return
+	if not _my_turn(): tell("Chờ máy rải xong"); return
 	if _pit_on >= 0 and i < 0:
 		for d in WAYS: var w: Vector3 = _way_at(d).at; if Vector2(w.x - point.x, (w.z - point.z) * 1.2).length() < 0.8: _sow(d); return
 	if _full(i): _pit_on = -1 if i == _pit_on else i; return
-	tell(("Bấm một ô sỏi ở hàng của bạn" if _pit_on < 0 else "Bấm một trong hai mũi tên") if i < 0 else "Ô này hết sỏi, chọn ô khác" if i in Oaq.PITS[1] else "Ô quan không bốc được" if i % 6 == 0 else "Hàng này của máy", point)
+	tell(("Bấm một ô sỏi ở hàng của bạn" if _pit_on < 0 else "Bấm một trong hai mũi tên") if i < 0 else "Ô này hết sỏi, chọn ô khác" if i in Oaq.PITS[1] else "Ô quan không bốc được" if i % 6 == 0 else "Hàng này của máy")
 
 
 func _oaq_words() -> String:
@@ -434,7 +427,7 @@ func _oaq_step(dt: float) -> void:
 		if k >= 1.0:
 			_shown = Oaq.clone(e.s); _lay(); _step_t -= e.secs; _steps.pop_front(); if prefs and e.k != "end": prefs.sfx("drop", 0.5)
 			if _steps.is_empty():
-				if _gain: tell("%s ăn được %d!" % ["Bạn" if yours else "Máy", _gain], p)
+				if _gain: tell("%s ăn được %d!" % ["Bạn" if yours else "Máy", _gain])
 				_last = "" if yours else "Máy ăn %d. " % _gain if _gain else "Máy chưa ăn được. "
 	if hand != theirs: theirs.steer(theirs.rest, 0.0, dt)
 	if hand != mine: _my_hand(_my_turn() and _pit_on < 0, 0.5, dt)

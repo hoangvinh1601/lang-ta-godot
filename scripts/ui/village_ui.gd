@@ -18,7 +18,7 @@ var life := {}
 var xu := Style.chip()
 var next := Style.chip("", 17) ## what to do next, under the buttons at the top
 var act: Button  ## for the place you are at (F)
-var talk_btn: Button ## for the villager you are near, while your hands are free (space bar; E too when there is nothing else to do)
+var talk_btn: Button ## for the villager you are near, while your hands are free (Enter; F too when there is nothing else to do)
 var buttons := VBoxContainer.new() ## those two, one over the other
 var panel: Popup_
 var list: VBoxContainer
@@ -121,7 +121,7 @@ func _process(dt: float) -> void:
 		if _soon[name][0] <= 0.0: var what: Callable = _soon[name][1]; _soon.erase(name); what.call()
 	_npc = view.near_npc(); if panel.visible and view.pos.distance_to(_opened) > 3.0: panel.visible = false # you walked off: no buying or giving from afar
 	talk_btn.visible = not _npc.is_empty() and view.act.is_empty()
-	if talk_btn.visible: talk_btn.text = _talk_label(_npc)
+	if talk_btn.visible: talk_btn.text = Keys.words("%s  (%s)" % [_talk_label(_npc), "Enter" if act.visible else "F"])
 	if not view.act.is_empty():
 		act.visible = true; act.text = Keys.words("Tụt xuống  (F)") if view.act.at.has("tree") else "%s… %ds" % [_doing, ceili(view.act.seconds - view.act.t)]; return
 	if is_instance_valid(_needle) and panel.visible: _swing = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 260.0); _needle.queue_redraw()

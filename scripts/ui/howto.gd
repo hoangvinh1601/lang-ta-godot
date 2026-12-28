@@ -7,7 +7,7 @@ const Popup_ := preload("res://scripts/ui/popup.gd")
 const Modes := preload("res://scripts/core/modes.gd")
 const BUTTON := {"keo-co": "Kéo!", "nem-con": "Ném!", "nhay-day": "Nhảy!"}
 const HINT := {
-	"caro": "Chạm ô trống để đặt quân",
+	"caro": "Xếp 5 quân thẳng hàng là thắng. Chạm ô trống để đặt",
 	"o-an-quan": "Chạm một ô của bạn, rồi chọn Rải trái hoặc Rải phải",
 	"co-ganh": "Chạm quân của bạn, rồi chạm điểm vàng để đi",
 	"keo-co": "",
@@ -19,12 +19,13 @@ const ABOUT := {"off": "Rảnh tay thì đi một vòng quanh sân: kéo cần (
 const STEPS := {
 	"keo-co": ["Chấm tròn chạy trên thanh. Bấm Kéo! (phím cách) khi chấm nằm trong ô xanh: mỗi nhịp một lần.", "Kéo dải đỏ qua vạch 3 m về phía đội bạn là thắng. Hết 45 giây thì đội đang lợi hơn thắng.", "Giữa trận có mini game: hai đội nghỉ kéo, bạn làm xong thì đội được thêm sức, chưa xong cũng không sao."],
 	"nem-con": ["Mỗi người ném 3 lần, lần lượt từng đội. Tới lượt ai thì tên hiện ở trên.", "Khi tới lượt bạn, kim chạy qua lại trên thanh sức. Bấm Ném! (phím cách) khi kim nằm trong vùng xanh.", "Quả còn bay lọt vòng đỏ trên ngọn tre là trúng. Đội trúng nhiều hơn thắng."],
-	"nhay-day": ["Hai người quay một sợi dây dài, cả hai đội cùng nhảy.", "Bấm Nhảy! (phím cách) khi dây sắp quét sát đất: nút sáng lên là lúc nhảy.", "Dây quay nhanh dần. Vấp dây là ra ngoài; đội còn người nhảy lâu hơn thắng."],
+	"nhay-day": ["Hai người quay một sợi dây dài, cả hai đội cùng nhảy.", "Bấm Nhảy! (phím cách) khi dây sắp quét sát đất: nút sáng lên là lúc nhảy."],
 }
 
 
-## Kéo co says more by what the match is made of (games/tug.gd).
+## Kéo co and Nhảy dây say more by what the match is made of (games/tug.gd, action.gd).
 static func steps(game: String, first: bool, level: int) -> Array:
+	if game == "nhay-day": return STEPS[game] + ["Dây quay nhanh dần. %s; đội còn người nhảy lâu hơn thắng." % ("Bạn có 3 mạng, vấp ba lần là ra ngoài" if level == 1 else "Vấp dây là ra ngoài")]
 	if game != "keo-co": return STEPS[game]
 	return STEPS[game] + (["Bấm trúng hai nhịp thì trận mới bắt đầu, cứ thử thoải mái."] if first else ["Kéo thì mệt. Hết hơi là trượt chân: giữ Ghì (Shift) để lấy hơi."] if level > 1 else [])
 

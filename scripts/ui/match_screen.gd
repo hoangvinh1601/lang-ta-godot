@@ -51,8 +51,9 @@ func _turn_view() -> void:
 
 func _tap(cell: int) -> void:
 	var s: Dictionary = session.state()
-	if s.is_empty() or s.over or me.is_empty() or int(s.turn) != int(me.team) or int(s.board[cell]) != 0: return
-	session.place(cell)
+	if s.is_empty() or s.over or me.is_empty(): return
+	if int(s.turn) == int(me.team) and int(s.board[cell]) == 0: tell(""); session.place(cell)
+	else: board.refuse(); tell("Ô này có quân rồi, chọn ô trống" if int(s.turn) == int(me.team) else "Chờ đội kia đi xong")
 
 
 func _process(dt: float) -> void:
@@ -98,7 +99,7 @@ func _chips(s: Dictionary) -> void:
 	var t := int(s.turn); var mine := not me.is_empty() and int(me.team) == t
 	status.text = "Lượt đội %s%s%s" % [Modes.TEAM_NAMES[t], " (bạn)" if mine else "", " · %ds" % ceili(s.turnLeft) if s.turnLeft > 0 else ""]
 	status.add_theme_color_override("font_color", Modes.TEAM_COLORS[t]); status.visible = not s.over; hint.visible = not s.over
-	if not arena: hint.text = HowTo.HINT.caro
+	if not arena: guide(HowTo.HINT.caro)
 	elif not me.is_empty(): hint.text = "Đang cầm: " + Modes.item_name(me.carry) if me.carry != "" else "Đi tìm đồ màu " + Modes.TEAM_NAMES[int(me.team)]
 
 

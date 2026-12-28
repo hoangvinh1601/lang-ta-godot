@@ -76,6 +76,7 @@ func _process(dt: float) -> void:
 	for e in ev:
 		var bits: PackedStringArray = e.split(":"); if bits[1] != "me": continue
 		if bits[0] == "out": hud.say("Vấp dây: nhảy sớm quá, chân chạm đất trước khi dây tới" if bits[2] == "early" else "Vấp dây: chưa kịp nhảy, bấm lúc nút sáng")
+		elif bits[0] == "trip": hud.say("Vấp dây, còn %s mạng: %s, bấm lúc nút sáng nha" % [bits[3], "bạn nhảy sớm quá" if bits[2] == "early" else "bạn nhảy trễ quá"])
 		elif bits[0] == "throw": hud.say({"hit": "Trúng rồi!", "high": "Mạnh tay quá, còn bay qua vòng", "low": "Nhẹ tay quá, còn chưa tới vòng"}[bits[2]])
 	_power = pingpong(_t / 1.8, 1.0) # slow enough to aim
 	if power_bar: power_bar.queue_redraw()
@@ -110,7 +111,7 @@ func _process(dt: float) -> void:
 					put(c, Vector3((k - (g.players.size() - live.size() - 1) / 2.0) * 1.2, 0, -3), 0.0, "clap"); k += 1; continue # watching from behind the rope
 				var i := live.find(p); var air: float = s.air.get(p.id, 0.0)
 				put(c, Vector3((i - (live.size() - 1) / 2.0) * 1.2, sin(air / Action.JUMP * PI) * 0.9 if air > 0 else 0.0, 0), 0.0, "jump" if air > 0 else "idle")
-			if not g.over: hud.status.text = "Còn %ds · vòng %d%s" % [maxi(0, ceili(Action.SECONDS - g.time)), s.jumps, " · bạn bị loại rồi" if s.out.has("me") else ""]
+			if not g.over: hud.status.text = "Còn %ds · vòng %d%s" % [maxi(0, ceili(Action.SECONDS - g.time)), s.jumps, " · bạn bị loại rồi" if s.out.has("me") else " · bạn còn %d mạng" % (Action.LIVES - s.trips.get("me", 0)) if level == 1 else ""]
 	if shade: shade.transform = (arc if arc else ball).transform; shade.visible = arc != null or ball.visible
 	if game == "nhay-day": button.visible = not s.out.has("me"); button.modulate = Color("#b6ff8f") if Action.jump_now(g) else Color.WHITE # lit: a press now clears the rope
 	if arc: aim(Vector3(0, 5, 11), Vector3(0, 1, -2))
